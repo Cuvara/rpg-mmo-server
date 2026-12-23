@@ -11,6 +11,12 @@ Where a step could not be captured on the live VM, its section says so and has n
   branch `feat/agents/s11-ai-agent-kit` at `bfef7b6`, with its own test servers on localhost and a fake hosting platform.
   The worktree was temporary and removed afterwards, and no StudioHub file changed. These four images are in
   `screenshots/local-s11/` and each carries the burnt-in caption "UNMERGED S11 branch, local preview, not the live VM".
+- **Local preview from StudioHub e2e fakes, not the live VM**: steps 03-08 (stack create, status, logs, metrics, release,
+  rollback). They cannot be captured live: the demo organization has no active plan (choosing one is a price gate) and
+  there is no operator login (a secrets gate). The images come from a local run of StudioHub `main` at `a3c75a8` (the
+  build the live VM runs) against its e2e fakes (fake billing provider, fake hosting platform, test servers on
+  localhost). The worktree was temporary and removed afterwards, and no StudioHub file changed. These six images are in
+  `screenshots/local-fakes/` and each carries the burnt-in caption "local preview from StudioHub e2e fakes, not the live VM".
 - Screenshots are 1440x900 (full page for the site pages), with sensitive values masked or redacted by the suite.
   How the suite works, its masking and its text scan: [capture/README.md](capture/README.md).
 
@@ -32,6 +38,9 @@ Live run, final: exit 0, **15 tests: 5 passed, 0 failed, 10 skipped**
 
 An earlier live run was exit 1 (4 passed, 1 failed, 10 skipped): step 02 failed because the customer console shows a
 "Sign out" button, not an account menu. That was fixed in `020fe6e5` and the whole suite was re-run.
+
+Local-fakes preview (steps 03-08, StudioHub `main` `a3c75a8`, e2e runner with its lock): exit 0, **2 tests, 2 passed,
+0 failed** (one test covers 03-06 as the customer, one covers 07-08 as the operator). Not part of the live counts above.
 
 Local S11 preview: 3 tests, 3 passed (an earlier attempt failed 1 of 3 on a cold Vite start and passed after a
 warm-up). Those results are not part of the live counts above.
@@ -55,7 +64,7 @@ Console sign-in lands on the Customer portal: organization card, "View hosting s
 Sign in, then use the top bar (Usage, Team, Billing, Customer portal, Stacks). The organization slug under the name
 was blacked out after capture (a rectangle drawn on the PNG); the suite does not mask it.
 
-### 03 Create stack (live, refusal page)
+### 03 Create stack (live: refusal page; local preview from StudioHub e2e fakes, not the live VM)
 
 ![03 stack create](screenshots/03-stack-create.png)
 
@@ -63,25 +72,56 @@ The suite reports this step as skipped. The demo organization has no active plan
 with "Choose an active plan before creating a stack." and a Go to billing link. Choosing a plan touches prices (a human
 gate), so it was not done. The image is the refusal page, not a created stack. Click: Stacks, then Create stack.
 
-### 04 Stack status: not captured
+![03 stack create, local fakes](screenshots/local-fakes/03-stack-create.png)
 
-Skipped: the demo account has no stack, because stack creation needs an active plan (see 03). No image.
+Local preview from StudioHub e2e fakes, not the live VM. An organization with an active (fake) plan reaches the last
+wizard step, "Review your stack": organization, tier and stack name, then Create stack. The organization name is the
+generated e2e name. Click: Stacks, Create stack, pick a tier, Continue, enter a name, Continue, Create stack.
 
-### 05 Stack logs: not captured
+### 04 Stack status (live: not captured; local preview from StudioHub e2e fakes, not the live VM)
 
-Skipped, same reason as 04. No image.
+![04 stack status](screenshots/local-fakes/04-stack-status.png)
 
-### 06 Stack metrics: not captured
+Live: not captured. The demo account has no stack, because stack creation needs an active plan (see 03).
+Local preview from StudioHub e2e fakes, not the live VM. The stack page of the new stack after provisioning reached
+`running`: stack id, status badge, service health (Gateway, Nakama HTTP, Game UDP) and the Start and Stop buttons. The
+host-health value and the credentials area are masked (dark bars). Click: Stacks, then the stack name.
 
-Skipped, same reason as 04. No image.
+### 05 Stack logs (live: not captured; local preview from StudioHub e2e fakes, not the live VM)
 
-### 07 Release: not captured
+![05 stack logs](screenshots/local-fakes/05-stack-logs.png)
 
-Skipped: release exists only in the operator hosting console, and `DEMO_HOSTING_STACK_PATH` was not set. No image.
+Live: not captured, same reason as 04. Local preview from StudioHub e2e fakes, not the live VM. The Logs page of the
+stack: 24-hour window, a service filter, Refresh and Download, and three log lines that the fake platform returns. The
+log lines are made-up sample text. Click: the stack, then Logs; pick a service, Refresh or Download.
 
-### 08 Rollback: not captured
+### 06 Stack metrics (live: not captured; local preview from StudioHub e2e fakes, not the live VM)
 
-Skipped, same reason as 07. No image.
+![06 stack metrics](screenshots/local-fakes/06-stack-metrics.png)
+
+Live: not captured, same reason as 04. Local preview from StudioHub e2e fakes, not the live VM. The Metrics page with
+its four groups: Players online, Tick time, Errors and Egress, with a range selector. The data is generated by the fake.
+The "Tick overruns" and "Errors" charts are covered by dark boxes: the capture suite's text masks over-matched the
+chart blocks, so those two charts are hidden, not wrong. Click: the stack, then Metrics; change the Range.
+
+### 07 Release (live: not captured; local preview from StudioHub e2e fakes, not the live VM)
+
+![07 release](screenshots/local-fakes/07-release.png)
+
+Live: not captured. Release exists only in the operator hosting console, and there is no operator login for the demo
+(secrets gate). Local preview from StudioHub e2e fakes, not the live VM. The operator Hosting stack page after a build
+was started on the Deploy page and promoted to the stack: the "Game logic" section shows the new deployed build, its
+versions and commit, and the SGL pin line is masked (dark bar). Release history is below the first screen. Click:
+Hosting, Deploy game logic, Start build (type the tenant id), Promote build (type the stack id), then open the stack.
+
+### 08 Rollback (live: not captured; local preview from StudioHub e2e fakes, not the live VM)
+
+![08 rollback](screenshots/local-fakes/08-rollback.png)
+
+Live: not captured, same reason as 07. Local preview from StudioHub e2e fakes, not the live VM. The same stack page after
+"Roll back stack" (typed stack id confirmation): the release history has a rollback row, the "request accepted" panel
+shows kind `rollback` with the earlier build id, and the toast confirms it. The view is scrolled to the history. Click:
+the stack page, Preview rollback (sends nothing) or Roll back stack.
 
 ### 09 Agent tokens, issue (local preview of unmerged S11, not the live VM)
 
