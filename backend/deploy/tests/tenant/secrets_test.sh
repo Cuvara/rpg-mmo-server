@@ -25,7 +25,7 @@ while IFS= read -r candidate; do
     fi
 done < <(type -ap docker)
 TENANT=$WORK/deploy/tenant/tenant.sh
-export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PLUGIN_CHECK=skip TENANT_LOCK_TIMEOUT=0
+export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PORT_CHECK=skip TENANT_PLUGIN_CHECK=skip TENANT_LOCK_TIMEOUT=0
 unset TENANT_ENV_EXAMPLE TENANT_ENVIRONMENTS_TSV TENANT_TLS
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash

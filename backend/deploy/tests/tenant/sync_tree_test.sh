@@ -153,6 +153,9 @@ check "apply names the missing identity" contains 'prereq age-identity: missing'
 check "tracked file replaced" grep -q 'tenant v2' "$TARGET/backend/deploy/tenant/tenant.sh"
 check "tracked file added" test -f "$TARGET/backend/deploy/tenant/added-later.txt"
 check "archive mode kept (executable)" test -x "$TARGET/backend/deploy/tenant/tenant.sh"
+if linux_host; then
+    check "applied file is not group- or other-writable" test "$(( 8#$(stat -c '%a' "$TARGET/backend/deploy/tenant/tenant.sh") & 022 ))" -eq 0
+fi
 check "COMMIT holds the sha" test "$(cat "$TARGET/COMMIT")" = "$SHA"
 check "state, .so, .env and untracked file byte-identical" test "$state_before" = "$(runtime_state)"
 check "state file from the archive not written" test ! -e "$TARGET/backend/deploy/tenant/state/env/injected.env"

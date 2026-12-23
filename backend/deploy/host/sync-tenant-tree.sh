@@ -221,10 +221,10 @@ owner_home=${SYNC_TREE_OWNER_HOME:-}
 if [ -z "$owner_home" ]; then
   owner_home=$(getent passwd "$owner" 2>/dev/null | cut -d: -f6 || true)
 fi
-if [ -z "$owner_home" ]; then
-  owner_home=$(eval "printf '%s' ~$owner" 2>/dev/null || true)
+identity=""
+if [ -n "$owner_home" ]; then
+  identity=$owner_home/.config/rpg-mmo/tenant-secrets/identity
 fi
-identity=$owner_home/.config/rpg-mmo/tenant-secrets/identity
 
 read -r -a age_cmd <<< "${TENANT_AGE_CMD:-age}"
 read -r -a keygen_cmd <<< "${TENANT_AGE_KEYGEN_CMD:-age-keygen}"
@@ -240,8 +240,9 @@ if [ "$apply" -eq 1 ]; then
   # or its 0700 mode would be laid over the target root.
   mapfile -t top < <(cd -- "$STAGE" && find . -mindepth 1 -maxdepth 1 -printf '%P\n')
   if [ "${#top[@]}" -gt 0 ]; then
+    # --mode=go-w: git archive stores 0664/0775, which -p would lay down group-writable.
     tar -C "$STAGE" -cf - --owner="$owner_uid" --group="$owner_gid" --numeric-owner \
-      "${EXCLUDES[@]}" -- "${top[@]}" |
+      --mode=go-w "${EXCLUDES[@]}" -- "${top[@]}" |
       tar -C "$target" -xpf - --same-owner --no-overwrite-dir
   fi
   rm -rf -- "$STAGE"
@@ -257,14 +258,24 @@ fi
 if [ "$create_identity" -eq 1 ]; then
   if [ "$apply" -ne 1 ]; then
     echo "plan: --create-identity takes effect only with --apply"
+  elif [ -z "$identity" ]; then
+    echo "identity: not created, no home directory known for $owner" >&2
   elif [ -e "$identity" ] || [ -L "$identity" ]; then
     echo "identity: exists, not touched"
   elif ! command -v "${keygen_cmd[0]}" >/dev/null 2>&1; then
     echo "identity: not created, ${keygen_cmd[0]} is not on PATH" >&2
   else
     # umask 077 makes the .config chain and the key private; the key never reaches stdout.
-    as_owner bash -c 'umask 077; mkdir -p -- "$1" && shift && "$@"' _ \
-      "$(dirname -- "$identity")" "${keygen_cmd[@]}" -o "$identity" 2>/dev/null
+    # age-keygen stderr goes to a private temp file: never printed, so no key material
+    # can leak, but a failure still names the owner instead of exiting silently.
+    keygen_err=$(mktemp)
+    if ! as_owner bash -c 'umask 077; mkdir -p -- "$1" && shift && "$@"' _ \
+        "$(dirname -- "$identity")" "${keygen_cmd[@]}" -o "$identity" 2>"$keygen_err"; then
+      rm -f -- "$keygen_err"
+      echo "sync-tenant-tree: cannot create the age identity for $owner" >&2
+      exit 1
+    fi
+    rm -f -- "$keygen_err"
     as_owner chmod 0600 "$identity"
     echo "identity: created for $owner (mode 0600, directory 0700)"
     if recipient=$(as_owner "${keygen_cmd[@]}" -y "$identity" 2>/dev/null); then
@@ -311,7 +322,9 @@ else
 fi
 
 identity_problem=""
-if [ -L "$identity" ]; then
+if [ -z "$identity" ]; then
+  identity_problem="cannot be located: no home directory for $owner (no passwd entry; set SYNC_TREE_OWNER_HOME)"
+elif [ -L "$identity" ]; then
   identity_problem="is a symlink"
 elif [ ! -e "$identity" ]; then
   identity_problem="does not exist"

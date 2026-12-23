@@ -16,7 +16,7 @@ source "$HERE/fake-age.sh"
 tenant_test_secrets_setup "$WORK" || exit 1
 export TENANT_STATE_DIR=$WORK/state TENANT_DEPLOY_ROOT=$WORK/deploy
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv TENANT_ENV_EXAMPLE=$WORK/env.example
-export TENANT_PREFLIGHT=skip TENANT_PLUGIN_CHECK=skip TENANT_VOLUME_CHECK=skip
+export TENANT_PREFLIGHT=skip TENANT_PLUGIN_CHECK=skip TENANT_VOLUME_CHECK=skip TENANT_PORT_CHECK=skip
 export TENANT_WATCH_DIR=$WORK/watch TIER_FX=$WORK TENANT_LOCK_TIMEOUT=0
 cp "$DEPLOY/environments.tsv" "$TENANT_ENVIRONMENTS_TSV" || exit 1
 cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE" || exit 1
