@@ -97,7 +97,9 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
   are static properties like every hook value, never `const`; and the `Sink`, `RejectSink` and `EventEnvelopeBytes`
   properties, which the engine sets once at startup. The limits, the two sinks and their bodies are the platform's,
   not yours: keep them as shipped, because the engine enforces the limits and counts the rejected events through
-  `RejectSink`.
+  `RejectSink`. Every one of these members is in the engine's `contract-baseline.txt`, so the compat check and the
+  engine's stub gate fail when you rename or change one. The engine also holds its own copy of the limit values: when a
+  `Max*` property returns another value, the server refuses to export custom events at startup.
 - The engine's wire protocol and the server runtime. You cannot change them from here.
 - Banned APIs: the `sgl-scan` check rejects code that is not deterministic or not safe to run on the server (for
   example reflection, file or network access, wall-clock time, unsupervised threads).
