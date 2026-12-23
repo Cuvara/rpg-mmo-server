@@ -1,0 +1,1 @@
+tenant-containers=0 tenant-volumes=3 tenant-networks=0

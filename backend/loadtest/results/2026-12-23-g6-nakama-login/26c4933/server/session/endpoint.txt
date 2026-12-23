@@ -1,0 +1,9 @@
+TENANT_PUBLIC_HOST=<redacted>
+GAMESERVER_PUBLIC_ADDR=<redacted>:20102
+NOTE: restart the game server with tenant.sh stop/start or deploy to advertise the address.
+gateway_tcp tcp 20100
+game_udp udp 20102
+nakama_http tcp 20108
++ aws ec2 authorize-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20100 --cidr 0.0.0.0/0 
++ aws ec2 authorize-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20102 --cidr 0.0.0.0/0 
++ aws ec2 authorize-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20108 --cidr 0.0.0.0/0 

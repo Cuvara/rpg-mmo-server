@@ -1,0 +1,2 @@
+{"time":"2026-12-23T10:06:57.718185596Z","level":"INFO","msg":"metrics listening","addr":"[::]:9102","paths":"/metrics,/healthz,/readyz"}
+{"time":"2026-12-23T10:06:57.730225274Z","level":"INFO","msg":"gateway listening","addr":"[::]:8000","transport":"tcp","tls":true,"encrypted":true,"authenticated":true,"cipher":"tls","conn_limit":false,"msg_limit":true}
