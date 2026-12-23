@@ -8,7 +8,8 @@ background: ADR 0002 in Cuvara/hosting-platform. IndieRPGMMOAdventure (public) i
 ## Where to go next
 
 - **Authoring guides:** [docs/guides/README.md](docs/guides/README.md) has step-by-step guides to add a skill, an item
-  or an enemy, and to change a rule hook. Each ends with a new test and regenerating the golden vectors.
+  or an enemy, to change a rule hook and to export a custom analytics event. Each ends with a new test and regenerating
+  the golden vectors or the SGL identity.
 - **Release archive:** the platform can give you this export as a reproducible release archive built from an `sgl-v` tag
   of the engine. How it is built and checked is described in `tools/sgl-template/RELEASE-ASSET.md` in the engine
   repository (that file is not part of the export).
@@ -65,9 +66,13 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
   is part of the identity). After you change any `.cs` file or the version, regenerate `SglIdentity.cs` (see
   "SGL content id" below), or the `sgl-ci` check fails.
 - Every rule body: the hook bodies in `Packages/com.rpgmmo.shared-gamelogic/EngineHooks/` (`CombatHooks`,
-  `StatusHooks`, `TuningHooks`, `ContentHooks`), the rule code they call (`GameConstants`, `CombatLogic`, `AbilityLogic`,
+  `StatusHooks`, `TuningHooks`, `ContentHooks`, and the customer-owned parts of `AnalyticsHooks` below), the rule code they call (`GameConstants`, `CombatLogic`, `AbilityLogic`,
   `HitboxHistory`, `StatusSet`, `ContentValidation`, `EconomyLevels`, `MapGeometryValidation`) and the values in
   `GameConstants`. The platform engine is compiled against your SGL and calls your rules only through the hooks.
+- The customer-owned parts of `AnalyticsHooks` (engine contract 0.3, `EngineHooks/AnalyticsHooks.cs`): the bodies of
+  the two allowlist properties `AllowedEventNames` and `AllowedDataKeys`, and the places in your rules that call
+  `AnalyticsHooks.Emit`. The export ships both allowlists empty, so every `Emit` is rejected until you declare names
+  and keys. See [docs/guides/add-a-custom-event.md](docs/guides/add-a-custom-event.md).
 - Test sources in `SglTools/Shared.GameLogic.Tests/` and your own additional tests there.
 - Game content under `GameContent/`.
 
@@ -83,6 +88,18 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
   method. `GameConstants.DefaultTickRate` keeps its meaning (ticks per second) because the client derives its integration
   step from it. The engine does not read the other `GameConstants` server defaults (AOI radius, keyframe interval, default
   map size); it has its own.
+- The frozen parts of `AnalyticsHooks`: the signatures of `Emit`, `Validate`, `ValidateDeclarations`,
+  `DataBytesUpperBound` and the `IsValidName`, `IsValidKey`, `IsValidToken`, `IsAllowedName`, `IsAllowedKey` helpers; the
+  type `CustomEventData` and its members; the enums `AnalyticsEmitResult`, `AnalyticsRejectReason` and
+  `CustomEventValueKind` (including the `EntityInvalid` reason, which only `Emit` reports); the `AnalyticsSink` and
+  `AnalyticsRejectSink` delegates; the limits (`MaxEventNames`, `MaxDataKeys`, `MaxNameLength`, `MaxKeyLength`,
+  `MaxTokenLength`, `MaxDataBytes`, `MaxEventBytes`, `DefaultEventEnvelopeBytes`, `CustomEventData.MaxSlots`), which
+  are static properties like every hook value, never `const`; and the `Sink`, `RejectSink` and `EventEnvelopeBytes`
+  properties, which the engine sets once at startup. The limits, the two sinks and their bodies are the platform's,
+  not yours: keep them as shipped, because the engine enforces the limits and counts the rejected events through
+  `RejectSink`. Every one of these members is in the engine's `contract-baseline.txt`, so the compat check and the
+  engine's stub gate fail when you rename or change one. The engine also holds its own copy of the limit values: when a
+  `Max*` property returns another value, the server refuses to export custom events at startup.
 - The engine's wire protocol and the server runtime. You cannot change them from here.
 - Banned APIs: the `sgl-scan` check rejects code that is not deterministic or not safe to run on the server (for
   example reflection, file or network access, wall-clock time, unsupervised threads).
