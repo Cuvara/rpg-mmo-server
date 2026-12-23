@@ -6,6 +6,15 @@ helpers in [`2026-12-23-g1-cpu-shapes-retry/`](2026-12-23-g1-cpu-shapes-retry/),
 order. Sections 4 and later are added after the session and must not change sections 1-3 except
 to mark which expectations were wrong.
 
+**Status update (2026-12-23): SESSION RAN IN THE REVERSAL ARM; BOTH SHAPES INCONCLUSIVE AT BOTH
+THRESHOLDS. Sections 4-11 and the filled "Gate and sizing rows" were added after the session;
+sections 1-3 are unchanged since the pre-registration commit `4e32e457`.** The arm gate failed 5
+of 5 checks on the shared VM, so the server ran on the separate host. 8 runs ran and all are
+valid. 15 base slots are NOT RUN under the time stop rule 3.9 (a), so no level of any shape has
+the three runs that the bracket rule 3.8 needs. The anchor tie is not evaluated (two anchor runs
+of three). Section 7 marks the expectations that were wrong. The paragraph above is the original
+status and describes the state at that commit.
+
 This is the **second attempt** at the question of
 [`2026-12-23-g1-cpu-shapes.md`](2026-12-23-g1-cpu-shapes.md) (the "first record", run ids
 `g1cs-20261223-*`). That session ended **INCONCLUSIVE, host busy**: the pre-run host gate failed
@@ -364,7 +373,503 @@ tick is a bucket bound; a pass at 250 is not a bracket; no G6, G2 reported not j
   and `ACTIVE` and both flags are true. No amount of money or credit is recorded anywhere.
 - The separate host is stopped at cleanup and verified `stopped`, in either arm.
 
+## 4. Session facts
+
+Raw evidence: [`backend/loadtest/results/2026-12-23-g1-cpu-shapes-retry/4e32e45/`](../../loadtest/results/2026-12-23-g1-cpu-shapes-retry/4e32e45/)
+(`summary.json`, `session-state.json`, `arm-decision.json`, `separate/<run id>/` for the server
+side, `shared/<run id>/` for the generator side, `shared/g1csr-20261223-gate-<n>/`,
+`shared/runners/`, `ci/`, `session/`, `cleanup/`, and the notes `arm-gate-note.txt`,
+`runner-worker-check.txt`, `cleanup/verify-note.txt`, `cleanup/separate-lifetime.txt`). In this
+section and below, a file name without a directory is in that evidence directory.
+
+### 4.1 Order of commits and VM actions
+
+| Event | UTC | Source |
+|---|---|---|
+| Pre-registration commit `4e32e457` (sections 1-3 and helpers) | 2026-12-23T11:27:11Z | `git log` |
+| Binary hash and source-identity check (local, no VM) | 11:31:40Z | `build-metadata.txt` |
+| First VM action: read-only hold poll on the shared VM | 11:34:04Z | `hold-polls.ndjson` |
+| Read-only pre-flight of the shared VM | 11:37:49Z | `preflight-shared.txt` |
+| `prepare` | 11:39:17Z | `session-state.json` `prepare_utc` |
+| Helper fixes for deviations 1 and 4 committed (`9321c266`) | after the session | `git log` |
+| Session evidence committed (`ae1653d2`) | after the session | `git log` |
+
+The pre-registration commit precedes every VM action and every reading in this record by at
+least 6 min 53 s. The helper changes of deviations 1 and 4 (4.5) were applied during the session
+and committed after it; they change no rule of sections 1-3.
+
+### 4.2 The run window (UTC, 2026-12-23)
+
+| Item | Start | End | Source |
+|---|---|---|---|
+| VM slot granted by the run lead | 11:30Z | 13:00Z (hard end) | 3.9 |
+| Deploy hold (owner and task `g1-retry`, `expires=2026-12-23T13:00:00Z`) | set 11:39:21Z | cleared 12:34:32Z | `deploy-hold.txt`, `cleanup/hold.txt` |
+| Arm gate checks `g1csr-20261223-gate-1..5` | 11:44:30Z | 11:48:49Z (last check observed) | `shared/runners/g1csr-20261223-gate-<n>.txt` |
+| Arm decision: **reversal** | 11:49:14Z | | `arm-decision.json` |
+| Separate host (reversal server) | started from `stopped` 11:49:52Z | stopped, verified `stopped` 12:37:30Z | `separate-start.json`, `cleanup/separate-lifetime.txt`, `cleanup/verify.txt` |
+| Image transfer shared VM to separate host | 11:50:25Z | 11:53:54Z | `session/image-transfer.txt` |
+| Temporary UDP 9600 rule on the separate host's group (shared VM `/32` only) | created 11:54:13Z | revoked, 0 remaining, checked 12:46:45Z | `udp-rule.json`, `cleanup/rules.json` |
+| Temporary SSH `/32` rule on the separate host's group | created 11:49:36Z | revoked, 0 remaining, checked 12:47:16Z | `ssh-access-separate.json`, `cleanup/rules.json` |
+| Temporary SSH `/32` rules on the shared VM's group | see 4.5 item 5 | last revoked, 0 remaining, checked 12:47:02Z | `ssh-access-shared.json`, `cleanup/rules.json`, `cleanup/verify-note.txt` |
+| First run start (`g1csr-20261223-rv-c0-idle-r1`) | 11:55:24Z | | `session-state.json` |
+| Series paused (false co-tenant flag, 4.5 item 4) | 11:57:34Z | resumed 12:07:26Z | `session-state.json` `notes`, `resumes` |
+| Time stop rule 3.9 (a) skipped the remaining base slots | 12:26:48Z | | `session-state.json` `skipped` |
+| Last run end (`g1csr-20261223-rv-c0-idle-r2`) | | 12:32:43Z | `session-state.json` |
+| Post-session runner check (read-only SSH, no hold) | 12:43Z | 12:46Z | `runner-worker-check.txt` |
+| Last VM or cloud action: rules read back as zero | | 12:47:16Z | `cleanup/rules.json` |
+
+The hold was held for 55 min 11 s and the separate host ran for 47 min 38 s. Every VM and cloud
+action lies inside the slot: the first at 11:34:04Z, the last at 12:47:16Z. The last run ended
+2 min 17 s before the 12:35Z bound of 3.9 (a), and cleanup started at 12:34:32Z, before the
+12:40Z bound.
+
+### 4.3 Build, binary and hosts read at the session
+
+- **Image** (deviation 1, 4.5): `prepare` read the stack's id on the shared VM as
+  `sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab`, revision label
+  `2a109c4ff3d0b49a24fb97da137511f661554f8f`, image created 2026-12-23T01:47:16Z
+  (`session/image-check.txt`, `preflight-shared.txt`, `shared/session/image.txt`). The stack's
+  `rpg-gameserver` ran this id with 1 vCPU / 256 MiB. `2a109c4f` is an ancestor of
+  `origin/develop`, and `git diff fe029dd4 2a109c4f -- backend/gameserver-dotnet
+  backend/deploy/docker/Dockerfile.gameserver-dotnet` is empty (checked for this write-up), so
+  the server source and its Dockerfile equal those of the first session's image. The loaded id on
+  the separate host equals the pinned id (`session/image-transfer.txt`,
+  `separate/session/image.txt`). Every run's container was created from this id
+  (`summary.json` `container.image`), not OOM-killed and not restarted.
+- **Binary**: `loadtest` sha256 `a901d5dcc383751779b7461435646797a5e1419851603c3ed1b423dced78a6c2`,
+  go1.27.0, `vcs.revision=fb5e8011…`, `vcs.modified=false`; `git diff --quiet fb5e8011 HEAD --
+  backend/loadtest backend/shared ':(exclude)backend/loadtest/results'` was empty at the check
+  (`build-metadata.txt`), and also between `fb5e8011` and `4e32e457` (checked again for this
+  write-up). The shared VM's copy has the same hash (`shared/session/binary-sha256.txt`). No
+  build ran.
+- **`/status` read-back** before every run matched 2.1: `sim_critical_hz` 60, `sim_world_hz`
+  15, `sealed_required` true, `capacity` 450, `aoi_radius` 50, `importance_profile` legacy
+  (`summary.json` `status_config`, each run). Start state `ready players_online=0 connections=0`
+  in every run (`ready.txt`).
+- **`ProcessorCount`**: not shown by `/status` or the log (`processor_count: null`); 2.2 stays a
+  stated runtime rule.
+- **Separate host**: 2 vCPU (Intel Xeon Platinum 8488C, KVM), 3 812 MiB, no swap, Docker
+  29.1.3 with cgroup v2, root filesystem 65% used with 2.5 GiB free, so the 2 GiB rule of 3.9 (g)
+  passed; nothing but our container on it before and after every run (`separate/session/`,
+  `session/separate-preflight.txt`, `separate/<run id>/cotenants-*.txt`).
+- **Shared VM** (generator in this arm): `load1` 5.64 at the pre-flight 11:37:49Z, before the
+  hold; 41 containers listed by `docker ps -a`, root filesystem 90% used
+  (`preflight-shared.txt`).
+- **Clocks**: chrony offsets on the server host at most 1.6 µs in every run (`summary.json`
+  `chrony_max_offset_s`).
+- **Hold file**: no other task's hold at any of three polls 11:34:04Z-11:39:15Z
+  (`hold-polls.ndjson`).
+- **CI**: no `cd.yml` or `Nightly remote smoke` run in progress at `inspect`, `prepare` or before
+  any run (`ci/*.json`).
+- **Free plan**: `accountPlanType` FREE, `accountPlanStatus` ACTIVE, `FreeTierEligible` true for
+  both instance types, read at 11:39:00Z (`free-plan.json`). No instance, volume, address or
+  image was created and nothing was upgraded (11).
+
+### 4.4 Arm decision: gate readings and runner state
+
+The arm gate ran on the shared VM with an idle `cpu100` `g1cs-gs` up and no `loadtest` process
+(3.7). Each check is 20 one-second `vmstat` samples and one `load1` reading.
+
+| Check | Runner reading (UTC) | `us + sy` median (% of 2 vCPU) | 1 s range | `load1` | Steal max | Pass |
+|---|---|---|---|---|---|---|
+| `g1csr-20261223-gate-1` | 11:44:30Z | 52.5 | 10-80 | 1.14 | ≤ 1% | no |
+| `g1csr-20261223-gate-2` | 11:45:34Z | 54.0 | 8-82 | 1.17 | 1% | no |
+| `g1csr-20261223-gate-3` | 11:46:39Z | 70.0 | 7-81 | 1.29 | ≤ 1% | no |
+| `g1csr-20261223-gate-4` | 11:47:44Z | 47.0 | 10-89 | 1.16 | ≤ 1% | no |
+| `g1csr-20261223-gate-5` | 11:48:49Z | 63.5 | 8-84 | 0.91 | 1% | no |
+
+(`arm-decision.json`, `shared/g1csr-20261223-gate-<n>/gate-1-vmstat.log`, `gate-1-loadavg.txt`.)
+All 5 checks failed on `us + sy`; `load1` passed in all 5. The free-plan check had passed, so the
+mechanical rule of 3.7 selected the **reversal arm** at 11:49:14Z.
+
+**Runner state.** At `prepare` (11:40:36Z), at each gate check and after the hold was cleared
+(12:34:35Z), the driver read the same state: runner unit `cuvara-vm-1` `active`, `cuvara-vm-2`
+`inactive`, **no `.paused` marker**, and **one `Runner.Worker` process**
+(`runners.txt`, `shared/runners/*.txt`). The post-session check (`runner-worker-check.txt`)
+found that this Worker held one CI job of another repository (job `sgl-scan`, workflow "API
+contract") from **11:39:22Z, 1 s after the hold was set, to 12:37:12Z**, 2.6 min after the hold
+was cleared; it completed with conclusion success. So **the deploy hold did not stop CI load on
+the shared VM** at any point of the session: every arm-gate reading and every generator-side
+reading of this record includes that job. Nothing was killed or stopped.
+
+That note also states that the driver's runner readings queried unit names that do not exist on
+the host, so its "inactive" values carry no information, and that the real runner unit was active
+all session. This write-up cannot settle the unit names (no VM access after the session). The
+helper source enumerates `actions.runner.Cuvara.cuvara-vm-*.service` with `systemctl
+list-unit-files` and prints the short name (`driver.py` `RUNNERS_SH`), which does not by itself
+match the note. The two sources agree on every reading that matters here: no pause marker, a
+Worker present, a job running.
+
+### 4.5 Departures from sections 2-3, and why
+
+1. **Pinned image id.** 2.1 pins "the id the shared VM's stack runs, re-read at `prepare`". The
+   helper had the first session's id `sha256:a73d8d98…af381` hard-coded, and that id was no
+   longer on the host. The constant was set to the stack's id read at `prepare`
+   (`sha256:b8769114…a92ab`, revision `2a109c4f`), which is what 2.1 requires (`driver.py`,
+   commit `9321c266`). The ancestor rule held, and the game server source and Dockerfile equal
+   the first image's (4.3). The image therefore differs from the first record's by id and revision
+   label, not by server source.
+2. **Arm gate taken while a CI job ran.** All five gate checks (11:44:30Z-11:48:49Z) were read
+   with the `Runner.Worker` job of 4.4 running (`arm-gate-note.txt`). A rule from the parent
+   (take the first gate check only after `Runner.Worker` exits) arrived at about 11:55Z, after
+   the arm decision at 11:49:14Z. The lead then allowed a re-gate as `gate-6..10` if the Worker
+   exited by 12:05:00Z. It did not: it was still present at 12:00:55Z, 12:01:34Z and 12:06:28Z,
+   so `gate-6..10` were not run and the reversal decision stands. `g1csr-20261223-rv-c0-idle-r1`
+   (11:55:24Z-11:57:20Z) ran before the lead's decision reached the operator. The arm decision is
+   therefore "the shared VM was busy over those 5 minutes **with a CI job running**"; whether it
+   would pass with no CI job is not known.
+3. **Separate host stopped, not terminated.** A terminate of the separate host was requested
+   during the session and then withdrawn before any action. The host was only stopped, as 3.12
+   requires; its volume and key pair were kept (`cleanup/separate-lifetime.txt`).
+4. **False co-tenant pause.** After `g1csr-20261223-rv-c0-idle-r1`, `server-arm.sh` flagged
+   COTENANTS-CHANGED at 11:57:34Z and stop rule 3.9 (b) paused the series. The separate host has
+   no co-tenant: `cotenants-before.txt` was empty (0 bytes) and `cotenants-after.txt` a single
+   blank line (1 byte), in that run and in every later run. The manual look at 12:08Z confirmed
+   zero other containers before and after. The co-tenant diff was changed to ignore blank lines
+   (`server-arm.sh`, commit `9321c266`), re-uploaded, and the series resumed at 12:07:26Z. No
+   analyzer row changed. The pause cost about 11 minutes of the slot (last control end
+   11:57:20Z, next run start 12:08:18Z).
+5. **Clean-up verification needed SSH again.** `cleanup` revoked every temporary rule at
+   12:35:35Z and `finish-cloud` re-revoked them at 12:37:30Z. `verify-cleanup` then had no SSH
+   path to the shared VM, because its shared-VM checks need SSH that the earlier steps had removed
+   (a helper ordering defect, not fixed). The operator re-authorized one temporary shared-VM SSH
+   `/32` rule (same description), ran `verify-cleanup` at 12:39:51Z and revoked the rule
+   (`revoke-rule` reports zero session rules at 12:40:36Z). `verify.txt` therefore lists one
+   error, `ssh-shared rule remains`, which is the rule re-created for that check; every shared-VM
+   check in it passed (`cleanup/verify-note.txt`). A further temporary shared-VM SSH rule was
+   created at 12:43:13Z for the read-only runner check of 4.4 and revoked; zero rules remained at
+   12:47:02Z (`ssh-access-shared.json`, `cleanup/rules.json`). The receipts keep only the last
+   shared-VM SSH rule, so **the creation time of the session's first shared-VM SSH rule is not in
+   the evidence**.
+6. **Anchor run id numbering** (found in this write-up). 3.7 places three anchor slots: item 2
+   (`r1`), item 5 (`r2`) and item 11 (`r3`, closing). Item 5 was NOT RUN by 3.9 (a). The driver
+   numbers `k` by the count of runs of a cell, so the closing anchor (item 11, slot `anchor-3` in
+   `session-state.json`) carries the id `g1csr-20261223-rv-cpu100-p100-r2`. No
+   `g1csr-20261223-rv-cpu100-p100-r3` exists. The anchor has two runs, the first and the last of
+   the loaded series.
+7. **Evidence layout.** 2.4 names `server/<run id>/` and `generator/<run id>/`; the helpers write
+   by host role, `separate/<run id>/` (server in this arm) and `shared/<run id>/` (generator in
+   this arm). Each arm-gate directory names its files `gate-1-*`. No content changes.
+8. **No per-run co-tenant check on the shared VM.** 3.9 (b) applies to a co-tenant event on the
+   shared VM in either arm. In the reversal arm the per-run co-tenant files were written on the
+   server host (the separate host) only; the generator side (`shared/<run id>/`) has none. The
+   shared VM's co-tenants were recorded once at the session start (`shared/session/cotenants.txt`,
+   `session/prepare-shared-docker-ps.txt`). A co-tenant restart on the shared VM during a run
+   would not have been detected. The generator validity rule of 3.6 passed in every run (5.2).
+
+## 5. Results: validity before value
+
+### 5.1 Every slot
+
+| Run id | Role (3.7) | Validity | Reason |
+|---|---|---|---|
+| `g1csr-20261223-rv-c0-idle-r1` | opening control, `cpu100` | **valid** | |
+| `g1csr-20261223-rv-cpu100-p100-r1` | anchor, item 2 | **valid** | |
+| `g1csr-20261223-rv-cpu050-p025-r1` | `cpu050` round 1 | **valid** | |
+| `g1csr-20261223-rv-cpu050-p050-r1` | `cpu050` round 1 | **valid** | |
+| `g1csr-20261223-rv-cpu050-p100-r1` | `cpu050` round 1 | **valid** | |
+| `g1csr-20261223-rv-cpu200-p100-r1` | `cpu200` round 1 | **valid** | |
+| `cpu200` 150, 200 of round 1 | | **NOT RUN** | 3.9 (a) at 12:26:48Z |
+| anchor, item 5 | | **NOT RUN** | 3.9 (a) |
+| `cpu050` 100, 50, 25 and `cpu200` 200, 150, 100 (round 2) | | **NOT RUN** | 3.9 (a) |
+| `cpu050` 25, 50, 100 and `cpu200` 100, 150, 200 (round 3) | | **NOT RUN** | 3.9 (a) |
+| bracket extras (3.8) | | **not selected** | no level had three runs |
+| `g1csr-20261223-rv-cpu100-p100-r2` | closing anchor, item 11 (4.5 item 6) | **valid** | |
+| `g1csr-20261223-rv-c0-idle-r2` | closing control, `cpu100` | **valid** | |
+
+**8 runs, all valid, none INVALID; 15 base slots NOT RUN** (`session-state.json` `skipped`). Every
+run passed: start state and `/status`; the per-cell host gate on the first check (server host
+`us + sy` median 0-1%, `load1` at most 0.14); server steal max 1%; 0 failed joins (25, 50, 100
+of 25, 50, 100 joined, all sealed); receive ratio 0.9878-1.0083; no restart, no OOM; chrony
+offset at most 1.6 µs; and the reversal generator rule (loadtest process CPU median at most 18.4%
+of 2 vCPU, shared-VM steal median 0 and max 1%, shared-VM idle median 13.0-42.0%). No co-tenant
+change on the server host (`summary.json` `invalid_reasons: []` per run; 4.5 items 4 and 8).
+
+The time stop rule's arithmetic (3.9 (a)) at 12:26:48Z: cell time max(170 s, median observed
+116.5 s) = 170 s; one more cell, the closing anchor and the closing control need 510 s, which
+would end after 12:35:00Z, so the remaining base slots were skipped and the two closing runs ran.
+
+### 5.2 Per-run readings (60 s window)
+
+Server side on the separate host (`separate/<run id>/`), generator side on the shared VM
+(`shared/<run id>/`), all from `summary.json`. Tick p99 is the bucket-differenced histogram over
+the window (3.2). "Overruns" are increments of `gameserver_tick_overruns_total` in the window,
+with the number of distinct 1 s intervals that saw one. CPU is the container's median over its own
+quota; "throttled" is CFS periods throttled over periods in the window.
+
+| Run id | Players | Window (UTC) | p99 (ms) | Highest bucket (ms) | Overruns (s) | CPU % of quota | Throttled | Server host busy med (% of 2 vCPU) | `loadtest` CPU med (% of 2 vCPU) | Shared VM busy / idle med | Downstream (KiB/s per client) | Receive ratio | Working set (MiB) | 8.33 / 16.67 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `g1csr-20261223-rv-c0-idle-r1` | 0 | 11:56:05-11:57:05 | 0.495 | 0.5 | 0 | 1.0 | 0 / 578 | 2.0 | none | 70 / 30 | — | — | 25.8 (`docker stats` max) | PASS / PASS |
+| `g1csr-20261223-rv-cpu100-p100-r1` | 100 | 12:09:10-12:10:10 | **4.93** | 25 | 0 | 32.3 | 3 / 581 (0.52%) | 19.0 | 18.3 | 86 / 14 | 57.1 | 1.0082 | 100.7 | PASS / PASS |
+| `g1csr-20261223-rv-cpu050-p025-r1` | 25 | 12:13:00-12:14:00 | **0.95** | 10 | 0 | 15.3 | 0 / 581 | 6.0 | 5.0 | 75 / 24.5 | 27.8 | 1.0066 | 70.0 | PASS / PASS |
+| `g1csr-20261223-rv-cpu050-p050-r1` | 50 | 12:16:23-12:17:23 | **2.25** | 5 | 0 | 28.4 | 0 / 581 | 10.0 | 8.9 | 77 / 22.5 | 37.6 | 1.0066 | 80.8 | PASS / PASS |
+| `g1csr-20261223-rv-cpu050-p100-r1` | 100 | 12:19:36-12:20:36 | **8.60** | 100 | **19 (8)** | 65.5 | 92 / 581 (15.8%) | 19.0 | 17.9 | 86 / 14 | 55.0 | 0.9878 | 100.8 | **FAIL / FAIL** |
+| `g1csr-20261223-rv-cpu200-p100-r1` | 100 | 12:24:45-12:25:45 | **7.14** | 25 | 0 | 19.6 | 0 / 581 | 22.5 | 18.2 | 86 / 14 | 57.8 | 1.0083 | 110.9 | PASS / PASS |
+| `g1csr-20261223-rv-cpu100-p100-r2` | 100 | 12:28:03-12:29:03 | **4.69** (4.685) | 25 | 0 | 32.7 | 1 / 581 (0.17%) | 19.0 | 18.4 | 87 / 13 | 57.3 | 1.0072 | 101.1 | PASS / PASS |
+| `g1csr-20261223-rv-c0-idle-r2` | 0 | 12:31:30-12:32:30 | 0.495 | 0.5 | 0 | 1.0 | 0 / 580 | 2.0 | none | 58 / 42 | — | — | 21.3 (`docker stats` max) | PASS / PASS |
+
+Achieved tick: median 59.99-60.00 Hz in every run, lowest 1 s reading 59.83 Hz in
+`g1csr-20261223-rv-cpu050-p100-r1` (`summary.json` `status`). Entities: 6 in both controls,
+players + 300 in every loaded run. The loadtest's own reading of the server's p99 agrees within
+0.4 ms in every loaded run (`lt_tick_p99_ms`, for example 8.40 ms in
+`g1csr-20261223-rv-cpu050-p100-r1`).
+
+**Why `g1csr-20261223-rv-cpu050-p100-r1` fails each threshold.** Checked against the raw
+`separate/g1csr-20261223-rv-cpu050-p100-r1/metrics-1hz.log` for this write-up:
+
+- **8.33 ms: FAIL on the p99 itself** (8.60 ms > 8.33 ms), and also on sustained overruns.
+- **16.67 ms: FAIL on sustained overruns only.** The p99 of 8.60 ms is **below** 16.67 ms. The
+  overrun counter rose by **19 in 8 distinct 1 s intervals** of the window, and 3.8 counts
+  increments in at least 3 distinct intervals as sustained. In the same window 24 of 3 495 ticks
+  took more than 10 ms, 15 more than 50 ms, 2 more than 75 ms and none more than 100 ms. The other
+  seven runs read 0 overruns in the window, and none of their ticks exceeded 25 ms.
+
+### 5.3 Controls, drift check, anchor tie and the zero checks
+
+- **Controls**: `g1csr-20261223-rv-c0-idle-r1` and `-r2` read every tick in the first bucket
+  (`<= 0.5 ms`), 59.995 / 59.997 Hz, container CPU 1.0% of 1 vCPU, server host busy median 2.0%,
+  steal 0, memory 25.8 / 21.3 MiB (`docker stats` max). The shared VM, with no `loadtest`
+  process, read 70% and 58% busy medians.
+- **Drift check (3.4): passes** (`summary.json` `arms.reversal.drift`): host busy difference 0.0
+  points (bound ±3), container CPU 0.03 points (±1), tick p99 in the same bucket (0.5 ms), steal
+  0.0 points (±1), `load1` 0.16 (±0.3). The shapes may therefore be compared across the session,
+  not only with their adjacent anchor runs.
+- **Anchor tie (3.4, reversal): NOT EVALUATED.** The rule takes the median p99 of **three**
+  anchor runs; two ran (4.5 item 6). As a fact, not a tie: both runs,
+  `g1csr-20261223-rv-cpu100-p100-r1` 4.93 ms and `g1csr-20261223-rv-cpu100-p100-r2` 4.69 ms,
+  lie inside the band 3.4-5.8 ms and pass both thresholds with 0 overruns. The driver printed
+  `ties: false` because its rule requires three runs (`analyze.py`, `len(anchor) == 3`); that
+  `false` means "not evaluated", not "not tied". The session is neither tied to the G1 A/B nor
+  shown not to tie.
+- **Overrun counter: live** (`overrun_counter_demonstrated: true`). It read 19 in the window of
+  `g1csr-20261223-rv-cpu050-p100-r1`, so the zeros of the other runs are results. That run is
+  also the positive control 3.3 named.
+- **CFS throttling counter: live.** It read 92, 3 and 1 throttled periods in
+  `g1csr-20261223-rv-cpu050-p100-r1`, `rv-cpu100-p100-r1` and `rv-cpu100-p100-r2`. The 0 of
+  `g1csr-20261223-rv-cpu200-p100-r1` is a reading, and per 2.3 it is not headroom.
+
+## 6. Bracket and throttling per shape
+
+| Shape | 8.33 ms bracket | 16.67 ms bracket | Throttled share | Outcome |
+|---|---|---|---|---|
+| `cpu050` (0.5 vCPU / 256 MiB) | **NOT BRACKETED** | **NOT BRACKETED** | 0 / 581 at 25 and 50; **15.8%** (92 / 581) at 100 | **INCONCLUSIVE**: NOT RUN by the stop rule 3.9 (a); one valid run per level (`g1csr-20261223-rv-cpu050-p025-r1`, `-p050-r1`, `-p100-r1`) |
+| `cpu200` (2 vCPU / 512 MiB) | **NOT BRACKETED** | **NOT BRACKETED** | 0 / 581 at 100, not informative (2.3) | **INCONCLUSIVE**: NOT RUN by the stop rule 3.9 (a); one valid run at 100 (`g1csr-20261223-rv-cpu200-p100-r1`), 150 and 200 not run |
+| `cpu100` anchor at 100 (1 vCPU / 256 MiB) | not a bracket | not a bracket | 0.52% and 0.17% | two of three runs, both PASS / PASS (`g1csr-20261223-rv-cpu100-p100-r1`, `-r2`) |
+
+What the single runs do and do not establish under 3.8:
+
+- **`cpu050` at 100 cannot pass** either threshold: its one run fails both, and a level passes only
+  if all three runs pass. So **the first failing level of `cpu050` is at most 100 at both
+  thresholds**. 25 and 50 each have one passing run, so **no last passing level is
+  established**, and with three runs either could still have failed. The bracket is
+  INCONCLUSIVE.
+- **`cpu200`** has one passing run at 100 and nothing above it: no failing level is known and no
+  last pass is established.
+- `summary.json` gives each `cpu050` and `cpu200` outcome as INCONCLUSIVE with the reason
+  "level(s) … have fewer than 3 valid runs and no failing level was found". **The outcome is
+  right; the wording is not, for `cpu050`:** `analyze.py` labels every level with fewer than
+  three valid runs `incomplete` before it looks at the runs, so a one-run level whose run fails
+  is not reported as failing. The upper bound above (first fail at most 100) comes from this
+  write-up, not from the driver.
+
+These are the 3.8 outcome "INCONCLUSIVE with reason and run ids". They are not a PASS for any
+level of any shape.
+
+## 7. Expected versus measured
+
+Reversal-arm expectations of 3.3, per run (one run each; "inside" means inside the stated
+range). The primary-arm expectations are not tested.
+
+| Expectation (3.3) | Expected | Measured | Mark |
+|---|---|---|---|
+| Anchor p99 | 4.6 (3.4-5.8) ms | 4.93, 4.69 ms (`rv-cpu100-p100-r1`, `-r2`) | inside; r1 to r2 differs by 5%, inside the ±20% spread of 3.3 |
+| Anchor CPU / throttled / overruns | ~30 (24-38)% / < 1% / 0 (0-3) | 32.3, 32.7% / 0.52%, 0.17% / 0, 0 | inside |
+| `cpu050` 25: p99 / CPU / throttled | 0.9 (0.6-1.5) ms / 13 (8-20)% / 0% | 0.95 ms / 15.3% / 0% (`rv-cpu050-p025-r1`) | inside |
+| `cpu050` 50: p99 / CPU / throttled | 2.3 (1.6-4.5) ms / 26 (18-35)% / 0-1% | 2.25 ms / 28.4% / 0% (`rv-cpu050-p050-r1`) | inside |
+| `cpu050` 100: p99 / CPU / throttled | 12 (6-25) ms / 62 (45-85)% / 5-35% | 8.60 ms / 65.5% / 15.8% (`rv-cpu050-p100-r1`) | inside, p99 below the point |
+| `cpu050` 100: G1 8.33 / 16.67 | FAIL / PASS (uncertain) | FAIL / **FAIL** (sustained overruns, 5.2) | **[WRONG] at 16.67 ms**, one run |
+| Overruns at `cpu050` 100 (positive control) | non-zero | 19 in 8 s | as expected |
+| `cpu200` 100: p99 / CPU / throttled | 5.5 (4-8) ms / 18 (13-25)% / ~0 | 7.14 ms / 19.6% / 0 (`rv-cpu200-p100-r1`) | inside, p99 above the point |
+| More CPU does not lower p99 at 100 (G1 A/B no-limit +27%) | `cpu200` not below the anchor | 7.14 against 4.69-4.93 ms, +45% to +52% | same direction, one run |
+| Controls: server host busy / first bucket / Hz / memory / steal | 1-10% / all / 60.0 / 17-28 MiB / < 1% | 2.0% / all / 59.995-59.997 / 25.8, 21.3 MiB / 0 | inside |
+| Downstream per client (I1 ±10%, KiB/s) | 28.4 (25.5-31.3) at 25; 38.5 (34.7-42.4) at 50; 56.9 (51.2-62.6) at 100, lower at `cpu050` 100 if throttled | 27.8; 37.6; 57.1, 57.3, 57.8, and 55.0 at `cpu050` 100 | inside; `cpu050` 100 lowest at 100, as expected |
+| Receive ratio | ~1.0 up to 150 | 0.9878-1.0083 | inside |
+| Working set (first record 3.3) | 76 (60-100), 84 (70-105), 105 (85-130) MiB for `cpu050` 25/50/100; 105 (85-130) anchor; 120 (90-170) `cpu200` 100 | 70.0, 80.8, 100.8; 100.7, 101.1; 110.9 | inside; no OOM |
+| `loadtest` process CPU (% of 2 vCPU) | 6% at 25, 21% at 100 | 5.0% at 25, 8.9% at 50, 17.9-18.4% at 100 | slightly below, not tested as a range |
+| Shared-VM idle median | above 5% up to 200 | 13.0-42.0% | inside |
+| Shared-VM busy (no load, then plus the loadtest) | about 50-65% with no load | 70% and 58% in the controls; 75-87% loaded | the first control is above the stated range |
+| Number of runs (3.7) | 23 base runs plus 0-12 bracket runs | 8 runs, 15 base slots NOT RUN | **[WRONG]** |
+| CI runner paused by the hold (3.10 "the CI runner pause should cover every reading") | runner paused for the whole hold | no `.paused` marker, one CI job ran 11:39:22Z-12:37:12Z (4.4) | **[WRONG]** |
+| Predicted reversal brackets (3.3) | `cpu050` 75/100 (8.33), 100/125 (16.67); `cpu200` 150/200, 200/250 | not bracketed (6) | not tested; `cpu050` first fail at most 100 at both thresholds is consistent with the 8.33 ms prediction and below the 16.67 ms prediction |
+
+**Why the run count was wrong.** Run start to next run start was 3 min 11 s to 5 min 8 s,
+median 3 min 30 s (`session-state.json`, start times of the runs after the pause), while the stop
+rule's cell time counts only the run itself (median 116.5 s, floor 170 s). The slot also lost
+about 5 min to the arm gate, 6 min to the reversal setup (11:49:14Z-11:55:24Z, of which 3 min 29 s
+image transfer) and about 11 min to the false pause (4.5 item 4). From the first run (11:55:24Z)
+to the 12:35Z bound there were 39.6 min, room for about 11 runs at 3.5 min with no pause; the 23
+base runs of 3.7 needed about 80 min. **The design of 3.7 could not complete inside the slot in
+the reversal arm, even without the pause.**
+
+## 8. Attribution
+
+- **`cpu050` at 100 against the anchor (+3.79 ms, 8.60 against a two-run median of 4.81 ms):
+  paid by the container's CPU quota.** In its window the container was throttled in 92 of 581
+  periods (15.8%, 8.15 s in total), its 2 s CPU maximum reached 49.9% of 1 vCPU (the 0.5 quota),
+  and 15 ticks took more than 50 ms while no anchor tick exceeded 25 ms. A throttled container
+  is descheduled for the rest of its 100 ms CFS period, and the histogram records that wall time
+  (2.3): the tail and the overruns are the quota's, not the code's. It appears in the tick
+  histogram tail, the overrun counter and `cpu.stat`. **Not the host**: server host busy 19.0%,
+  equal to both anchor runs. **Not the generator**: `loadtest` CPU 17.9% against 18.3-18.4% at the
+  anchor, shared-VM idle 14% in all three. Bandwidth: 55.0 KiB/s per client against 57.1-57.3 at
+  the anchor (-4%) and receive ratio 0.9878 against 1.0072-1.0082; the throttled server delivered
+  fewer snapshots on time (server egress timing, seen in the client's receive columns).
+- **`cpu200` at 100 against the anchor (+2.33 ms, 7.14 against 4.81 ms): not attributed.** One
+  run. More CPU and twice the memory limit gave a higher p99, the direction the G1 A/B no-limit
+  arm read on the same host type (+27%, `g1ab-20261216-b-nocap-p100-r1..r3`). Container CPU was
+  19.6% of 2 vCPU (39% of 1 vCPU, against 32.3-32.7% of 1 vCPU at the anchor), throttling 0,
+  server host busy 22.5% against 19.0%. The candidates 2.2 and 2.3 name (two server-GC heaps
+  instead of one, the 512 MiB limit, tick-thread scheduling without a quota) are not separated
+  by any arm of this record.
+- **The shared VM's arm-gate busy (47.0-70.0% medians): not attributed between its parts.** Our
+  only container was an idle `cpu100` `g1cs-gs`. The CI job of 4.4 ran through every check, and
+  the co-tenant stacks ran as listed in `preflight-shared.txt`. No sampler separated the job from
+  the co-tenants. The readings fit the first record's 48.5-65.5% (`g1cs-20261223-c0-idle-r1`,
+  `-r2`, first record 5.2), a session that did not record the runner state.
+- **The slot**: section 7 gives where the time went.
+
+## 9. Gate readings
+
+| Gate | `cpu050` | `cpu200` | `cpu100` anchor (reversal) |
+|---|---|---|---|
+| G1 base-tick p99 `< 8.33 ms` (ASSUMPTION) | INCONCLUSIVE: one run per level; 25 PASS 0.95 ms, 50 PASS 2.25 ms, 100 **FAIL** 8.60 ms | INCONCLUSIVE: one run, 100 PASS 7.14 ms | two runs, PASS 4.93 and 4.69 ms |
+| G1 base-tick p99 `< 16.67 ms` | INCONCLUSIVE: one run per level; 25 and 50 PASS, 100 **FAIL** (sustained overruns, p99 8.60 ms below the threshold) | INCONCLUSIVE: one run, 100 PASS | two runs, PASS |
+| G1 zero sustained overruns | 0 at 25 and 50; **19 in 8 s, sustained**, at 100 | 0 at 100 | 0, 0 |
+| G2 downstream (reported only; `< 50 KB/s` is 48.8 KiB/s) | 27.8 / 37.6 / 55.0 KiB/s at 25 / 50 / 100 | 57.8 KiB/s at 100 | 57.1, 57.3 KiB/s |
+
+Run ids: `g1csr-20261223-rv-cpu050-p025-r1`, `-p050-r1`, `-p100-r1`;
+`g1csr-20261223-rv-cpu200-p100-r1`; `g1csr-20261223-rv-cpu100-p100-r1`, `-r2`; controls
+`g1csr-20261223-rv-c0-idle-r1`, `-r2`; arm gate `g1csr-20261223-gate-1..5`. No gate value or
+status changes from this session; G1's "other container CPU shapes" item stays open.
+
+## 10. What still cannot be concluded
+
+Everything 3.11 lists for the reversal arm, and in addition:
+
+- **No bracket for either shape**, at either threshold. For 0.5 vCPU the only bound is "first
+  failing level at most 100" from one run; for 2 vCPU nothing above 100 was run.
+  `TIER-SIZING.md`'s other-quota cells stay UNKNOWN.
+- **No tie to the G1 A/B**: the anchor tie is not evaluated (5.3). The shapes are compared with
+  this session's own anchor only, and with one run per shape level.
+- **No tie to I1 and no comparison with the first record's shared-host expectations**, by design
+  of the reversal arm (3.11).
+- **No players-per-server figure (ADR-7)**, as before. The `loadtest` stdout line "CEILING: at
+  least 100" is the tool's one-run heuristic and is not a result of this record.
+- **Not whether the shared VM passes the gate without CI work.** The CI job ran through every
+  gate check (4.4, 4.5 item 2).
+- **Not whether the shared VM's co-tenants changed during a run** (4.5 item 8); the generator
+  validity rule held in every run.
+- **Not the cause of the `cpu200` p99 increase** (8).
+- **Not whether the runner gate pauses the runner when a hold is set**: in this session it did
+  not, and why (a job taken 1 s after the hold, or the gate not acting at all) is not measured.
+
+What would close the shapes: the same reversal design with fewer cells per slot or a longer
+slot (section 7: about 3.5 min per run), three runs per level, or a slot in which the runner
+is proven paused for a primary-arm attempt. Choosing among these is a plan decision and a new
+pre-registration, not an amendment of sections 1-3.
+
+## 11. Clean-up evidence
+
+Files under [`cleanup/`](../../loadtest/results/2026-12-23-g1-cpu-shapes-retry/4e32e45/cleanup/).
+
+- **Deploy hold**: absent after the clear at 12:34:32Z (`hold.txt`: `deploy-hold-absent`). Only
+  this task's hold was touched.
+- **Shared VM**: `g1cs-gs` absent, env files shredded, session directory absent, UDP 9600 free
+  (`hosts.txt`); at `verify-cleanup` 12:39:51Z also no `loadtest` process and no `g1-retry` hold
+  owner (`verify-note.txt`). The stack's `rpg-gameserver` and every other container were not
+  touched, and the CI job of 4.4 was not stopped. The shared VM was not started, stopped or
+  restarted (`verify.txt` `final_instances.shared: running`).
+- **Separate host**: `g1cs-gs` absent, env files shredded, session directory absent, UDP 9600 free,
+  image tag `g1csr/gameserver:pinned` absent (`hosts.txt`). Stop requested (`separate-stop.json`:
+  `running` -> `stopping`), read back `stopped` at 12:37:30Z (`verify.txt`
+  `window.separate_stopped_utc`) and again at 12:42:15Z (`separate-lifetime.txt`). Not
+  terminated; volume and key pair kept (4.5 item 3).
+- **Rules**: the temporary UDP rule (1 created, 0 remaining, 12:46:45Z), the separate-host SSH
+  rule (1 created, 0 remaining, 12:47:16Z) and the shared-VM SSH rules (0 remaining, 12:47:02Z)
+  are revoked and verified (`rules.json`; 4.5 item 5).
+- **Verify**: `verify-cleanup` at 12:39:51Z returned one error, `ssh-shared rule remains`, which is
+  the rule re-created for that check (4.5 item 5); `session-state.json` therefore reads
+  `cleanup_verified: false`. The later `revoke-rule` read-backs (12:40:36Z, and 12:46:45Z-12:47:16Z)
+  show zero session rules.
+- **Account, read-only, at 12:42:15Z**: 2 non-terminated instances (1 running, the shared VM) and
+  0 unattached volumes in the session's region (`separate-lifetime.txt`). No paid resource was
+  added and nothing was upgraded; no amount is recorded.
+- **Confidentiality**: `driver.py audit` over the evidence directory, this record and the helper
+  sources printed zero hits for the evidence commit `ae1653d2` (497 files, as reported by the
+  session) and again after this write-up (the task lead's report holds the count).
+- No image was built or pulled from a registry, and nothing was pruned, deployed or restarted on
+  either host.
+
 ## Gate and sizing rows
 
-Filled after the session: the exact rows for `READINESS-GATES.md` G1 and `TIER-SIZING.md` (cell,
-value or UNKNOWN / INCONCLUSIVE, run ids). This record never edits those files.
+The rows below are for the follow-up task `g1-retry-gates` to write. This record does not edit
+`READINESS-GATES.md` or `TIER-SIZING.md`. Every figure is from `summary.json` of
+`backend/loadtest/results/2026-12-23-g1-cpu-shapes-retry/4e32e45/`.
+
+### `READINESS-GATES.md`, G1
+
+**(a) New evidence row**, inserted after the row "CPU-shapes attempt (2026-12-23)":
+
+```markdown
+| CPU-shapes retry (2026-12-23) | Task `g1-retry`, pre-registered in `docs/measurements/2026-12-23-g1-cpu-shapes-retry.md` (commit `4e32e457`), raw evidence `backend/loadtest/results/2026-12-23-g1-cpu-shapes-retry/4e32e45/`. Same harness and mix as the first attempt (sealed, Protobuf, `cluster`, 300 enemies, `-join direct`), image `sha256:b8769114…a92ab` (revision `2a109c4f`, game server source equal to `fe029dd4`), shapes 0.5 vCPU / 256 MiB and 2 vCPU / 512 MiB, 1-vCPU anchor at 100. The pre-registered arm gate on the shared VM failed 5 of 5 checks (`g1csr-20261223-gate-1..5`, `us + sy` medians 47.0-70.0% of 2 vCPU with one idle server container, a CI job running through all five), so the **reversal arm** ran: server on the separate `c7i-flex.large` with nothing else on it, generator on the shared VM, inside the AWS free plan. **8 runs, all valid; 15 base slots NOT RUN by the time stop rule; outcome INCONCLUSIVE for both shapes at both thresholds** (one run per level, three needed). Single runs, not brackets: 0.5 vCPU 25 players 0.95 ms PASS / PASS (`g1csr-20261223-rv-cpu050-p025-r1`), 50 2.25 ms PASS / PASS (`-p050-r1`), 100 8.60 ms **FAIL / FAIL** (`-p100-r1`: 19 sustained overruns in 8 s, so the 16.67 ms fail is on overruns, the p99 being below it; CFS-throttled in 15.8% of periods, quota-bound), so its first failing level is at most 100 at both thresholds and no last pass is established; 2 vCPU 100 players 7.14 ms PASS / PASS (`g1csr-20261223-rv-cpu200-p100-r1`, 150 and 200 not run). Anchor 4.93 and 4.69 ms PASS / PASS (`g1csr-20261223-rv-cpu100-p100-r1`, `-r2`), tie to the G1 A/B not evaluated (two of three runs). Controls `g1csr-20261223-rv-c0-idle-r1`, `-r2`: every tick in the first bucket, server host 2.0% busy, drift check passes. The deploy hold did not pause the CI runner (record §4.4). Window: hold 11:39:21Z-12:34:32Z, runs 11:55:24Z-12:32:43Z, separate host stopped and verified 12:37:30Z, temporary rules zero at 12:47:16Z (record §4.2, §11). No gate value changes. |
+```
+
+**(b) Status row**: in the clause "more than one container shape or CPU quota (other CPU shapes
+are still needed: the attempt of 2026-12-23 at 0.5 and 2 vCPU ended INCONCLUSIVE, host busy,
+with no cell run, `g1cs-20261223-c0-idle-r1`, `-r2` NOT RUN; …", after "NOT RUN" insert:
+
+> ; the retry of 2026-12-23 on a dedicated server host ended INCONCLUSIVE with one run per level (8 valid runs, 15 slots NOT RUN by the time stop rule; 0.5 vCPU fails both thresholds at 100 in its one run, `g1csr-20261223-rv-cpu050-p100-r1`; 2 vCPU passes at 100 in its one run, `g1csr-20261223-rv-cpu200-p100-r1`), `docs/measurements/2026-12-23-g1-cpu-shapes-retry.md`
+
+**(c) "Still needed" table, G1 row**: replace "(**attempted 2026-12-23, INCONCLUSIVE:** host busy
+at the pre-run gate, no cell run, `g1cs-20261223-c0-idle-r1`, `-r2` NOT RUN,
+`docs/measurements/2026-12-23-g1-cpu-shapes.md`)" with:
+
+> (**attempted twice on 2026-12-23, both INCONCLUSIVE:** first host busy at the pre-run gate, no cell run, `g1cs-20261223-c0-idle-r1`, `-r2` NOT RUN, `docs/measurements/2026-12-23-g1-cpu-shapes.md`; then on a dedicated server host, one run per level, 15 slots NOT RUN by the time stop rule, `g1csr-20261223-rv-*`, `docs/measurements/2026-12-23-g1-cpu-shapes-retry.md`)
+
+### `TIER-SIZING.md`
+
+**(a) Status line**: after "the other-CPU-quota attempt of 2026-12-23 ended INCONCLUSIVE, host
+busy, no cell run, so those cells stay UNKNOWN" insert "; its retry on a dedicated server host
+the same day ended INCONCLUSIVE with one run per level, so they stay UNKNOWN".
+
+**(b) Sources table**, new row after "G1 CPU shapes":
+
+```markdown
+| G1 CPU shapes retry | `backend/docs/measurements/2026-12-23-g1-cpu-shapes-retry.md` (raw: `backend/loadtest/results/2026-12-23-g1-cpu-shapes-retry/4e32e45/`): 0.5 and 2 vCPU container shapes, server on the dedicated `c7i-flex.large` (reversal arm), generator on the shared test VM, 2026-12-23. **INCONCLUSIVE: one run per level, 15 base slots NOT RUN by the time stop rule** (sections 5-6) |
+```
+
+**(c) Section 2.1 table**, new row after "**G1** on a dedicated server host (G1 A/B)":
+
+```markdown
+| **G1** at 0.5 and 2 vCPU on a dedicated server host (G1 CPU shapes retry) | `< 8.33 ms` and `< 16.67 ms`, zero sustained overruns | **UNKNOWN**: no level has three runs. Single runs: 0.5 vCPU / 256 MiB 25 players 0.95 ms and 50 players 2.25 ms, PASS / PASS (`g1csr-20261223-rv-cpu050-p025-r1`, `-p050-r1`); 2 vCPU / 512 MiB 100 players 7.14 ms, PASS / PASS (`g1csr-20261223-rv-cpu200-p100-r1`) | **UNKNOWN as a bracket.** 0.5 vCPU at 100 players fails both in its one run: 8.60 ms, 19 sustained overruns in 8 s, CFS-throttled in 15.8% of periods, quota-bound (`g1csr-20261223-rv-cpu050-p100-r1`); so the 0.5 vCPU first fail is at most 100 | Retry record §5.2, §6. Anchor 1 vCPU at 100: 4.93, 4.69 ms (`g1csr-20261223-rv-cpu100-p100-r1`, `-r2`), tie to the G1 A/B not evaluated | cluster, 300 enemies, in-memory store, server host `c7i-flex.large` with nothing else running, generator on the shared test VM. Not a bracket and not a ceiling (ADR-7) |
+```
+
+**(d) Section 3.1, row "Idle host busy (control)"**: append "; in the retry the arm gate read
+medians of 47.0-70.0% over 5 checks with one idle server container and a CI job running
+(`g1csr-20261223-gate-1..5`, not a control)", and add "G1 CPU shapes retry record §4.4" to its
+source cell.
+
+**(e) Section 3.2, row "A dedicated host with no co-tenant stack (`c7i-flex.large` …)"**: append
+to the evidence cell "; G1 CPU shapes retry, 2026-12-23: idle controls 2.0% busy
+(`g1csr-20261223-rv-c0-idle-r1`, `-r2`), 1-vCPU anchor at 100 players 4.93 and 4.69 ms
+(`g1csr-20261223-rv-cpu100-p100-r1`, `-r2`), one run each at 0.5 and 2 vCPU (`g1csr-20261223-rv-cpu050-p{025,050,100}-r1`, `g1csr-20261223-rv-cpu200-p100-r1`)".
+
+**(f) Section 5.4, bullet "One container shape"**: append:
+
+> **Retry 2026-12-23 (G1 CPU shapes retry record, sections 5-6): INCONCLUSIVE, one run per level.** The arm gate failed on the shared VM (5 of 5 checks, `g1csr-20261223-gate-1..5`), so the server ran on the dedicated `c7i-flex.large` with the generator on the shared VM. 8 runs, all valid; 15 base slots NOT RUN by the time stop rule. 0.5 vCPU / 256 MiB: 25 and 50 players pass in one run each, 100 players fails both thresholds in one run (`g1csr-20261223-rv-cpu050-p100-r1`, quota-bound). 2 vCPU / 512 MiB: 100 players passes in one run (`g1csr-20261223-rv-cpu200-p100-r1`). 0.5 and 2 vCPU stay **UNKNOWN** as brackets; the closing run is the same design with three runs per level in a slot long enough for it (record section 10).
+
+**(g) Section 6, run id index**, new row:
+
+```markdown
+| G1 CPU shapes retry (pre-registration `4e32e457`; `2026-12-23-g1-cpu-shapes-retry.md`, sections 5-6; raw `backend/loadtest/results/2026-12-23-g1-cpu-shapes-retry/4e32e45/`) | `g1csr-20261223-rv-c0-idle-r1`, `g1csr-20261223-rv-cpu100-p100-r1`, `g1csr-20261223-rv-cpu050-p025-r1`, `-p050-r1`, `-p100-r1`, `g1csr-20261223-rv-cpu200-p100-r1`, `g1csr-20261223-rv-cpu100-p100-r2` (closing anchor), `g1csr-20261223-rv-c0-idle-r2` (8 timed runs, all valid); arm-gate checks `g1csr-20261223-gate-1..5` (not runs). No primary-arm id (`g1csr-20261223-cpu*`, `g1csr-20261223-c0-*`) was issued a window |
+```
