@@ -1,0 +1,16 @@
+identity_step_start=2026-12-22T17:19:26.849Z
+identity=existing (not replaced)
+identity_dir root:root 700
+identity_file root:root 600 regular file
+identity_secret_key_lines=1
+TENANT_RUNTIME_DIR=/dev/shm/rpg-mmo-tenants-root
+recovery_recipient_lines=1
+provision_start=2026-12-22T17:19:26.859Z
+provision_end=2026-12-22T17:19:29.700Z exit=0
+start_start=2026-12-22T17:19:29.701Z
+start_end=2026-12-22T17:19:41.389Z exit=0
+status_time=2026-12-22T17:20:01.391Z
+status_exit=0
+list_exit=0
+secret_values_in_logs=0
+step2_exit=0

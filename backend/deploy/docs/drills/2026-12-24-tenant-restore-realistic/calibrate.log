@@ -1,0 +1,14 @@
+2026-12-23T02:48:04.929Z
+chunk 1..500 done 2026-12-23T02:48:11.878Z free_kb=4225904
+LAST_WRITE 2026-12-23T02:48:11.885Z accounts=1..500
+
+real	0m6.957s
+user	0m0.041s
+sys	0m0.040s
+rpgt-bklaunch-postgres db_bytes=12579299 dump_bytes=686324
+rpgt-bklaunch-postgres-game db_bytes=56742371 dump_bytes=7019886
+free_kb=4225892
+
+real	0m3.859s
+user	0m0.079s
+sys	0m0.072s

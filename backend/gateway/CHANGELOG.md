@@ -6,6 +6,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- SGL compatibility check at EnterWorld. The gateway compares the client's
+  `sgl_id` and `engine_contract` (new `EnterWorldRequest` fields) with the registry
+  entry of the server it would assign: SGL ids must be equal; engine contract MAJOR
+  equal and server MINOR >= client MINOR. An empty value on either side is "not
+  checked", so legacy clients and older pods keep joining; a malformed client value or
+  a malformed server value is a mismatch. Selection prefers compatible servers
+  (least-loaded, `ServerID` tie-break, #203 rule kept inside the compatible set). The
+  gateway refuses with `sgl_version_mismatch` or `engine_contract_mismatch` only when
+  servers exist and none is compatible; a full compatible map is still
+  `no server available for map`. The check also runs after allocation and on the
+  dungeon/party path, before a slot reservation or a join token. `EnterWorldResponse`
+  echoes `server_sgl_id` and `server_engine_contract` (best candidate on refusal,
+  assigned server on success). New flags `--require-sgl-id` (`GATEWAY_REQUIRE_SGL_ID`,
+  default false) and `--sgl-mismatch=refuse|warn` (`GATEWAY_SGL_MISMATCH`, default
+  refuse), counter `gateway_sgl_compat_total{outcome}` (`match`, `not_checked`,
+  `mismatch_refused`, `mismatch_warned`) and one `WARN` line naming both values per
+  refusal. Supersedes the "registry reader never compares" note in
+  `backend/shared/docs/DESIGN.md`. Deploy passthrough of the new flags is not included.
 - Support file-backed gateway secrets (`JWT_SECRET_FILE`,
   `JOIN_TOKEN_SECRET_FILE`, `JOIN_TOKEN_SECRET_<GAME>_FILE`,
   `REDIS_PASSWORD_FILE`, and `NAKAMA_HTTP_KEY_FILE`) for tmpfs delivery.

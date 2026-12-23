@@ -1,0 +1,11 @@
+2026-12-23T03:09:37.708Z
+removed '/var/backups/rpg-mmo-tenants/bklaunch/meta/meta-20261223T030647Z.dump'
+removed '/var/backups/rpg-mmo-tenants/bklaunch/gamestate/gamestate-20261223T030650Z.dump'
+removed '/var/backups/rpg-mmo-tenants/bklaunch/redis/redis-20261223T030745Z.rdb'
+/dev/root       49691512 47200404   2474724  96% /
+purged 2026-12-23T03:09:42.466Z free_kb=3857612
+
+real	0m4.722s
+user	0m0.041s
+sys	0m0.032s
+/dev/root       49691512 45817516   3857612  93% /
