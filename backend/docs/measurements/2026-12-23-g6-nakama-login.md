@@ -136,9 +136,9 @@ user and a device row in the tenant's meta Postgres, and the auth module's after
 
 | Quantity (initial logins) | 25 | 50 | 100 | Why |
 |---|---|---|---|---|
-| Nakama mean share (3.2 b), ms | 8-40 | 8-40 | 10-60 | TLS handshake (~2 RTT + RSA-2048 sign on 1 CPU) + insert + RPC |
-| `login_total` p50 difference nak - pre, ms | 8-40 | 8-40 | 10-60 | same |
-| `login_total` p99 difference nak - pre, ms | <= 120 | <= 120 | <= 200 | host tail plus Postgres commit tail |
+| Nakama mean share (3.2 b), ms **[WRONG: the method does not decompose; section 7 row 1]** | 8-40 | 8-40 | 10-60 | TLS handshake (~2 RTT + RSA-2048 sign on 1 CPU) + insert + RPC |
+| `login_total` p50 difference nak - pre, ms **[WRONG at 25 and 50: +4.65 and -3.86 ms; section 7 row 2]** | 8-40 | 8-40 | 10-60 | same |
+| `login_total` p99 difference nak - pre, ms **[WRONG at 50: +274.8 ms; section 7 row 3]** | <= 120 | <= 120 | <= 200 | host tail plus Postgres commit tail |
 | `login_total` p50 `pre-ramp`, ms | 30-80 | 30-80 | 30-90 | 2026-12-16 initial p50 27.1-52.2 ms on the shared stack |
 | Gateway auth `ok` p99, server, both arms, ms | <= 10 | <= 10 | <= 25 | 2026-12-16: 3.67-4.91 ms; a token from Nakama is verified the same way |
 | Share of `ok` auth in `le="0.1"`, both arms | 100 % | 100 % | >= 99 % | the gate |
@@ -149,7 +149,7 @@ user and a device row in the tenant's meta Postgres, and the auth module's after
 | Non-`ok` gateway auth observations | 0 | 0 | 0 | valid Nakama tokens, one game |
 
 The working hypothesis: **Nakama adds tens of milliseconds to a first login and moves nothing on
-the gateway side.** A Nakama mean share under 5 ms at every level would make the hypothesis wrong
+the gateway side.** **[WRONG for the first half: the median difference is under 5 ms at 25 and 50; section 7 row 2]** A Nakama mean share under 5 ms at every level would make the hypothesis wrong
 (a TLS handshake alone exceeds that), as would gateway auth p99 in a `nak-*` cell above twice its
 control.
 
@@ -208,3 +208,214 @@ Every fetched file passes a mask (dotted IPv4 to `<addr>`, every secret value to
 audit step greps the results directory and this record for IPv4 addresses, instance, security
 group, subnet and VPC ids, internal host names and the key path, and must print zero hits before
 the commit. No price is written.
+
+---
+
+*Everything below was written after the runs. Every number is read from the raw files in
+`backend/loadtest/results/2026-12-23-g6-nakama-login/26c4933/` (`python driver.py analyze` in the
+helper directory recomputes them into `summary.json` there). Sections 1-3 are unchanged except for
+the **[WRONG: ...]** marks.*
+
+**Outcome: INCONCLUSIVE at 100 players, RESULT at 25 and 50.** By rule 3.5 the record as a whole is
+INCONCLUSIVE: the only `nak-ramp` cell at 100 is INVALID (host saturation, rule 3.6 item 6), so there
+is no valid pair at 100. Gateway auth with Nakama-minted tokens: **PASS** in all 5 valid `nak-*`
+cells. Only round 1 ran; round 2 is NOT_RUN except its first control.
+
+## 4. Session facts
+
+### 4.1 Order of commits and VM actions (UTC)
+
+| When | What |
+|---|---|
+| 09:17:53Z | Pre-registration `26c49338` (sections 1-3), before any VM action |
+| 09:32-10:07Z | Helper commits `774440c9`, `f555ef72`, `cd171bbf`, `3495e14d`, `e2fdace6`, `18872373`; all before the first cell (10:10:03Z). The last four were made after the hold was taken, to fix setup failures that stopped before any tenant came up or any cell ran (4.3 D2-D4) |
+| 09:48:06Z | Generator binary built at `f555ef72` (clean loadtest tree), sha256 `041433cf...1dc482` (`build-metadata.txt`); the same binary for every cell |
+| 09:45-09:58Z | Slot opened; `prepare` refused while `cd.yml` run `51301132084` (PR #652 merge) was in progress; it completed 09:58:17Z (D1) |
+| **09:59:41Z** | **Deploy hold set** (`task=g6-nakama-login`, expiry 11:15:00Z) |
+| 10:08:26Z | Tenant `g6nl-01` up (slot 1, port block 20100-20117) |
+| 10:08:38Z | Generator started from `stopped` |
+| 10:10:03Z - 10:47:56Z | Cells (5.1) |
+| 10:50Z | Cutoff: 8 round-2 cells NOT_RUN |
+| 10:58:47Z | Tenant containers, networks and named volumes (bot accounts) gone (4.4) |
+| **10:55:52Z** | **Deploy hold cleared** |
+| 11:00:12Z | Generator verified `stopped` |
+| 11:01:00Z | All five temporary security-group rules revoked, 0 remaining (`cleanup/rules.json`) |
+
+### 4.2 Object as read at the session
+
+- Tenant images (read on the VM, `server/session/images.txt`): game server `sha256:b8769114...ca92ab`
+  and gateway `sha256:d6bef14e...e69d77c`, both revision `2a109c4ff3d0b49a24fb97da137511f661554f8f`
+  (the manual stack's `:dev` tags after CD run `51301132084`); `heroiclabs/nakama:3.40.0`
+  `sha256:92fb184e...c78cd`; `nakama.so` sha256 `a67abd7b...9c5ab` copied from the manual stack.
+- Gateway limiter env in the tenant: `GATEWAY_CONN_RATE_PER_MIN=0`, `GATEWAY_CONN_BURST=10`
+  (`server/session/gateway-limiter-env.txt`); `gateway_rate_limited_total{reason="connection"}` moved 0
+  in every cell.
+- Every tenant container kept its id and `StartedAt`, `restarts=0`, `oom=false`, before and after
+  every cell (`containers-diff.txt` = `same` in all 12 runs).
+- Nakama accounts in the tenant's meta database: 1 before the first cell (Nakama's system user), 376
+  after the last: 375 bot accounts, all removed with the volume (4.4).
+- CD: two `cd.yml` runs (`51307150683`, `51310260492`) were in progress during several cells; their
+  "Deploy to ...", "Deploy manual rpg-mmo-meta" and "Chain test-cloud deploy" jobs were **skipped by
+  the hold** and nothing was deployed to the VM, so rule 3.6 item 5 does not apply.
+
+### 4.3 Departures from sections 2-3, and why
+
+| # | Planned | Done | Why |
+|---|---|---|---|
+| D1 | Hold at 09:45Z | Hold at 09:59:41Z | `cd.yml` in progress; the driver refuses to take the hold during CD |
+| D2 | `setup` in one pass | Three failed setup attempts before the tenant came up, each fixed by a helper commit before any cell: a `docker image inspect` template on label-less images (`cd171bbf`, `3495e14d`); a port collision with a live tenant registered in another state directory, which the tenant scripts' own isolation preflight refused ("nothing written or started"), fixed by placeholder reservations in the session registry (`e2fdace6`); a container template on containers without health checks (`18872373`) | first use of the tenant scripts with a session-local state directory on a host that already runs a tenant |
+| D3 | Results in `2026-12-23-g6-nakama-login-<sha>/` | `2026-12-23-g6-nakama-login/26c4933/` | owned-path change from the run lead before data |
+| D4 | One `cells` process | The background driver was killed by the workstation's memory-pressure reaper at 10:15Z during `nak-ramp-p25-r1-20261223T101419Z` (the load itself finished, exit 0). That cell is **INVALID** (its after-scrape was taken by hand 4 min late; `INVALID.txt`) and was re-run as `nak-ramp-p25-r1-20261223T101948Z`. The run lead approved resuming in the foreground; `driver.py` got a per-call cell budget (`G6NL_MAX_CELLS`) | workstation out of memory, not a VM or harness failure |
+| D5 | -- | `analyze.py` changed after data (and `driver.py audit`: its key-material pattern no longer matches its own source): reads `.gz` evidence (the fetch compresses files over 500 kB; `result.json` of churn cells), honours `INVALID.txt`, and reads the Nakama summaries (5.3). No figure definition of 3.2 changed | the first churn cell read "no result.json" because of the compression |
+| D6 | Tenant removal by `tenant.sh purge` | `stop` and `deprovision` succeeded; `purge --waiver` failed with `[Errno 13] Permission denied: '/var/backups/rpg-mmo-tenants/g6nl-01'` (the directory does not exist and its root-owned parent is unreadable to the operator user) and removed nothing. The three named volumes of project `rpg-t-g6nl-01` were then removed with `docker volume rm` after checking no container used them (`cleanup/manual-purge.txt`); no backup of this tenant exists under `/var/backups/rpg-mmo-tenants/` | follow-up for the tenant scripts, out of scope here (section 10) |
+
+## 5. Results: validity before value
+
+### 5.1 Every cell
+
+Host us+sy is the VM's `vmstat` median over the cell (max in brackets); generator CPU median 5-28 %
+in every cell (rule 3.6 item 4 not hit). Pre-run host check medians 34-78 %: no wait was triggered.
+
+| Run id | Validity | Host us+sy |
+|---|---|---|
+| `g6n-idle-p0-r1-20261223T101003Z` | valid (footprint baseline) | 59.5 (88) |
+| `g6n-pre-ramp-p25-r1-20261223T101159Z` | valid | 80.0 (98) |
+| `g6n-nak-ramp-p25-r1-20261223T101419Z` | **INVALID** (D4) | 71 (98) |
+| `g6n-nak-ramp-p25-r1-20261223T101948Z` | valid | 78.0 (97) |
+| `g6n-nak-churn-p25-r1-20261223T102203Z` | valid | 78 (99) |
+| `g6n-pre-ramp-p50-r1-20261223T102524Z` | valid | 86.0 (100) |
+| `g6n-nak-ramp-p50-r1-20261223T102847Z` | valid | 84 (99) |
+| `g6n-nak-churn-p50-r1-20261223T103111Z` | valid | 83.0 (100) |
+| `g6n-pre-ramp-p100-r1-20261223T103433Z` | valid | 88.5 (101) |
+| `g6n-nak-ramp-p100-r1-20261223T103809Z` | **INVALID** (host us+sy median 90.0 >= 90, rule 3.6 item 6) | 90.0 (100) |
+| `g6n-nak-churn-p100-r1-20261223T104110Z` | valid | 88 (100) |
+| `g6n-pre-ramp-p25-r2-20261223T104601Z` | valid (control, round 2) | 79 (94) |
+| `nak-ramp-p25-r2`, `nak-churn-p25-r2`, `pre-ramp-p50-r2`, `nak-ramp-p50-r2`, `nak-churn-p50-r2`, `pre-ramp-p100-r2`, `nak-ramp-p100-r2`, `nak-churn-p100-r2` | **NOT_RUN** (10:50Z cutoff) | - |
+
+Every load cell joined all its bots (25/25, 50/50, 100/100), `failures_by_phase` empty, 0 non-`ok`
+gateway auth, 0 Nakama `gateway_token` RPC errors, 0 Nakama `rate limited` log lines. Steal median 0.
+
+### 5.2 Gateway auth (server, `result="ok"`, bucket deltas, ms)
+
+| Run id | `ok` | in `le=0.005` | in `le=0.1` | p50 / p95 / p99 |
+|---|---|---|---|---|
+| `g6n-pre-ramp-p25-r1-20261223T101159Z` | 25 | 25 | 25 (100 %) | 0.74 / 4.38 / 4.88 |
+| `g6n-nak-ramp-p25-r1-20261223T101948Z` | 25 | 25 | 25 (100 %) | 0.60 / 3.75 / 4.75 |
+| `g6n-nak-churn-p25-r1-20261223T102203Z` | 65 | 64 | 65 (100 %) | 1.68 / 4.76 / 15.25 |
+| `g6n-pre-ramp-p50-r1-20261223T102524Z` | 50 | 50 | 50 (100 %) | 0.64 / 4.09 / 4.82 |
+| `g6n-nak-ramp-p50-r1-20261223T102847Z` | 50 | 50 | 50 (100 %) | 0.60 / 3.75 / 4.75 |
+| `g6n-nak-churn-p50-r1-20261223T103111Z` | 129 | 129 | 129 (100 %) | 0.84 / 4.50 / 4.90 |
+| `g6n-pre-ramp-p100-r1-20261223T103433Z` | 100 | 100 | 100 (100 %) | 0.69 / 4.29 / 4.86 |
+| `g6n-nak-churn-p100-r1-20261223T104110Z` | 260 | 259 | 260 (100 %) | 0.87 / 4.56 / 4.94 |
+| `g6n-pre-ramp-p25-r2-20261223T104601Z` | 25 | 25 | 25 (100 %) | 0.69 / 4.29 / 4.86 |
+
+`nak-*` / `pre-*` p99 ratio: 0.97 at 25, 0.99 at 50 (pairs in 5.4). The one p99 above 5 ms (15.25 ms,
+`nak-churn-p25-r1`) is a single observation in the 10-25 ms bucket out of 65.
+
+### 5.3 Nakama, server side (Nakama's Prometheus summaries)
+
+Nakama 3.40 exports `nakama_AuthenticateDevice_latency_ms` and `nakama_Rpc_latency_ms{rpc_id="gateway_token"}`
+as summaries. Their values are read as **seconds despite the `_ms` suffix**: read as milliseconds,
+the device authenticate median would be 4 microseconds, below one Postgres round trip for the account
+insert it performs. Counts and sums are cumulative, so the per-cell mean is a delta; the quantiles are
+Nakama's own sliding window at the after-scrape, **not bounded to the cell**, and are reported as such.
+
+| Run id | Device auth (create) count / mean ms | window p99 ms | `gateway_token` RPC count / mean ms | window p99 ms |
+|---|---|---|---|---|
+| `g6n-nak-ramp-p25-r1-20261223T101948Z` | 25 / 5.57 | 14.01 | 25 / 0.43 | 2.21 |
+| `g6n-nak-churn-p25-r1-20261223T102203Z` | 25 / 4.71 | 11.77 | 25 / 0.46 | 1.48 |
+| `g6n-nak-ramp-p50-r1-20261223T102847Z` | 50 / 5.18 | 10.56 | 50 / 0.51 | 2.74 |
+| `g6n-nak-churn-p50-r1-20261223T103111Z` | 50 / 4.68 | 10.07 | 50 / 0.43 | 1.93 |
+| `g6n-nak-churn-p100-r1-20261223T104110Z` | 100 / 6.06 | 12.96 | 100 / 0.65 | 2.97 |
+| (INVALID `g6n-nak-ramp-p100-r1-20261223T103809Z`) | 100 / 6.42 | 11.42 | 100 / 0.70 | 2.75 |
+
+`pre-*` cells: 0 device auths, 0 `gateway_token` calls (the zero can move: every `nak-*` cell moved it
+by exactly its player count). Churn rejoins did not call Nakama (2.3): the counts equal the initial
+logins.
+
+### 5.4 Nakama share of `login_total` (client, initial logins, record 3.2)
+
+`login_total` initial, ms, p50 / p95 / p99 (nearest rank; one sample per bot):
+
+| Level | `pre-ramp` (control) | `nak-ramp` | difference nak - pre (p50 / p95 / p99) |
+|---|---|---|---|
+| 25 | 51.3 / 84.8 / 87.3 `g6n-pre-ramp-p25-r1-20261223T101159Z` | 56.0 / 71.2 / 73.4 `g6n-nak-ramp-p25-r1-20261223T101948Z` | **+4.65 / -13.61 / -13.87** |
+| 50 | 49.1 / 81.2 / 83.0 `g6n-pre-ramp-p50-r1-20261223T102524Z` | 45.3 / 202.4 / 357.8 `g6n-nak-ramp-p50-r1-20261223T102847Z` | **-3.86 / +121.21 / +274.82** |
+| 100 | 54.5 / 89.9 / 100.4 `g6n-pre-ramp-p100-r1-20261223T103433Z` | INVALID (61.6 / 173.4 / 556.5, not counted) | **no valid pair** |
+
+Control drift: the two 25-player controls (`r1` 10:11Z, `r2` 10:46Z) read 51.3 / 84.8 / 87.3 and
+53.1 / 87.9 / 91.9: 1.8 / 3.1 / 4.6 ms apart with no Nakama on either path. The 25- and 50-player p50
+differences (+4.65, -3.86 ms) are of that size. Nakama churn cells (initial logins, not paired):
+44.8 / 79.5 / 81.5 at 25, 50.6 / 80.4 / 86.7 at 50, 71.0 / 246.0 / 354.1 at 100.
+
+Churn rejoins (no Nakama on the path): 40/40, 79/79 and 160/160 rejoined; rejoin `login_total` p50
+63.2, 61.9 and 61.8 ms at 25, 50 and 100 (p99 71.1, 71.4, 203.5).
+
+## 6. Attribution
+
+- **Nakama's own work is about 5 ms per first login** (device authenticate with account creation,
+  mean 4.68-6.06 ms server side, 5.3) **plus about 0.5 ms for `gateway_token`**. The client sees it
+  as a median difference that cannot be told apart from session drift at 25 and 50 (5.4): the
+  Nakama leg's median cost is below this setup's resolution, which is a few ms.
+- **The tail is where Nakama shows.** At 50 the `nak-ramp` p95 / p99 sit 121 / 275 ms above the
+  control while the gateway auth tail did not move (5.2, ratio 0.99) and Nakama's server-side window
+  p99 stays 10-14 ms. The extra tail therefore lies outside both servers' handler time: in the
+  client's new HTTPS connections to Nakama (TLS handshake and accept on a 1-vCPU Nakama container on
+  a host at 84 % us+sy), or in host scheduling. This record cannot separate the two (no per-phase
+  Nakama timing on the client, 2.3). One cell per level; the 25-player pair shows no such tail.
+- The busy host (us+sy 78-90 % in load cells, 59.5 % idle) is a co-tenant load the generator and the
+  tenant shared with other lanes; it binds the 100-player Nakama ramp (INVALID) and is a likely
+  contributor to every tail here.
+
+## 7. Expected versus measured
+
+| # | Expectation (3.3) | Measured | |
+|---|---|---|---|
+| 1 | Nakama mean share (3.2 b) 8-60 ms | residuals -6.34 to -41.82 ms in every cell, Nakama and control alike | **WRONG (method)**: `join` (KCP dial to `MsgJoinTokenResp`) and `in_world` (`MsgJoinToken` sent to first snapshot) overlap, so the sum of phase means exceeds `login_total`, and the overlap varies with load (-7.7 to -12.0 ms in the three controls). The residual is not a gap, and its nak - pre difference (+3.79 ms at 25, -14.24 ms at 50) is not reported as a Nakama share |
+| 2 | `login_total` p50 difference 8-40 ms | +4.65 (25), -3.86 (50) ms | **WRONG**: Nakama's server-side cost is about 5-6 ms (5.3) and within control drift |
+| 3 | p99 difference <= 120 ms | -13.87 (25), +274.82 (50) | **WRONG at 50** |
+| 4 | Gateway auth `ok` p99 <= 10 / 25 ms, 100 % in `le=0.1` | 4.75-15.25 ms, 100 % | as expected (15.25 at 25 is one observation over the 10 ms row; the gate is unaffected) |
+| 5 | nak/pre auth p99 ratio <= 2 | 0.97, 0.99 | as expected |
+| 6 | Login failures 0; churn rejoins all | 0; 279/279 | as expected |
+| 7 | Rejoin `login_total` p50 55-80 ms | 61.8-63.2 ms | as expected |
+| 8 | `pre-ramp` `login_total` p50 30-90 ms | 49.1-54.5 ms | as expected |
+
+## 8. Gate readings
+
+- **G6 gateway auth `< 100 ms` with Nakama-minted tokens: PASS** in 5 of 5 valid `nak-*` cells
+  (`g6n-nak-ramp-p25-r1-20261223T101948Z`, `g6n-nak-churn-p25-r1-20261223T102203Z`,
+  `g6n-nak-ramp-p50-r1-20261223T102847Z`, `g6n-nak-churn-p50-r1-20261223T103111Z`,
+  `g6n-nak-churn-p100-r1-20261223T104110Z`): 529 of 529 `ok` observations in `le=0.1`, 527 at or under
+  5 ms, 0 non-`ok`. One round only.
+- **Nakama login latency (no target):** first-login Nakama server time 4.68-6.06 ms (device auth,
+  mean) + 0.43-0.65 ms (`gateway_token`, mean); client `login_total` median difference against the
+  same-session pre-signed control +4.65 ms (25) and -3.86 ms (50), inside the 1.8 ms / 4.6 ms control
+  drift; p99 difference -13.87 ms (25) and +274.82 ms (50). **No valid reading at 100.**
+
+## 9. What this record still cannot conclude
+
+Everything in 3.7 stands: no WAN path, one source address with the limiter off, not the Unity
+client's login, no returning-user login (every first login created an account; rejoins reused the
+token), no Nakama capacity. In addition: one round, so no run-to-run spread for any Nakama cell; no
+valid 100-player pair; the host was busy (78-90 % us+sy) in every load cell.
+
+## 10. Follow-ups (not done here)
+
+- `tenant.sh purge` fails for an operator without read access to `/var/backups/rpg-mmo-tenants`
+  when the tenant never had a backup (D6). Owner: server-ops.
+- The loadtest has no client-side Nakama phase timing (`token` acquisition is inside `login_total`
+  only); a `nakama_device_auth` / `nakama_gateway_token` lifecycle phase would make 5.4 a direct
+  reading instead of a difference. And `join` / `in_world` overlap by design, which the README
+  could state.
+- A second round, a 100-player pair on a quieter host, and a returning-user login (same device id,
+  refreshed gateway token on rejoin).
+
+## 11. Clean-up evidence
+
+`cleanup/hosts.txt`, `cleanup/manual-purge.txt`, `cleanup/hold.txt`, `cleanup/rules.json`,
+`cleanup/generator-stop.json`, `cleanup/verify.txt`. Tenant containers 0, volumes 0, networks 0
+(10:58:47Z); session directories on both hosts and the `/dev/shm` identity removed; hold cleared
+10:55:52Z; generator `stopped` 11:00:12Z; temporary rules: 3 tenant ingress rules and 2 operator SSH
+rules created, 0 remaining at 11:01:00Z. `verify-cleanup` listed one error, "ssh-server rule remains",
+because it needs SSH and ran before that rule was revoked; the revocation that followed reads 0
+remaining.

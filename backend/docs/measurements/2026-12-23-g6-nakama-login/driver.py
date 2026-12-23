@@ -513,7 +513,10 @@ def cmd_cells():
     if not d.get('prepared'):
         raise RuntimeError('BLOCKED: not prepared')
     done = {(r['arm'], r['players'], r['round']) for r in d.get('runs', [])}
+    budget = int(os.environ.get('G6NL_MAX_CELLS', '99'))
     for arm, n, k in order():
+        if budget <= 0:
+            return
         if (arm, n, k) in done:
             continue
         if utcnow() >= LAST_CELL_START:
@@ -523,6 +526,7 @@ def cmd_cells():
             print(f'NOT_RUN {arm}-p{n}-r{k}: past {LAST_CELL_START:%H:%MZ}', flush=True)
             continue
         run_cell(arm, n, k)
+        budget -= 1
 
 
 def cmd_fetch():
@@ -693,7 +697,7 @@ def cmd_audit():
                     continue
                 hits.append(f'{rel}: {rep} pattern')
                 break
-        if re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----|AGE-SECRET-KEY-', text):
+        if re.search('-' * 5 + 'BEGIN [A-Z ]*PRIVATE ' + 'KEY' + '-' * 5 + '|AGE-SECRET' + '-KEY-', text):
             hits.append(f'{rel}: key material')
         if re.search(r'(?i)\$\s?\d+(?:\.\d+)?\s*(?:/\s*(?:h|hr|hour|mo|month))', text):
             hits.append(f'{rel}: price-like text')

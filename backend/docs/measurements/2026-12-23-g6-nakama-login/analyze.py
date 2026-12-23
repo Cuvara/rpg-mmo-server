@@ -72,6 +72,11 @@ def read(p):
     try:
         return p.read_text(encoding='utf-8')
     except OSError:
+        pass
+    try:
+        import gzip
+        return gzip.decompress(Path(str(p) + '.gz').read_bytes()).decode('utf-8')
+    except OSError:
         return ''
 
 
@@ -113,7 +118,22 @@ def load_run(root, rid):
     setup = d.get(('gateway_session_setup_duration_seconds', 'ok'), {})
     r['setup_q'] = [quantile(q, setup) for q in (0.5, 0.95, 0.99)] if setup.get(float('inf')) else None
     r['rate_limited_conn'] = counter(after, 'gateway_rate_limited_total', reason='connection') - counter(before, 'gateway_rate_limited_total', reason='connection')
-    r['nakama_metrics'] = 'unavailable' not in read(s / 'nakama-metrics-after.txt')[:20]
+    nb, na = read(s / 'nakama-metrics-before.txt'), read(s / 'nakama-metrics-after.txt')
+    r['nakama_metrics'] = 'unavailable' not in na[:20]
+    # Nakama summaries: count and sum are cumulative, so the cell's mean is a delta; the exported
+    # `_latency_ms` values are read as seconds (see the record, section 5), reported in ms here.
+    for key, name, lab in (('nk_device', 'nakama_AuthenticateDevice_latency_ms', {}),
+                           ('nk_token_rpc', 'nakama_Rpc_latency_ms', {'rpc_id': 'gateway_token'})):
+        dc = counter(na, name + '_count', **lab) - counter(nb, name + '_count', **lab)
+        ds = counter(na, name + '_sum', **lab) - counter(nb, name + '_sum', **lab)
+        q = {}
+        for line in na.splitlines():
+            if line.startswith(name + '{') and all(f'{k}="{v}"' in line for k, v in lab.items()):
+                mq = re.search(r'quantile="([0-9.]+)"', line)
+                if mq:
+                    q[mq[1]] = round(float(line.rpartition(' ')[2]) * 1000, 2)
+        r[key] = {'count': dc, 'mean_ms': round(ds / dc * 1000, 2) if dc else None, 'window_quantiles_ms_after': q}
+    r['nk_errors'] = counter(na, 'nakama_Rpc_errors', rpc_id='gateway_token') - counter(nb, 'nakama_Rpc_errors', rpc_id='gateway_token')
     r['nakama_rate_limited_lines'] = read(s / 'nakama-rate-limited-lines.txt').strip()
     r['accounts'] = (read(s / 'accounts-before.txt').strip(), read(s / 'accounts-after.txt').strip())
     r['host_busy_med'], r['host_busy_max'], r['host_steal_med'] = vmstat_busy(read(s / 'server-vmstat.log'))
@@ -154,6 +174,8 @@ def load_run(root, rid):
         r['reasons'].append('host saturated (us+sy median >= 90)')
     if r['host_steal_med'] is not None and r['host_steal_med'] >= 10:
         r['reasons'].append('steal median >= 10')
+    if read(s / 'INVALID.txt'):
+        r['reasons'].append('INVALID.txt: ' + read(s / 'INVALID.txt').strip())
     r['valid'] = not [x for x in r['reasons'] if not x.endswith('(check)')]
     return r
 
@@ -170,13 +192,15 @@ def print_run(r):
     auth = '/'.join(fmt(x, 2) for x in r['auth_q']) if r.get('auth_q') else '-'
     print(f"{r['run']} valid={r['valid']} {';'.join(r['reasons'])} | auth ok={fmt(r['auth_ok'], 0)} le100={fmt(r['auth_le100'], 0)} "
           f"p50/95/99={auth} non_ok={fmt(r['auth_non_ok'], 0)} | host us+sy med={fmt(r['host_busy_med'])} | "
-          f"joined={r.get('joined')} login_total={q3((r.get('initial') or {}).get('login_total'))} residual={fmt(r.get('residual'), 2)}",
+          f"joined={r.get('joined')} login_total={q3((r.get('initial') or {}).get('login_total'))} residual={fmt(r.get('residual'), 2)} "
+          f"nk_dev={(r.get('nk_device') or {}).get('count')}/{(r.get('nk_device') or {}).get('mean_ms')} nk_rpc={(r.get('nk_token_rpc') or {}).get('count')}/{(r.get('nk_token_rpc') or {}).get('mean_ms')}",
           flush=True)
 
 
 def pairs(runs):
     out = []
-    by = {(r['arm'], r['players'], r['round']): r for r in runs}
+    by = {(r['arm'], r['players'], r['round']): r for r in runs if r['valid'] or (r['arm'], r['players'], r['round']) not in
+          {(x['arm'], x['players'], x['round']) for x in runs if x['valid']}}
     for (arm, n, k), nak in sorted(by.items()):
         if arm != 'nak-ramp':
             continue
