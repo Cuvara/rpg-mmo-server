@@ -138,13 +138,21 @@ timebox. All steps ran as the system actor or the demo owner. No hold was set, b
   value is stored only in the hub database, encrypted.
 - **Operator token:** the tenant and the org token were created with a short-lived operator-scope token. The
   control-plane CLI `token:issue-operator` issued it twice, for principal `s12_demo_operator`. Nobody keeps its
-  value. Revoke it after the demo.
+  value. Both operator tokens were revoked at 09:03:28Z, by decision of the parent run lead. The first org token
+  (scopes `read`, `operate`, superseded) is also revoked.
+- **Revocation slip:** that revocation also revoked the live org token (`read`, `operate`, `admin`), because the
+  same principal issued it. It was restored at 09:04:11Z. Hosting calls of the demo org could fail in that 43 s
+  window. The control-plane log does not show request paths, so it cannot tell whether any failed. Afterwards
+  `customer.stack.list` answered `200` again.
 - **Writes:** the integration setting `allowProductionWrites` was set to `true`. Without it the hub refuses
-  hosting writes when it runs with `NODE_ENV=production`. This is the test VM; set the value back to `false` when
-  the demo ends. The hub API was restarted to load it.
+  hosting writes when it runs with `NODE_ENV=production`. The hub API was restarted to load it.
+- **Kept on purpose:** the parent run lead decided to keep `allowProductionWrites=true` and the concierge override
+  on this test VM after the demo. The s13 lane needs both to verify the preflight fix live. Do not reset them
+  until s13 is done.
 - **Stack:** as the demo owner, `customer.stack.list` answers `200`. `customer.stack.create` was accepted, but the
   runner failed the provision with `urn:hosting-platform:problem:preflight-failed` ("Tenant isolation preflight
   failed"). That is a host-side isolation check on the runner host. The timebox ended before the cause was found.
+  The parent run lead routed this gap to the s13 `s13-platform-gaps` lane.
 - **Result:** the console's stack pages show one stack in state `failed`, with its status and events. Starting a
   stack, releases, rollback, logs and metrics of a running stack are **not available on the VM**. The walkthrough
   shows them from the labelled local preview.
