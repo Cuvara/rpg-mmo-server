@@ -491,3 +491,33 @@ within about 10 s on each Nakama instance).
 | Client gets code `7` `chat: not permitted` joining a room | Wrong game in the room name, not in that party or guild, a block between whisperers, or a `DIRECT_MESSAGE` join (always refused) | The code is the same on purpose; check the room kind in `API.md` → *Chat* |
 | Client gets code `7` `use the friend_* RPCs` or `direct group API is disabled, use the guild RPCs` | The client called a direct Nakama friend or group API | Use `friend_*` and `guild_*` RPCs |
 | Client write or delete of `friend`, `mm_ticket`, `match`, `whisper_room`, `party`, `party_member`, `guild_member`, `guild_invite` or a moderation collection refused (code `7`, any game prefix) | Storage guard in `ledger`: these collections are server-written and a client could otherwise create its own row | Working as intended; `characters` and `player` are not guarded |
+
+## Analytics events export (ADR 0004 F3)
+
+Nakama writes the `login` and `purchase` events to the Redis stream `events:analytics`.
+Design: `DESIGN.md` (2026-12-23); contract: `API.md`. The compose and tenant wiring (the key
+at provisioning, the values passed to the `nakama` service) belongs to task F4, not to this
+module.
+
+Configuration. These are Nakama **runtime environment** values. Pass them as
+`--runtime.env NAME=value` arguments of the Nakama command. Process environment variables
+are not read.
+
+| Name | Meaning |
+|------|---------|
+| `REDIS_ADDR` | `host:port` of the tenant Redis. Unset: the emitter is disabled |
+| `REDIS_PASSWORD` | Redis AUTH password. Optional |
+| `ANALYTICS_PLAYER_KEY` | Per-tenant pseudonym key, exactly 64 lowercase hex characters (32 bytes). Unset: the emitter is disabled |
+| `ANALYTICS_STREAM_MAXLEN` | Approximate `MAXLEN` of the stream. Default 20000, allowed 1000 to 1000000 |
+
+Behaviour.
+- When `REDIS_ADDR` or `ANALYTICS_PLAYER_KEY` is unset, the emitter is a no-op. Every event is
+  counted `no_sink`, no goroutine starts, and logins and purchases work as before.
+- A malformed key (not 64 lowercase hex characters) or an `ANALYTICS_STREAM_MAXLEN` outside
+  the range fails module load. Check the Nakama log at start-up.
+- The key is a secret. Never log it, never put it in a ticket or a chat message.
+- A login never waits on Redis. If Redis is down or slow, events are retried (3 attempts,
+  500 ms dial and command deadlines, about 4.65 s at most per event), then dropped and
+  counted `publish_failed`. The log shows at most one warning per 30 s.
+- To check delivery on a tenant host, read the last entries of `events:analytics` with
+  `XREVRANGE events:analytics + - COUNT 5`. Each entry has `type` and `payload`.
