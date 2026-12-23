@@ -147,7 +147,7 @@ class_keys() { (source "$DEPLOY/tenant/lib.sh"; tenant_setup sample; tenant_secr
 expected_services() {
     case "$1" in
         database) printf 'nakama postgres-game-roles gameserver-dotnet' ;;
-        redis) printf 'redis gateway gameserver-dotnet' ;;
+        redis) printf 'redis nakama gateway gameserver-dotnet' ;;  # Nakama publishes analytics with REDIS_PASSWORD
         token|tls) printf 'nakama gateway gameserver-dotnet' ;;
         nakama) printf 'nakama gameserver-dotnet' ;;
         client) printf 'nakama gameserver-dotnet' ;;
@@ -279,7 +279,53 @@ prepare_failure_keeps_running_stack() {
        $(decrypt "$TENANT_STATE_DIR/secrets/sample.env.age") == "$BEFORE" ]] || return 1
     ! grep -Fq ' up -d ' "$ROTATE_FX/calls.log" && grep -Fq $'\trolled-back\t' "$TENANT_STATE_DIR/history/sample.secrets.tsv"
 }
+# Rewrite the store without ANALYTICS_PLAYER_KEY (drop) or with the value in
+# ROTATE_FX_ANALYTICS_VALUE (set). The value travels in the environment only.
+rewrite_analytics_key() {
+    # shellcheck disable=SC2034 # APPLY and TENANT_SECRETS are read by the sourced library.
+    (source "$DEPLOY/tenant/lib.sh"; APPLY=1; tenant_setup sample; tenant_secrets_load
+        if [[ $1 == drop ]]; then unset 'TENANT_SECRETS[ANALYTICS_PLAYER_KEY]'
+        else TENANT_SECRETS[ANALYTICS_PLAYER_KEY]=$ROTATE_FX_ANALYTICS_VALUE; fi
+        tenant_secrets_write "$(tenant_secrets_path)") > /dev/null 2>&1
+}
+analytics_class_refused() {
+    local before
+    prepare token || return 1
+    before=$(snapshot)
+    expect_exit 2 bash "$TENANT" rotate sample analytics --apply || return 1
+    expect_exit 2 bash "$TENANT" rotate sample analytics || return 1
+    grep -Fq 'Usage:' "$ROTATE_FX/stderr" && [[ $(snapshot) == "$before" && ! -s $ROTATE_FX/calls.log ]] &&
+        [[ $(decrypt "$TENANT_STATE_DIR/secrets/sample.env.age") == "$BEFORE" ]]
+}
+legacy_store_rotates() {
+    local after
+    prepare token || return 1
+    [[ ${PREVIOUS[ANALYTICS_PLAYER_KEY]:-} =~ ^[0-9a-f]{64}$ ]] || return 1
+    rewrite_analytics_key drop || return 1
+    expect_exit 0 rotate token --apply || return 1
+    after=$(decrypt "$TENANT_STATE_DIR/secrets/sample.env.age") || return 1
+    # Rotation never adds the key (secrets-migrate does) and publishes an empty
+    # runtime file, so the Compose bind mount source exists.
+    [[ $after != *ANALYTICS_PLAYER_KEY=* && -f $TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY &&
+       ! -s $TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY &&
+       $(stat -c %a "$TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY") == 400 ]] || return 1
+    grep -Fq ' up -d --no-deps --force-recreate nakama gateway gameserver-dotnet' "$ROTATE_FX/calls.log"
+}
+malformed_key_refused() {
+    local value before
+    prepare token || return 1
+    value=$(openssl rand -hex 32 | tr 'a-f' 'A-F')
+    ROTATE_FX_ANALYTICS_VALUE=${value}X rewrite_analytics_key set || return 1
+    before=$(snapshot)
+    expect_exit 1 rotate token --apply || return 1
+    grep -Fq 'ANALYTICS_PLAYER_KEY is not 64 lowercase hex characters' "$ROTATE_FX/stderr" &&
+        ! grep -Fq -- "$value" "$ROTATE_FX/stdout" "$ROTATE_FX/stderr" &&
+        [[ $(snapshot) == "$before" && ! -s $ROTATE_FX/calls.log && ! -e $TENANT_STATE_DIR/.lock ]]
+}
 run_case 'TLS prepare failure before compose preserves the running stack and never recreates it' prepare_failure_keeps_running_stack
+run_case 'analytics class is not rotatable in v0 (usage exit 2, nothing changed)' analytics_class_refused
+run_case 'legacy store without ANALYTICS_PLAYER_KEY rotates and publishes an empty runtime file' legacy_store_rotates
+run_case 'malformed stored ANALYTICS_PLAYER_KEY stops rotation without printing it' malformed_key_refused
 for class in database redis token nakama client unused tls; do
     run_case "$class dry run needs no identity, decrypts nothing and changes nothing" dry_run "$class"
     run_case "$class apply changes only its keys, verifies new credentials and logs names only" apply_class "$class"

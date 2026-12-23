@@ -2,7 +2,10 @@
 # Tenant secret storage and runtime secret handling.
 # This file is intentionally side-effect free when sourced.
 
-declare -ag TENANT_SECRET_CLASSES=(database redis token nakama client unused tls)
+# `analytics` holds ANALYTICS_PLAYER_KEY (ADR 0004 section 3). It is a class for
+# inventory only: rotate-tenant.sh refuses it, because a new key unlinks every
+# pseudonym the tenant has exported, which is erasure of the history.
+declare -ag TENANT_SECRET_CLASSES=(database redis token nakama client unused tls analytics)
 declare -gA TENANT_SECRETS=()
 TENANT_SECRETS_LOADED=${TENANT_SECRETS_LOADED:-0}
 TENANT_RUNTIME_TLS_DIR=${TENANT_RUNTIME_TLS_DIR:-}
@@ -20,8 +23,26 @@ tenant_secret_class_keys() {
         client) printf '%s\n' NAKAMA_SERVER_KEY TRANSPORT_KEY ;;
         unused) printf '%s\n' GRAFANA_ADMIN_PASSWORD; tenant_secret_keys | grep '^MINIO_' || true ;;
         tls) : ;;
+        analytics) printf '%s\n' ANALYTICS_PLAYER_KEY ;;
         *) return 1 ;;
     esac
+}
+
+# ANALYTICS_PLAYER_KEY is the only optional key. A store from before ADR 0004
+# lacks it, and that tenant runs with analytics disabled until
+# `tenant.sh secrets-migrate <id> --apply` adds it. Every other key is required.
+tenant_secret_optional() {
+    [[ $1 == ANALYTICS_PLAYER_KEY ]]
+}
+
+# Fail closed on a present ANALYTICS_PLAYER_KEY that is not 32 bytes as 64
+# lowercase hex: the game server and Nakama refuse anything else. The error
+# names the key, never its value.
+tenant_secrets_format_check() {
+    local context=$1
+    if [[ -v TENANT_SECRETS[ANALYTICS_PLAYER_KEY] && ! ${TENANT_SECRETS[ANALYTICS_PLAYER_KEY]} =~ ^[0-9a-f]{64}$ ]]; then
+        tenant_fail "$context: tenant secret ANALYTICS_PLAYER_KEY is not 64 lowercase hex characters"
+    fi
 }
 
 tenant_secret_keys() {
@@ -31,6 +52,7 @@ tenant_secret_keys() {
         printf '%s\n' REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET
         printf '%s\n' NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY
         printf '%s\n' GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY GAME_DB_URL
+        printf '%s\n' ANALYTICS_PLAYER_KEY
         if [[ -r $example ]]; then
             sed -nE 's/^[[:space:]]*#?[[:space:]]*(MINIO_[A-Z0-9_]*(USER|PASSWORD|ACCESS_KEY|SECRET_KEY|TOKEN|CREDENTIALS?))=.*/\1/p' "$example"
         fi
@@ -311,6 +333,7 @@ tenant_runtime_tls_prepare() {
 tenant_runtime_secrets_prepare() {
     local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} dir key tmp file value app_user game_db existed=0
     [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]] || tenant_fail 'Tenant secrets must be loaded before runtime preparation'
+    tenant_secrets_format_check 'Cannot prepare runtime secrets'
     tenant_runtime_root_validate
     dir=$root/$TENANT_ID/secrets
     [[ ! -L "$root/$TENANT_ID" && ! -L $dir ]] || tenant_fail 'Tenant runtime secrets path must not be a symlink'
@@ -335,6 +358,11 @@ tenant_runtime_secrets_prepare() {
             app_user=$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_APP_USER || true)
             game_db=$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_DB || true)
             value="postgres://${app_user:-gamestate}:${TENANT_SECRETS[POSTGRES_GAME_APP_PASSWORD]:-}@postgres-game:5432/${game_db:-gamestate}?sslmode=disable"
+        elif [[ $key == ANALYTICS_PLAYER_KEY ]]; then
+            # Always published: the Compose bind mount has create_host_path
+            # false. A legacy store without the key gets an EMPTY file, which
+            # the entrypoint does not export, so analytics stays disabled.
+            value=${TENANT_SECRETS[ANALYTICS_PLAYER_KEY]:-}
         else
             [[ -v TENANT_SECRETS[$key] ]] || continue
             value=${TENANT_SECRETS[$key]}
@@ -356,7 +384,7 @@ tenant_runtime_secrets_prepare() {
     while IFS= read -r -d '' file; do
         [[ -f $file && ! -L $file ]] || tenant_fail 'Tenant runtime secret path contains an unsafe entry'
         key=${file##*/}
-        [[ $key == REDIS_EXPORTER_PASSWORDS || -v TENANT_SECRETS[$key] ]] || rm -f -- "$file" || tenant_fail "Cannot remove stale runtime secret: $key"
+        [[ $key == REDIS_EXPORTER_PASSWORDS || $key == ANALYTICS_PLAYER_KEY || -v TENANT_SECRETS[$key] ]] || rm -f -- "$file" || tenant_fail "Cannot remove stale runtime secret: $key"
     done < <(find "$dir" -mindepth 1 -maxdepth 1 -print0)
     TENANT_RUNTIME_SECRETS_READY=1
 }
@@ -394,8 +422,10 @@ tenant_compose_run() {
             [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]] || tenant_fail "Cannot compose $action without loaded tenant secrets"
             local key
             while IFS= read -r key; do
+                if tenant_secret_optional "$key" && [[ ! -v TENANT_SECRETS[$key] ]]; then continue; fi
                 [[ -n ${TENANT_SECRETS[$key]:-} ]] || tenant_fail "Cannot compose $action: tenant secret missing or empty: $key"
-            done < <(tenant_secret_keys) ;;
+            done < <(tenant_secret_keys)
+            tenant_secrets_format_check "Cannot compose $action" ;;
     esac
     if [[ $action == up || $action == create || $action == run || $action == restart ]]; then
         if [[ ${TENANT_RUNTIME_SECRETS_READY:-0} != 1 ]]; then tenant_runtime_secrets_prepare; fi

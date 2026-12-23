@@ -287,7 +287,7 @@ check_identity() {
 }
 check_secrets() {
     local id key value line default
-    local -a keys=(POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY)
+    local -a keys=(POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY ANALYTICS_PLAYER_KEY)
     local -A seen=() defaults=()
     while IFS= read -r key; do
         [[ -z $key ]] || keys+=("$key")
@@ -501,7 +501,7 @@ decrypted_value() {
     decrypt_fixture "$1" | awk -v key="$2=" 'index($0,key)==1 {print substr($0,length(key)+1)}'
 }
 secret_keys() {
-    printf '%s\n' POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY
+    printf '%s\n' POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY ANALYTICS_PLAYER_KEY
     sed -nE 's/^[[:space:]]*#?[[:space:]]*(MINIO_[A-Z0-9_]*(USER|PASSWORD|ACCESS_KEY|SECRET_KEY|TOKEN|CREDENTIALS?))=.*/\1/p' "$TENANT_ENV_EXAMPLE" | sort -u
 }
 # KEY=value for every secret key of an env file, in a stable order.
@@ -1810,6 +1810,7 @@ run_case 'tenant log labels, bounded rotation and compose overlay' bash "$HERE/l
 run_case 'tenant tiers: provisioning, port blocks, connection budgets and compose' bash "$HERE/tier_provision_test.sh"
 run_case 'tenant tier changes: dry run, upgrade and guarded downgrade' bash "$HERE/tier_upgrade_test.sh"
 run_case 'tenant logs fetch: logs_test.sh passes (arguments, isolation, caps, redaction, JSON)' bash "$HERE/logs_test.sh"
+run_case 'analytics read verb: analytics_test.sh passes (arguments, format, empty, trimmed, caps)' bash "$HERE/analytics_test.sh"
 run_case 'tenant watch registry and file_sd: watch_test.sh passes (targets, tenant id validation, file_sd, deprovision removal)' env -u TENANT_STATE_DIR -u TENANT_WATCH_DIR bash "$HERE/watch_test.sh"
 
 if (( failures != 0 || cases == 0 )); then

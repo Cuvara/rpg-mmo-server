@@ -226,6 +226,9 @@ done < "$EXAMPLE"
 SEEN_SECRETS=()
 for key in "${SECRET_KEYS[@]}"; do
     if [[ $REUSE_SECRETS == 1 && $APPLY == 1 ]]; then
+        # A legacy store without ANALYTICS_PLAYER_KEY is reused as it is
+        # (analytics disabled); secrets-migrate adds the key, reuse never does.
+        if tenant_secret_optional "$key" && [[ ! -v TENANT_SECRETS[$key] ]]; then continue; fi
         [[ -n ${TENANT_SECRETS[$key]:-} ]] || tenant_fail "Stored secret store has a missing or empty secret: $key"
     elif [[ $REUSE_SECRETS == 1 ]]; then
         TENANT_SECRETS[$key]='<reused>'
@@ -238,6 +241,7 @@ for key in "${SECRET_KEYS[@]}"; do
         TENANT_SECRETS[$key]='<random>'
     fi
 done
+if [[ $APPLY == 1 ]]; then tenant_secrets_format_check 'Cannot provision'; fi
 # Reuse is deliberately unable to rotate or silently repair a missing pair:
 # every client pins these exact certificate bytes, including after retirement.
 STORED_TLS_DIR=''

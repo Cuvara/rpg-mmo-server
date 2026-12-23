@@ -179,6 +179,7 @@ new_case() {
                 POSTGRES_GAME_PASSWORD) value=game-secret-marker ;;
                 POSTGRES_GAME_APP_PASSWORD) value=app-secret-marker ;;
                 REDIS_PASSWORD) value=redis-secret-marker ;;
+                ANALYTICS_PLAYER_KEY) value=0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9 ;;
                 *) value=fixture-secret-marker ;;
             esac
             printf '%s=%s\n' "$key" "$value"

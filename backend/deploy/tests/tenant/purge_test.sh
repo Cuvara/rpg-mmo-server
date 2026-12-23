@@ -303,6 +303,25 @@ tombstone_proof() {
     [[ $STATUS == 0 && ! -e "$TENANT_STATE_DIR/retired/alpha.env.pruned" ]] || return 1
     grep -q '"state":"purged"' "$WORK/stdout"
 }
+# ADR 0004 section 3 erasure: ANALYTICS_PLAYER_KEY lives only in the encrypted
+# store (and the tmpfs runtime file while the stack runs). Purge must leave no
+# file that holds the key or its ciphertext, so every pseudonym becomes
+# unlinkable. purge-tenant.sh needs no analytics-specific code for this.
+analytics_key_erased() {
+    local key cipher
+    new_case || return 1
+    key=$(openssl rand -hex 32)
+    cipher=$(printf 'ANALYTICS_PLAYER_KEY=%s\nREDIS_PASSWORD=alpha-secret-marker\n' "$key" | base64 | tr -d '\n')
+    printf 'age-encryption.org/v1\n%s\n' "$cipher" > "$TENANT_STATE_DIR/retired/alpha.secrets.age"
+    printf '%s' "$key" > "$TENANT_RUNTIME_DIR/alpha/secrets/ANALYTICS_PLAYER_KEY"
+    chmod 400 "$TENANT_RUNTIME_DIR/alpha/secrets/ANALYTICS_PLAYER_KEY"
+    # Positive control: the scan finds both forms before purge.
+    grep -rlF -- "$cipher" "$PURGE_FX" > /dev/null && grep -rlF -- "$key" "$PURGE_FX" > /dev/null || return 1
+    run --waiver analytics-erasure --apply --json
+    [[ $STATUS == 0 ]] || { cat "$WORK/stderr"; return 1; }
+    [[ ! -e $TENANT_STATE_DIR/retired/alpha.secrets.age && ! -e $TENANT_RUNTIME_DIR/alpha ]] || return 1
+    ! grep -rlF -- "$key" "$PURGE_FX" "$WORK/stdout" "$WORK/stderr" && ! grep -rlF -- "$cipher" "$PURGE_FX" && isolated
+}
 cases=0 failures=0
 check() {
     local label=$1; shift; cases=$((cases+1))
@@ -321,6 +340,7 @@ check 'tenant id tenant preserves the run-manifest header and other rows' header
 check 'reprovisioned id archives its prior record on apply and can be purged again' reprovisioned_id
 check 'each volume records removed or absent from its inspect result' volume_results
 check 'purge accepts a retired env tombstone as proof and removes it' tombstone_proof
+check 'purge --apply leaves no file holding ANALYTICS_PLAYER_KEY or its ciphertext' analytics_key_erased
 if ((failures != 0 || cases == 0)); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1
 fi

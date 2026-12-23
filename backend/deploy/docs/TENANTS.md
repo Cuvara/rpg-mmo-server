@@ -40,7 +40,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `prune-retired`, `secrets-migrate`, `rotate`, `logs` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `prune-retired`, `secrets-migrate`, `rotate`, `logs`, `read-analytics-events` |
 | `tenant/secrets.sh` | Library sourced by `lib.sh`: age encryption of the secret store and the TLS key, the in-memory secret array, the tmpfs runtime TLS directory and `tenant_compose_run`; sourcing runs nothing. See [Secrets at rest](#secrets-at-rest) |
 | `tenant/secrets-migrate.sh (<id> \| --all) [--apply]` | Encrypts the secrets of existing live and retired plaintext tenants; idempotent, dry run by default |
 | `tenant/rotate-tenant.sh <id> <class> [--apply] [--client-release]` | Transactional rotation of one secret class with restart, health check, smoketest and rollback; dry run by default |
@@ -50,6 +50,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/purge-tenant.sh <id> (--export-manifest <path> \| --waiver <id>) [--apply] [--json]` | Permanent cleanup of a deprovisioned tenant after a verified export or a waiver; see [Purge a tenant](#purge-a-tenant) |
 | `tenant/purge-state.py` | Helper of `purge-tenant.sh` (Python 3, stdlib only): verifies the export manifest, builds the plan, writes the purge record, removes the local files; never calls the network |
 | `tenant/logs-tenant.sh <id> --since <time> [...]` | Read-only host adapter behind `tenant.sh logs`: validates the id, requires a registered tenant, then runs `logs-redact.py`; takes no lock and writes nothing; when it can, it decrypts the tenant's age secret store into a pipe for redaction (see [Redaction](#redaction)); see [Logs and retention](#logs-and-retention) |
+| `tenant/analytics-tenant.sh <id> <after> <count>` | Read-only host adapter behind `tenant.sh read-analytics-events`: validates exactly three arguments, requires a registered tenant, reads `events:analytics` in the stack's Redis container and prints the `cuvara-analytics-read/1` page; no lock, no state write; see [Analytics events export](#analytics-events-export-adr-0004) |
 | `tenant/logs-redact.py` | Helper of `logs-tenant.sh` (Python 3, stdlib only): selects the tenant's containers by label, reads `docker logs`, redacts, applies the caps and prints the result |
 | `tenant/compose.logs.yml` | Compose overlay added to every tenant command after the base and TLS files: the three `cuvara.tenant.*` labels and the bounded `local` log driver on each service |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
@@ -89,6 +90,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tests/tenant/fake-age.sh` | Stdin/stdout stand-in for `age` and `age-keygen` used by the tenant suites when real `age` is not on PATH |
 | `tests/tenant/purge_test.sh` | Offline purge contracts (fake docker): 18 refusal modes, export and waiver happy paths, dry run, failed-removal retry, backup-lock refusal, tenant id `tenant`, reused ids and per-volume statuses, each checking that another tenant and the main stack stay untouched; `tenant_test.sh` runs it as one case |
 | `tests/tenant/labels_test.sh` | Offline checks of the overlay: service set, labels, per-service caps, the 24 h retention inequality and the 2888 MiB total, compose argument order; `tenant_test.sh` runs it as one case |
+| `tests/tenant/analytics_test.sh` | Offline contracts of `tenant.sh read-analytics-events` with a Docker shim: argument rules, output format, empty stream, trimmed range, 1 MiB cap, fail-closed replies, container selection, no state writes; `tenant_test.sh` runs it as one case |
 | `tests/tenant/logs_test.sh` | Offline contracts of `tenant.sh logs` with a Docker shim: arguments, tenant isolation, line and byte caps, redaction, JSON shape; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
@@ -119,8 +121,9 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `rotate <id> <class>` | `--apply`, `--client-release` | Only with `--apply`: the secret store (or `tls.crt` and `tls.key.age`), rotation log | With `--apply`: `docker exec` of `psql` (class `database`), compose `up -d --no-deps --force-recreate` of the class's services, health and smoketest calls | Always | Class not one of the seven, plaintext secrets still present, store missing or incomplete, preflight failed; any step failed (rolled back, or rollback failed); lock timeout. Exit `2` for `client` and `tls` without `--client-release`. See [Rotate a secret class](#rotate-a-secret-class) |
 | `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
 | `logs <id>` | `--since <time>` (required), `--until <time>`, `--service <name>`, `--max-lines N`, `--max-bytes N`, `--json` | No | `docker ps -a`, `docker inspect`, `docker logs` (read only) | No | Tenant not registered or env file unreadable; Docker read failed; a container with a mismatched project, tenant id or service label; Python 3 missing. Invalid arguments exit `2` |
+| `read-analytics-events <id> <after> <count>` | None: exactly these three arguments, no flag | No | `docker ps`, `docker inspect` and one `docker exec` of `redis-cli` (read only) in the tenant's Redis container | No | Tenant not registered; no or more than one running Redis container of the tenant; a malformed reply or payload; a timeout; the output would pass 1 MiB with not one entry. Invalid arguments exit `2` |
 
-`--json` is accepted only by `list`, `status`, `history`, `export`, `purge` and `logs`; `--apply` only by `start`, `stop`
+`--json` is accepted only by `list`, `status`, `history`, `export`, `purge` and `logs` (`read-analytics-events` takes no flag at all); `--apply` only by `start`, `stop`
 (and `provision`/`deprovision`/`deploy`/`endpoint`/`export`/`purge`/`secrets-migrate`/`rotate` through their scripts); `--dir` only by `export`; `--export-manifest` and `--waiver` only by `purge`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`; `--since`, `--until`, `--service`, `--max-lines` and `--max-bytes` only by `logs`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
@@ -1029,6 +1032,99 @@ Treat the output as sensitive and do not forward it to an untrusted party.
   several calls.
 - Existing containers keep the old driver and have no tenant labels until recreated (see above).
 
+## Analytics events export (ADR 0004)
+
+The game server and Nakama emit analytics events into the Redis stream `events:analytics` of the
+tenant's own stack. The host reads that stream with one closed verb; the control plane polls it.
+Player ids in the stream are pseudonyms derived with a per-tenant key.
+
+### `ANALYTICS_PLAYER_KEY`
+
+- **Value.** 32 random bytes as 64 lowercase hex (`openssl rand -hex 32`), distinct per tenant and from
+  every other value in the store. A stored value that is not `^[0-9a-f]{64}$`, an empty one included, is
+  refused at `start`, `deploy`, `rotate` and `secrets-migrate` with exit `1`, and the message names the key
+  only.
+- **Provisioning.** `provision --apply` generates it into the age-encrypted store
+  `state/secrets/<id>.env.age`, next to the other secrets, and it has its own secret class `analytics`.
+  A dry run prints `ANALYTICS_PLAYER_KEY=<random>` (or `<reused>`). No script prints the value; the logs
+  redactors mask it and a plaintext copy in an env file is flagged.
+- **Delivery.** Every start prepares the file `$TENANT_RUNTIME_DIR/<id>/secrets/ANALYTICS_PLAYER_KEY` (0400,
+  owner 65532, tmpfs) and mounts it read-only at `/run/tenant-secrets/ANALYTICS_PLAYER_KEY` into `nakama`,
+  `gameserver-dotnet` and `gameserver-dotnet-map02`. The secret entrypoint exports it only when the file is
+  not empty.
+- **Runtime env.** Nakama reads these names from its runtime env, which the entrypoint forwards as
+  `--runtime.env` flags: `REDIS_ADDR` (`redis:6379`), `REDIS_PASSWORD`, `ANALYTICS_PLAYER_KEY`,
+  `ANALYTICS_STREAM_MAXLEN`. The game server services take `ANALYTICS_PLAYER_KEY` and
+  `ANALYTICS_STREAM_MAXLEN`.
+  An empty `ANALYTICS_STREAM_MAXLEN` means the default 20000; otherwise it is an integer
+  1000..1000000. In tenant stacks the key never appears in Compose environment or in the env file.
+- **Legacy tenants.** A store without the key is valid: the runtime file is empty and analytics is
+  disabled. Only an absent key means disabled. `provision --reuse-secrets` does not add the key to such a
+  store.
+- **Existing tenants.** Run `tenant.sh secrets-migrate <id> --apply` (or `--all --apply`) for live and
+  retired stores. It adds the key, never changes a store that already has one (a second run prints
+  `already migrated`) and refuses a malformed one. The dry run now decrypts an existing store in memory,
+  so it needs the age identity. The services read the key on the next `start` or `deploy`.
+- **No rotation in v0.** `rotate <id> analytics` exits `2`. A new key would make every new pseudonym
+  differ from the old ones and break the join between past and future events, and the key is also the
+  proof for erasure, so there is no class for it.
+- **Erasure.** `purge` deletes the key with the retired secret store
+  (`state/retired/<id>.secrets.age`); the tmpfs runtime directory is removed once no tenant container mounts it (stop, deprovision). Without the key no pseudonym can be
+  linked back to a player.
+- **Other changes.** The `redis` rotation class now also recreates `nakama`, which holds the Redis password.
+
+### Read verb: `tenant.sh read-analytics-events`
+
+```bash
+tenant/tenant.sh read-analytics-events <id> <after> <count>
+```
+
+| Argument | Rule |
+|----------|------|
+| `id` | A registered tenant (same validation as every verb) |
+| `after` | A stream id `^[0-9]{1,20}-[0-9]{1,20}$`, each part at most 2^64-1; `0-0` for the first read. The read returns entries with an id strictly greater than `after` |
+| `count` | `1..200`, `^[1-9][0-9]{0,2}$`; `01` is refused |
+
+There is no other argument and no option, not even `--help`. An empty argument, an argument that starts
+with `-`, a missing or extra argument and any value outside the rules print the usage line to stderr and
+exit `2` with empty stdout, before any Docker call. An unregistered tenant exits `1`.
+
+Output on stdout (every line ends with LF):
+
+```
+cuvara-analytics-read/1
+first_id <stream id or ->
+last_id <stream id or ->
+entry <stream id> <payload>
+...
+end
+```
+
+`first_id` and `last_id` are the oldest and the newest id in the stream, `-` when the stream is empty or
+missing. `<payload>` is the `payload` field of the entry, one compact JSON object on one line, written
+verbatim. The output is at most 1 MiB (1048576 bytes, `end` included): when the next entry would pass the cap
+the page stops before it and `end` follows, and the caller continues from the last printed id. If not even
+the first entry fits, the read fails. **Exit `0` only after the `end` line was written**; anything else is
+"no data" with exit `1`, empty stdout and one fixed reason line on stderr (never a payload or a secret).
+
+Fail-closed rules: the verb needs exactly one running Redis container whose labels
+(`com.docker.compose.project`, `cuvara.tenant.id`, `cuvara.tenant.service=redis`) are checked twice (`docker ps`,
+then `docker inspect`). A malformed or non-UTF-8 reply, an error reply, a page id that is not ascending or not
+above `after`, a stream that changed during the read, a page entry without exactly one `payload` field and a
+payload that is not a single-line JSON object each fail the whole read. A malformed entry therefore blocks that
+cursor until `MAXLEN` trims it, and the control plane sees "no data".
+
+How it reads: one `docker exec` (no TTY) of `redis-cli`, with the password read inside the container from
+`/run/tenant-secrets/REDIS_PASSWORD` into `REDISCLI_AUTH`, so no secret is in any argv. It runs `XRANGE` for the
+first id, `XRANGE (<after> + COUNT <count>` for the page and `XREVRANGE + - COUNT 1` for the last id. It is
+read-only: no consumer group and no command that changes the stream, so any number of readers share the
+stream. `TENANT_ANALYTICS_TIMEOUT` (integer 1..60 seconds, default 10) is one deadline for the three Docker
+calls; a timeout is a failure.
+
+Offline tests: `bash backend/deploy/tests/tenant/analytics_test.sh` (26 cases: arguments, output format, empty
+stream, trimmed range, cap, malformed replies and payloads, container selection, no state writes). A pass prints
+`RESULT=PASS cases=26`.
+
 ## Deploy, rollback and history
 
 ```bash
@@ -1480,6 +1576,7 @@ appends the key when absent.
   per tenant: `POSTGRES_PASSWORD`, `POSTGRES_GAME_PASSWORD`, `POSTGRES_GAME_APP_PASSWORD`,
   `REDIS_PASSWORD`, `JWT_SECRET`, `JOIN_TOKEN_SECRET`, `NAKAMA_CONSOLE_PASSWORD`,
   `NAKAMA_SERVER_KEY`, `NAKAMA_HTTP_KEY`, `GRAFANA_ADMIN_PASSWORD`, `TRANSPORT_KEY`,
+  `ANALYTICS_PLAYER_KEY` (see [Analytics events export](#analytics-events-export-adr-0004)),
   and every MinIO credential key that `.env.example` names, commented or not.
   The values are written to the age-encrypted store `state/secrets/<id>.env.age` together with
   `GAME_DB_URL`; the env file keeps only a `# KEY: encrypted in state/secrets/<id>.env.age` comment per key.
@@ -1763,13 +1860,14 @@ tenant/tenant.sh rotate <id> client --client-release --apply   # client and tls 
 | Class | Keys | Impact |
 |-------|------|--------|
 | `database` | `POSTGRES_PASSWORD`, `POSTGRES_GAME_PASSWORD`, `POSTGRES_GAME_APP_PASSWORD`, `GAME_DB_URL` | `ALTER ROLE` in `<prefix>-postgres` and `<prefix>-postgres-game` first; recreates `nakama`, `postgres-game-roles`, `gameserver-dotnet`. Connected players drop and reconnect |
-| `redis` | `REDIS_PASSWORD` | Recreates `redis`, `gateway`, `gameserver-dotnet`. Redis data stays (AOF); connected players drop |
+| `redis` | `REDIS_PASSWORD` | Recreates `redis`, `nakama`, `gateway`, `gameserver-dotnet` (Nakama now holds the Redis password for the analytics emitter). Redis data stays (AOF); connected players drop |
 | `token` | `JWT_SECRET`, `JOIN_TOKEN_SECRET` | Recreates `nakama`, `gateway`, `gameserver-dotnet`. Every session and join token issued before is invalid; players log in again |
 | `nakama` | `NAKAMA_CONSOLE_PASSWORD`, `NAKAMA_HTTP_KEY` | Recreates `nakama` and `gameserver-dotnet` (the game server calls Nakama with `NAKAMA_HTTP_KEY`; connected players drop and reconnect). Anyone who uses the console or the HTTP key must take the new value from the store |
 | `client` | `NAKAMA_SERVER_KEY`, `TRANSPORT_KEY` | Recreates `nakama`, `gameserver-dotnet`. **Needs `--client-release`**: these values ship inside the client, so every installed client fails to connect until it is updated |
 | `unused` | `GRAFANA_ADMIN_PASSWORD`, `MINIO_*` | Store only; no restart, no verification. The tenant stack runs neither Grafana nor MinIO. Also the way to re-encrypt the store to new recipients |
 | `tls` | `tls.crt`, `tls.key.age` | New self-signed pair with the **same SANs** as the current certificate; recreates `nakama`, `gateway`, `gameserver-dotnet`. **Needs `--client-release`**: every client pins the certificate bytes, so each client must ship the new `tls.crt` |
 
+`analytics` is not a rotation class: `rotate <id> analytics` exits `2` and changes nothing (see [Analytics events export](#analytics-events-export-adr-0004)).
 `client` and `tls` without `--client-release` exit `2` and change nothing. Values are
 `openssl rand -hex 32`, distinct from every value already in the store and from the defaults in
 `.env.example`. A dry run exits before it decrypts anything.
@@ -2012,10 +2110,11 @@ bash backend/deploy/tests/tenant/export_test.sh   # offline customer data export
 bash backend/deploy/tests/tenant/purge_test.sh    # offline purge: proofs, refusals, isolation, record
 bash backend/deploy/tests/tenant/labels_test.sh   # tenant labels, log caps, 24 h retention inequality
 bash backend/deploy/tests/tenant/logs_test.sh     # offline `logs` verb: isolation, caps, redaction, JSON
+bash backend/deploy/tests/tenant/analytics_test.sh # offline `read-analytics-events` verb and its output format
 ```
 
 `tenant_test.sh` also runs `deploy_test.sh`, `backup_test.sh`, `restore_test.sh` and
-`export_test.sh` and `purge_test.sh` as aggregate cases, and also `labels_test.sh` and `logs_test.sh`, so the CI tenant command includes all of these suites. The restore
+`export_test.sh` and `purge_test.sh` as aggregate cases, and also `labels_test.sh`, `logs_test.sh` and `analytics_test.sh`, so the CI tenant command includes all of these suites. The restore
 suite covers refusal when writer shutdown flushes data, automatic writer restart,
 and the recovery command when that restart fails.
 
