@@ -401,7 +401,7 @@ RUNNERS_SH = r'''
 units=$(systemctl list-unit-files 'actions.runner.Cuvara.cuvara-vm-*.service' --no-legend 2>/dev/null | awk '{print $1}')
 for u in $units; do
   n=${u#actions.runner.Cuvara.}; n=${n%.service}
-  printf 'unit=%s active=%s paused_marker=%s\n' "$n" "$(systemctl is-active "$u" 2>/dev/null || true)" \
+  printf 'unit=%s active=%s paused_marker=%s\n' "$u" "$(systemctl is-active "$u" 2>/dev/null || true)" \
     "$(test -e /var/lib/ci-runner-gate/$n.paused && echo yes || echo no)"
 done
 [ -n "$units" ] || echo 'units=none'
@@ -415,6 +415,32 @@ def runner_state(tag):
     out = ssh('shared', f'echo "observed_utc=$(date -u +%FT%TZ)"\n{RUNNERS_SH}', timeout=60)
     save(f'shared/runners/{tag}.txt', out)
     return out
+
+
+# Post-data tooling fix (2026-12-23, ci-runner-gate-race): the unit= lines above print the FULL unit name
+# (actions.runner.Cuvara.cuvara-vm-N.service), and the first host-gate check waits for no Runner.Worker.
+WORKER_WAIT_MAX_SEC = 1200
+WORKER_WAIT_EVERY_SEC = 15
+
+
+def wait_no_worker(label):
+    """Wait until no Runner.Worker runs on the shared VM; BLOCKED after WORKER_WAIT_MAX_SEC."""
+    t0 = time.monotonic()
+    n = 0
+    while True:
+        n += 1
+        out = runner_state(f'worker-wait-{label}-{n}')
+        m = re.search(r'runner_worker_processes=(\d+)', out)
+        workers = int(m.group(1)) if m else -1
+        if workers == 0:
+            print(f'runner worker wait {n}: no Runner.Worker running', flush=True)
+            return out
+        waited = round(time.monotonic() - t0)
+        print(f'runner worker wait {n}: Runner.Worker count {workers}, waited {waited} s of {WORKER_WAIT_MAX_SEC} s', flush=True)
+        if waited >= WORKER_WAIT_MAX_SEC:
+            raise RuntimeError(f'BLOCKED: Runner.Worker still running after {waited} s (count {workers}); '
+                               'no host-gate check taken')
+        time.sleep(WORKER_WAIT_EVERY_SEC)
 
 
 def runners_after_hold():
@@ -815,6 +841,7 @@ def cmd_arm_gate():
         raise RuntimeError('BLOCKED: arm-gate needs a prepared session with no arm decided')
     cpus, mem = SHAPES['cpu100'][0], SHAPES['cpu100'][1]
     first = f'{PREFIX}gate-1'
+    wait_no_worker('arm-gate')
     print(redact(ssh('shared', f'bash {REMOTE}/server-arm.sh start {first} {cpus} {mem}', timeout=240)), flush=True)
     checks, decision = [], None
     for n in range(1, ARM_GATE_CHECKS + 1):
@@ -1043,6 +1070,8 @@ def cmd_run(cell):
         time.sleep(60)
         if next_cell(state())[1] != run_id:
             raise RuntimeError('BLOCKED: the slot rule no longer allows this cell after the CI wait')
+    if srv == 'shared':
+        wait_no_worker(run_id[len(PREFIX):])
     left = hold_left_sec()
     if left < cell_sec(d) + 60:
         raise RuntimeError(f'BLOCKED: hold has {left} s left')

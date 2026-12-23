@@ -92,3 +92,18 @@ hex forms, any IPv4 except 127.0.0.1 and 0.0.0.0, `i-`, `sg-`, `subnet-`, `vpc-`
 `ip-10-…`/`ip-172-…` names, EC2 DNS names and `*_SECRET=` values. `audit` greps the results
 directory, the record and these helper sources for the same patterns, the known values and
 price-like text.
+
+## Post-data tooling fixes (2026-12-23, ci-runner-gate-race)
+
+These helper edits were made after the session data was recorded. They change no recorded data, no
+record `.md` and no results file.
+
+- `driver.py` gained a runner query (`RUNNERS_SH`, `runner_state`) that lists the real units
+  (`systemctl list-unit-files 'actions.runner.Cuvara.cuvara-vm-*.service'`) and prints the full unit
+  name (`unit=actions.runner.Cuvara.cuvara-vm-1.service`), never a short name. Readings are saved under
+  `server/runners/` in the results root.
+- `cmd_run` now waits until no `Runner.Worker` runs on the shared VM (poll every 15 s, `BLOCKED` after
+  `WORKER_WAIT_MAX_SEC` = 1200 s) before the first host-gate check of a run.
+
+Why: in the retry session a CI job ran from 1 s after the hold was set until after it was cleared, so the
+host-gate checks were read with that job running; and the runner readings printed short names (`cuvara-vm-1`), which let the session note read them as queries of units that do not exist.

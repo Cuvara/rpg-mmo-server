@@ -296,6 +296,51 @@ echo $(( $(date -u -d "$expires" +%s) - $(date -u +%s) ))
     return int(out.strip().splitlines()[-1])
 
 
+# Post-data tooling fix (2026-12-23, ci-runner-gate-race): runner query with the FULL real unit names
+# and a wait for no Runner.Worker before the first host-gate check. See README.md.
+WORKER_WAIT_MAX_SEC = 1200
+WORKER_WAIT_EVERY_SEC = 15
+
+RUNNERS_SH = r'''
+units=$(systemctl list-unit-files 'actions.runner.Cuvara.cuvara-vm-*.service' --no-legend 2>/dev/null | awk '{print $1}')
+for u in $units; do
+  n=${u#actions.runner.Cuvara.}; n=${n%.service}
+  printf 'unit=%s active=%s paused_marker=%s\n' "$u" "$(systemctl is-active "$u" 2>/dev/null || true)" \
+    "$(test -e /var/lib/ci-runner-gate/$n.paused && echo yes || echo no)"
+done
+[ -n "$units" ] || echo 'units=none'
+printf 'runner_worker_processes=%s\n' "$(pgrep -u ghrunner -x Runner.Worker 2>/dev/null | wc -l)"
+printf 'load=%s\n' "$(cut -d' ' -f1-3 /proc/loadavg)"
+'''
+
+
+def runner_state(tag):
+    """Per runner unit (full unit name) is-active and the .paused marker, plus the Runner.Worker count."""
+    out = ssh('server', f'echo "observed_utc=$(date -u +%FT%TZ)"\n{RUNNERS_SH}', timeout=60)
+    save(f'server/runners/{tag}.txt', out)
+    return out
+
+
+def wait_no_worker(label):
+    """Wait until no Runner.Worker runs on the shared VM; BLOCKED after WORKER_WAIT_MAX_SEC."""
+    t0 = time.monotonic()
+    n = 0
+    while True:
+        n += 1
+        out = runner_state(f'worker-wait-{label}-{n}')
+        m = re.search(r'runner_worker_processes=(\d+)', out)
+        workers = int(m.group(1)) if m else -1
+        if workers == 0:
+            print(f'runner worker wait {n}: no Runner.Worker running', flush=True)
+            return out
+        waited = round(time.monotonic() - t0)
+        print(f'runner worker wait {n}: Runner.Worker count {workers}, waited {waited} s of {WORKER_WAIT_MAX_SEC} s', flush=True)
+        if waited >= WORKER_WAIT_MAX_SEC:
+            raise RuntimeError(f'BLOCKED: Runner.Worker still running after {waited} s (count {workers}); '
+                               'no host-gate check taken')
+        time.sleep(WORKER_WAIT_EVERY_SEC)
+
+
 # ---------------------------------------------------------------- order and bracket rule (design 4, 5)
 
 def base_slots(shape):
@@ -707,6 +752,7 @@ def cmd_run(cell):
         time.sleep(60)
         if next_cell(state())[1] != run_id:
             raise RuntimeError('BLOCKED: the slot rule no longer allows this cell after the CI wait')
+    wait_no_worker(run_id[len(PREFIX):])
     left = hold_left_sec()
     if left < cell_sec(d) + 60:
         raise RuntimeError(f'BLOCKED: hold has {left} s left')
