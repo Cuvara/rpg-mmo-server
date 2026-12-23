@@ -1,0 +1,10 @@
+## server
+container-absent
+env-files-shredded
+session-dir-absent
+udp-9600-free
+
+## generator
+gen-env-shredded
+generator-session-dir-absent
+
