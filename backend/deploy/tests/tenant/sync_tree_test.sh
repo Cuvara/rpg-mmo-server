@@ -292,5 +292,20 @@ sync_args --apply --create-identity
 check "apply with a missing prerequisite exits 4" test "$STATUS" -eq 4
 unset TENANT_AGE_CMD
 
+# 12. a planted COMMIT symlink is refused before anything is written, and never followed
+make_target
+printf 'victim\n' > "$WORK/victim"
+ln -s "$WORK/victim" "$TARGET/COMMIT"
+before=$(snapshot)
+sync_args --apply --create-identity
+check "COMMIT symlink exits 3" test "$STATUS" -eq 3
+check "COMMIT symlink is named" contains 'COMMIT is a symlink'
+check "COMMIT symlink changes nothing" test "$before" = "$(snapshot)"
+check "COMMIT symlink target untouched" test "$(cat "$WORK/victim")" = victim
+rm -f -- "$TARGET/COMMIT"
+sync_args --apply --create-identity
+check "COMMIT written as a regular file" test -f "$TARGET/COMMIT" -a ! -L "$TARGET/COMMIT"
+check "COMMIT mode 0644" test "$(stat -c %a "$TARGET/COMMIT")" = 644
+
 printf '\nsync_tree_test: %d passed, %d failed\n' "$PASS" "$FAIL"
 [[ $FAIL -eq 0 ]]

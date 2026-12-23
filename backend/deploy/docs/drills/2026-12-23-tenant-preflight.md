@@ -77,7 +77,10 @@ ClickUp `86ez0h21m`.
 | `46294cf6` | Review fixes: other docker-shim suites skip the live port check; `sync-tenant-tree.sh` reports a failed identity creation, re-packs without group/other write, no `eval` home lookup. |
 | `ddddf597` | Second root cause (found in live window 1, below). `provision-tenant.sh` prechecks the one sudo right `start` needs, `sudo -n -l /usr/bin/chown 65532:65532 -- <probe>`, instead of `sudo -n true`, and fails closed with `Cannot set tenant runtime secret owner at start: sudo -n chown 65532:65532 is not permitted; nothing published`. `secrets.sh`: both chown sites use the `--` form; runtime secret and TLS files are removed with a plain unlink only after `tenant_runtime_unlink_check` proves the runtime directory is the caller's own, mode 0700, without the sticky bit and without symlinks, and fails closed otherwise. `secrets-migrate.sh`: clear failures where only an operator sudo works. The host sudoers rule was not widened. |
 
-Regression tests (WSL, copy of the tree under `/tmp`):
+Regression tests (WSL, copy of the tree under `/tmp`; the base and first-candidate `tenant_test.sh` runs passed
+the case that wraps `tier_provision_test.sh`, the `ddddf597` run did not, on the two real-Compose cases that fail
+in the standalone `tier_provision_test.sh` run at base; why the wrapped case passed in the earlier runs was not
+isolated):
 
 | Suite | Base `fe029dd4` | Candidate |
 |---|---|---|
@@ -188,7 +191,8 @@ each live window needed a temporary budget raise. Tenant `s13-demo2` is kept, wi
 | Host budget 12 CPU / 6144 MiB | 13:40:01Z | 13:53:52Z | stack create, window 1 |
 | Host budget 18 CPU / 9216 MiB | 15:06:10Z | 15:18:01Z | stack create, window 2 |
 
-Short-lived tokens (issued, revoked; each revoke confirmed by a 401 probe):
+Short-lived tokens, by the first characters of their public token id (never the bearer secret); issued, revoked,
+each revoke confirmed by a 401 probe:
 
 | Token | Kind | Issued | Revoked |
 |---|---|---|---|

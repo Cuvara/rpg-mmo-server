@@ -231,6 +231,11 @@ read -r -a keygen_cmd <<< "${TENANT_AGE_KEYGEN_CMD:-age-keygen}"
 
 # --- apply ------------------------------------------------------------------------------
 if [ "$apply" -eq 1 ]; then
+  # Refuse before anything is written: COMMIT is replaced by a rename at the end.
+  if [ -L "$target/COMMIT" ]; then
+    echo "sync-tenant-tree: refused, $target/COMMIT is a symlink" >&2
+    exit 3
+  fi
   STAGE=$(mktemp -d "$target/.sync-tenant-tree.XXXXXX")
   tar -xpf "$archive" -C "$STAGE" --no-same-owner
   for required in backend/deploy/tenant/tenant.sh backend/deploy/preflight-isolation.sh; do
@@ -247,10 +252,15 @@ if [ "$apply" -eq 1 ]; then
   fi
   rm -rf -- "$STAGE"
   STAGE=""
-  printf '%s\n' "$commit" > "$target/COMMIT.tmp"
-  chown "$owner_uid:$owner_gid" "$target/COMMIT.tmp"
-  chmod 0644 "$target/COMMIT.tmp"
-  mv -f -- "$target/COMMIT.tmp" "$target/COMMIT"
+  # The target root is writable by the tree owner, so never write, chown or chmod a path
+  # there that the owner could have planted as a symlink: build the file in a root-only
+  # directory and rename it over COMMIT (a rename replaces a symlink, it does not follow it).
+  commit_dir=$(mktemp -d)
+  printf '%s\n' "$commit" > "$commit_dir/COMMIT"
+  chmod 0644 "$commit_dir/COMMIT"
+  chown "$owner_uid:$owner_gid" "$commit_dir/COMMIT"
+  mv -f -T -- "$commit_dir/COMMIT" "$target/COMMIT"
+  rmdir -- "$commit_dir"
   echo "sync-tenant-tree: commit $commit applied to $target"
 fi
 

@@ -1360,6 +1360,11 @@ So a fresh allocation also skips every slot with a port that is taken on this ho
 - TCP and UDP listeners from `ss -ltun` (column 5, the port after the last colon or dot), when
   `ss` exists.
 
+Only running containers are read. A stopped tenant of another tree keeps its port bindings
+but publishes nothing, so the allocator can give its block to a new tenant here; that other
+tree's preflight then refuses its next `start` (port published by another project). Before
+provisioning on a host shared by two trees, check `docker ps -a` for stopped tenant containers.
+
 Ports published by containers whose `com.docker.compose.project` label is the tenant's own project
 (`rpg-t-<id>`) never count, and neither do their `docker-proxy` listeners in the `ss` list.
 A container without that label counts as foreign. The check applies to the fresh first-fit loop
