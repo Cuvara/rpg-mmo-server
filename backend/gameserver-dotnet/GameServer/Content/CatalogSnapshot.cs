@@ -97,7 +97,7 @@ public static class CatalogSnapshotFactory
         byte[] bytes = stream.ToArray();
         string hash = ContentLoader.ComputeHash(bytes);
         var content = new ContentDatabase(snapshot.Catalog.Items, snapshot.Content.Abilities,
-            snapshot.Content.Stats, snapshot.Content.Statuses, hash);
+            snapshot.Content.Stats, snapshot.Content.Statuses, snapshot.Content.CustomFields, hash);
         return new CatalogSnapshot(snapshot.Version, snapshot.CatalogHash, snapshot.Source, snapshot.Catalog,
             content, snapshot.Loot, bytes, hash);
     }
@@ -143,8 +143,10 @@ public static class CatalogSnapshotFactory
         ContentDatabase content;
         try
         {
+            // The custom field table (ADR-36) is the repository's: it was validated with the
+            // repository content and is read by id, so it survives the catalog's item set.
             content = new ContentDatabase(catalog.Items, repository.Database.Abilities,
-                repository.Database.Stats, repository.Database.Statuses, "pending");
+                repository.Database.Stats, repository.Database.Statuses, repository.Database.CustomFields, "pending");
         }
         catch (ArgumentException ex)
         {
@@ -156,7 +158,8 @@ public static class CatalogSnapshotFactory
         if (errors.Count != 0) throw CatalogJson.Invalid("catalog", errors);
         byte[] served = ComposeContent(version, ownedBytes, repository.CanonicalBytes, catalog, source);
         string contentHash = ContentLoader.ComputeHash(served);
-        content = new ContentDatabase(catalog.Items, content.Abilities, content.Stats, content.Statuses, contentHash);
+        content = new ContentDatabase(catalog.Items, content.Abilities, content.Stats, content.Statuses,
+            content.CustomFields, contentHash);
         return new CatalogSnapshot(version, hash, source, catalog, content, loot, served, contentHash);
     }
 
@@ -271,13 +274,18 @@ public static class CatalogSnapshotFactory
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            foreach (string key in new[] { "items", "abilities", "stats", "statuses" })
+            foreach (string key in new[] { "items", "abilities", "stats", "statuses", "customFields" })
             {
                 if (key == "items" && source == CatalogSource.Nakama)
                 {
                     writer.WritePropertyName("items");
                     writer.WriteStartArray();
-                    foreach (var item in catalog.Items) WriteLegacyItem(writer, item);
+                    // Repository items carry their ADR-36 "custom" member; this rewrite would drop it,
+                    // so look it up by id once per compose (boot/refresh path, not tick).
+                    var custom = CustomMembersById(legacy.RootElement);
+                    foreach (var item in catalog.Items)
+                        WriteLegacyItem(writer, item,
+                            custom != null && custom.TryGetValue(item.Id, out var member) ? member : default);
                     writer.WriteEndArray();
                 }
                 else
@@ -306,7 +314,26 @@ public static class CatalogSnapshotFactory
         return stream.ToArray();
     }
 
-    private static void WriteLegacyItem(Utf8JsonWriter writer, ItemDefinition item)
+    /// <summary>Maps repository item id to its "custom" member; null when no item carries one.</summary>
+    private static Dictionary<string, JsonElement>? CustomMembersById(JsonElement legacyRoot)
+    {
+        var items = Property(legacyRoot, "items");
+        if (items.ValueKind != JsonValueKind.Array) return null;
+        Dictionary<string, JsonElement>? map = null;
+        foreach (var entry in items.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object) continue;
+            var id = Property(entry, "id");
+            var custom = Property(entry, "custom");
+            if (id.ValueKind != JsonValueKind.String || custom.ValueKind == JsonValueKind.Undefined) continue;
+            string? key = id.GetString();
+            if (key == null) continue;
+            (map ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal))[key] = custom;
+        }
+        return map;
+    }
+
+    private static void WriteLegacyItem(Utf8JsonWriter writer, ItemDefinition item, JsonElement custom)
     {
         writer.WriteStartObject();
         writer.WriteString("id", item.Id);
@@ -317,6 +344,11 @@ public static class CatalogSnapshotFactory
         writer.WriteNumber("attack", item.Attack);
         writer.WriteNumber("defense", item.Defense);
         writer.WriteNumber("levelRequirement", item.LevelRequirement);
+        if (custom.ValueKind != JsonValueKind.Undefined)
+        {
+            writer.WritePropertyName("custom");
+            custom.WriteTo(writer);
+        }
         writer.WriteEndObject();
     }
 

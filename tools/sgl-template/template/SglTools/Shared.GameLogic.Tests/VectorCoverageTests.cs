@@ -13,6 +13,7 @@ public class VectorCoverageTests
     {
         "aoi.json",
         "combat.json",
+        "command_opcodes.json",
         "hitbox_rewind.json",
         "motor3d.json",
         "movement.json",

@@ -1,4 +1,5 @@
 using Shared.GameLogic;
+using Shared.GameLogic.Gameplay;
 
 namespace GameServer.Tests.Golden;
 
@@ -27,6 +28,20 @@ public class GoldenVectorGenerator
         File.WriteAllText(GoldenVectors.PathTo("movement.json"), GoldenVectors.Serialize(BuildMovement()));
         File.WriteAllText(GoldenVectors.PathTo("combat.json"), GoldenVectors.Serialize(BuildCombat()));
         File.WriteAllText(GoldenVectors.PathTo("validation.json"), GoldenVectors.Serialize(BuildValidation()));
+    }
+
+    /// <summary>
+    /// Writes only <c>command_opcodes.json</c> (ADR-36 customer opcode vectors), leaving the
+    /// other fixtures untouched. <c>GOLDEN_REGEN=1 dotnet test --filter Regenerate</c> runs it too.
+    /// </summary>
+    [SkippableFact]
+    public void RegenerateCommandOpcodes()
+    {
+        Skip.If(Environment.GetEnvironmentVariable("GOLDEN_REGEN") != "1",
+            "Set GOLDEN_REGEN=1 to rewrite the golden vectors from the current implementation.");
+
+        File.WriteAllText(
+            GoldenVectors.PathTo("command_opcodes.json"), GoldenVectors.Serialize(BuildCommandOpcodes()));
     }
 
     // ── Vec2 / sqrt ──────────────────────────────────────────────────────────
@@ -445,5 +460,113 @@ public class GoldenVectorGenerator
         if (error.StartsWith("target out of range", StringComparison.Ordinal)) return "target out of range";
         if (error.StartsWith("invalid move direction", StringComparison.Ordinal)) return "invalid move direction";
         return error;
+    }
+
+    // ── Customer opcode range and reply pushes (ADR-36) ──────────────────────
+
+    /// <summary>Payload byte <paramref name="i"/> of a command opcode vector push.</summary>
+    internal static byte PushByte(int i) => unchecked((byte)(i * 7 + 1));
+
+    internal static byte[] PushPayload(int length)
+    {
+        var payload = new byte[length];
+        for (int i = 0; i < length; i++) payload[i] = PushByte(i);
+        return payload;
+    }
+
+    internal static List<CommandOpcodeCase> BuildCommandOpcodes()
+    {
+        var cases = new List<CommandOpcodeCase>();
+
+        // Every boundary of the Cuvara request (1-99), Cuvara push (100-999), customer
+        // request (1000-1999) and customer push (2000-2999) ranges, one value each side.
+        var opcodes = new (string name, uint opcode)[]
+        {
+            ("range_zero_never_sent",             0),
+            ("range_first_cuvara_request",        GameplayOpcodes.Inventory),
+            ("range_last_known_request",          GameplayOpcodes.Sell),
+            ("range_first_unshipped_request",     GameplayOpcodes.Sell + 1),
+            ("range_last_cuvara_request",         GameplayOpcodes.LastRequest),
+            ("range_first_cuvara_push",           GameplayOpcodes.FirstPush),
+            ("range_last_known_push",             GameplayOpcodes.CatalogVersionChanged),
+            ("range_first_unshipped_push",        GameplayOpcodes.CatalogVersionChanged + 1),
+            ("range_last_cuvara_push",            GameplayOpcodes.LastPush),
+            ("range_below_customer_request",      GameplayOpcodes.FirstCustomerRequest - 1),
+            ("range_first_customer_request",      GameplayOpcodes.FirstCustomerRequest),
+            ("range_mid_customer_request",        1500),
+            ("range_last_customer_request",       GameplayOpcodes.LastCustomerRequest),
+            ("range_first_customer_push",         GameplayOpcodes.FirstCustomerPush),
+            ("range_mid_customer_push",           2500),
+            ("range_last_customer_push",          GameplayOpcodes.LastCustomerPush),
+            ("range_first_reserved_unassigned",   GameplayOpcodes.LastCustomerPush + 1),
+            ("range_uint_max",                    uint.MaxValue),
+        };
+
+        foreach (var i in opcodes)
+        {
+            cases.Add(new CommandOpcodeCase
+            {
+                name = i.name,
+                kind = "range",
+                opcode = i.opcode,
+                expectedIsCustomerRequest = GameplayOpcodes.IsCustomerRequest(i.opcode),
+                expectedIsCustomerPush = GameplayOpcodes.IsCustomerPush(i.opcode),
+                expectedIsKnownRequest = GameplayOpcodes.IsKnownRequest(i.opcode),
+                expectedIsKnownPush = GameplayOpcodes.IsKnownPush(i.opcode),
+            });
+        }
+
+        // CommandReply.TryAddPush. The push buffer holds a 12-byte header per slot
+        // (capacity = min(maxPushes, bufferLength / 12) slots) and then the payload bytes.
+        var pushes = new (string name, int buffer, int max, int prior, int priorLen, uint opcode, int len)[]
+        {
+            ("push_accept_first_customer_push",       64, 4, 0, 0, GameplayOpcodes.FirstCustomerPush, 8),
+            ("push_accept_last_customer_push",        64, 4, 0, 0, GameplayOpcodes.LastCustomerPush, 8),
+            ("push_refuse_below_customer_push",       64, 4, 0, 0, GameplayOpcodes.FirstCustomerPush - 1, 8),
+            ("push_refuse_above_customer_push",       64, 4, 0, 0, GameplayOpcodes.LastCustomerPush + 1, 8),
+            ("push_refuse_customer_request_number",   64, 4, 0, 0, GameplayOpcodes.FirstCustomerRequest, 8),
+            ("push_refuse_cuvara_push_number",        64, 4, 0, 0, GameplayOpcodes.InventoryChanged, 8),
+            ("push_refuse_zero",                      64, 4, 0, 0, 0, 8),
+            ("push_accept_empty_payload",             64, 4, 0, 0, GameplayOpcodes.FirstCustomerPush, 0),
+            ("push_accept_second_under_cap",          128, 2, 1, 4, GameplayOpcodes.FirstCustomerPush, 4),
+            ("push_refuse_at_push_count_cap",         128, 2, 2, 4, GameplayOpcodes.FirstCustomerPush, 4),
+            ("push_refuse_zero_max_pushes",           64, 0, 0, 0, GameplayOpcodes.FirstCustomerPush, 0),
+            ("push_refuse_negative_max_pushes",       64, -1, 0, 0, GameplayOpcodes.FirstCustomerPush, 0),
+            ("push_refuse_buffer_below_one_header",   11, 4, 0, 0, GameplayOpcodes.FirstCustomerPush, 0),
+            ("push_accept_exact_data_room",           48, 2, 0, 0, GameplayOpcodes.FirstCustomerPush, 24),
+            ("push_refuse_one_byte_over_data_room",   48, 2, 0, 0, GameplayOpcodes.FirstCustomerPush, 25),
+            ("push_accept_exact_room_after_prior",    60, 3, 1, 10, GameplayOpcodes.FirstCustomerPush, 14),
+            ("push_refuse_one_byte_over_after_prior", 60, 3, 1, 10, GameplayOpcodes.FirstCustomerPush, 15),
+            ("push_refuse_byte_when_slots_use_buffer", 36, 8, 0, 0, GameplayOpcodes.FirstCustomerPush, 1),
+            ("push_accept_empty_when_slots_use_buffer", 36, 8, 0, 0, GameplayOpcodes.FirstCustomerPush, 0),
+        };
+
+        foreach (var i in pushes)
+        {
+            var reply = new CommandReply(new byte[16], new byte[i.buffer], i.max);
+            byte[] prior = PushPayload(i.priorLen);
+            for (int n = 0; n < i.prior; n++)
+            {
+                if (!reply.TryAddPush(GameplayOpcodes.FirstCustomerPush, prior))
+                    throw new InvalidOperationException(i.name + ": a prior push was refused; fix the case");
+            }
+
+            bool accepted = reply.TryAddPush(i.opcode, PushPayload(i.len));
+            cases.Add(new CommandOpcodeCase
+            {
+                name = i.name,
+                kind = "push",
+                pushBufferLength = i.buffer,
+                maxPushes = i.max,
+                priorPushes = i.prior,
+                priorPayloadLength = i.priorLen,
+                pushOpcode = i.opcode,
+                payloadLength = i.len,
+                expectedAccepted = accepted,
+                expectedPushCount = reply.PushCount,
+            });
+        }
+
+        return cases;
     }
 }

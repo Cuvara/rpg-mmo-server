@@ -4,7 +4,7 @@ namespace GameServer.Content;
 public static class EngineContract
 {
     /// <summary>Major and minor contract version, mirrored from tools/sgl-template/engine-contract-version.</summary>
-    public const string Version = "0.2";
+    public const string Version = "0.3";
 
     /// <summary>
     /// Returns whether an SGL contract can be loaded by this engine. Compatibility

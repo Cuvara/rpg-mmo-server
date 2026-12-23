@@ -97,6 +97,8 @@ public sealed partial class CommandRouter
         _saveCharacter = saveCharacter;
         _clock = clock ?? Stopwatch.GetTimestamp;
         _grantPrefix = $"{serverId}:{bootNonce}";
+        _content = content;
+        _customerTable = CustomerCommandTable.Build(StaticCommandHooks.Instance, logger);
     }
 
     /// <summary>
@@ -145,9 +147,20 @@ public sealed partial class CommandRouter
             return;
         }
 
+        // ADR-36 decision 3: customer-range requests take the same shared bucket first.
+        bool customer = IsCustomerRequestOpcode(request.Opcode);
+        if (customer) _metrics?.RecordCustomerCommandReceived();
+
         if (!conn.Commands.TryAdmit(_clock()))
         {
+            if (customer) _metrics?.RecordCustomerCommandRejected(GameplayErrors.RateLimited);
             Reject(conn, request.Seq, GameplayErrors.RateLimited);
+            return;
+        }
+
+        if (customer)
+        {
+            AdmitCustomer(conn, request);
             return;
         }
 
@@ -163,7 +176,7 @@ public sealed partial class CommandRouter
         }
     }
 
-    private async Task RunWorkerAsync(Connection conn, ChannelReader<CommandRequest> reader)
+    internal async Task RunWorkerAsync(Connection conn, ChannelReader<CommandRequest> reader)
     {
         try
         {
@@ -194,6 +207,12 @@ public sealed partial class CommandRouter
     /// <summary>Run one admitted request. Exposed for tests; production goes through <see cref="OnRequest"/>.</summary>
     internal async Task ExecuteAsync(Connection conn, CommandRequest request)
     {
+        if (IsCustomerRequestOpcode(request.Opcode))
+        {
+            ExecuteCustomer(conn, request);
+            return;
+        }
+
         CatalogSnapshot? snapshot = _catalog?.Invoke();
         ReadOnlySpan<byte> payload = request.Payload.Span;
         switch (request.Opcode)

@@ -196,6 +196,42 @@ internal static class StubProof
             inventory.References.Count);
     }
 
+    /// <summary>
+    /// Stubs one in-memory source file the way <see cref="Run"/> stubs Shared.GameLogic, with
+    /// every externally visible declaration of that source as the baseline (so non-visible
+    /// members are the ones the stub keeps only as placeholders), and compiles the stub.
+    /// For tests of the rewrite itself; returns the stub text and its compile error lines.
+    /// </summary>
+    internal static (string StubText, IReadOnlyList<string> Errors) StubSource(string source)
+    {
+        List<MetadataReference> sglRefs = EngineReferenceInventory.Current.Compilation.References
+            .Where(r => !IsSglReference(r)).ToList();
+        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9, DocumentationMode.None, SourceCodeKind.Regular);
+        var options = new CSharpCompilationOptions(
+            OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, deterministic: true);
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(source, parseOptions, "Sample.cs");
+        CSharpCompilation real = CSharpCompilation.Create("StubSourceSample", new[] { tree }, sglRefs, options);
+        SemanticModel model = real.GetSemanticModel(tree);
+        var baseline = new HashSet<string>(StringComparer.Ordinal);
+        foreach (SyntaxNode node in tree.GetRoot().DescendantNodes())
+        {
+            ISymbol? symbol = StubPlan.DeclaredSymbol(model, node);
+            string? signature = symbol == null ? null : SglSignature.Format(symbol);
+            if (signature != null) baseline.Add(signature);
+        }
+
+        var plan = new StubPlan(real, baseline, ContractClassification.Load());
+        SyntaxNode stubRoot = new Stubber(model, plan).Rewrite((CompilationUnitSyntax)tree.GetRoot());
+        SyntaxTree stubTree = CSharpSyntaxTree.Create((CSharpSyntaxNode)stubRoot, parseOptions, "Sample.cs");
+        CSharpCompilation stub = CSharpCompilation.Create("StubSourceSample", new[] { stubTree }, sglRefs, options);
+        List<string> errors = stub.GetDiagnostics()
+            .Where(d => d.Severity == DiagnosticSeverity.Error)
+            .Select(d => d.Id + ": " + d.GetMessage(CultureInfo.InvariantCulture))
+            .ToList();
+        return (stubTree.GetRoot().ToFullString(), errors);
+    }
+
     private static bool IsSglReference(MetadataReference reference) =>
         reference is PortableExecutableReference pe
         && string.Equals(Path.GetFileNameWithoutExtension(pe.FilePath), EngineReferenceInventory.SglAssemblyName,
@@ -304,6 +340,9 @@ internal static class StubProof
 
         /// <summary>Members kept only because a kept type implements an interface or overrides an abstract member.</summary>
         public int ObligationMembers { get; private set; }
+
+        /// <summary>Types that already got their one parameterless placeholder for a non-visible parameterized constructor.</summary>
+        public HashSet<INamedTypeSymbol> PlaceholderTypes { get; } = new(SymbolEqualityComparer.Default);
 
         public bool IsShell(INamedTypeSymbol type) => !BaselineTypes.Contains(type);
 
@@ -541,12 +580,30 @@ internal static class StubProof
                 {
                     ISymbol? symbol = _model.GetDeclaredSymbol(c);
                     if (symbol is not IMethodSymbol ctor) return null;
-                    bool keep = _plan.Members.Contains(ctor.OriginalDefinition)
-                                // A non-visible constructor is not contract, but dropping it would
-                                // hand the type a public default constructor.
-                                || (!ctor.IsStatic && !SglSignature.IsExternallyVisible(ctor)
-                                    && _plan.BaselineTypes.Contains(ctor.ContainingType.OriginalDefinition));
-                    if (!keep) return null;
+                    bool baselineCtor = _plan.Members.Contains(ctor.OriginalDefinition);
+                    // A non-visible constructor is not contract, but dropping it would
+                    // hand the type a public default constructor.
+                    bool placeholder = !baselineCtor && !ctor.IsStatic && !SglSignature.IsExternallyVisible(ctor)
+                                       && _plan.BaselineTypes.Contains(ctor.ContainingType.OriginalDefinition);
+                    if (!baselineCtor && !placeholder) return null;
+                    if (placeholder && ctor.Parameters.Length > 0)
+                    {
+                        // Its parameter types may not be in the stub, so keep it as a
+                        // parameterless placeholder with the same accessibility. One per type,
+                        // and none when the type already has a parameterless constructor
+                        // (that one is kept as it is).
+                        // A struct always has its implicit default constructor and C# 9 forbids a
+                        // non-public parameterless one, so a struct gets no placeholder.
+                        INamedTypeSymbol owner = ctor.ContainingType.OriginalDefinition;
+                        if (owner.TypeKind == TypeKind.Struct || HasParameterlessConstructor(owner) || !_plan.PlaceholderTypes.Add(owner)) return null;
+                        return c.WithAttributeLists(default)
+                            .WithParameterList(ParameterList())
+                            .WithInitializer(null)
+                            .WithExpressionBody(null)
+                            .WithBody(ThrowBlock())
+                            .WithSemicolonToken(default);
+                    }
+
                     ConstructorDeclarationSyntax result = c.WithParameterList(FixParameters(c.ParameterList));
                     if (c.Body == null && c.ExpressionBody == null) return result;
                     return result
@@ -603,6 +660,10 @@ internal static class StubProof
                     return null;
             }
         }
+
+        /// <summary>True when the type declares an instance constructor with no parameters (kept by the stub as it is).</summary>
+        private static bool HasParameterlessConstructor(INamedTypeSymbol type) =>
+            type.InstanceConstructors.Any(k => k.Parameters.Length == 0 && !k.IsImplicitlyDeclared);
 
         private static AccessorListSyntax? StubAccessors(ArrowExpressionClauseSyntax? expression, AccessorListSyntax? list)
         {

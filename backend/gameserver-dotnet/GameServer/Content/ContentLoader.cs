@@ -121,8 +121,20 @@ public static class ContentLoader
             if (File.Exists(path)) files.Add(new ContentFile(path, ReadFile(path)));
         }
 
+        // Custom field schema (ADR-36 decision 4). Absent means no custom fields, exactly the
+        // behaviour before the file existed. It is not a content document: LoadFromFiles
+        // recognises it by name and keeps it out of the per-key content path.
+        string schemaPath = Path.Combine(contentDirectory, CustomFieldsFileName);
+        if (File.Exists(schemaPath)) files.Add(new ContentFile(schemaPath, ReadFile(schemaPath)));
+
         return LoadFromFiles(files);
     }
+
+    /// <summary>
+    /// The optional custom field schema file (ADR-36 decision 4), read beside
+    /// <see cref="ItemsFileName"/>. Its single top-level key is <c>customFields</c>.
+    /// </summary>
+    public const string CustomFieldsFileName = CustomFieldCodes.SchemaFileName;
 
     /// <summary>
     /// Optional content files read beside <see cref="ItemsFileName"/>, in this order.
@@ -186,14 +198,49 @@ public static class ContentLoader
     /// the same schema it always has, with more keys. <c>loot</c> and <c>$comment</c> are
     /// never served.</para>
     /// <para>The hash is over the served bytes, as before.</para>
+    /// <para><b>Custom fields (ADR-36 decision 4).</b> A document whose file name is
+    /// <see cref="CustomFieldsFileName"/> is the optional schema, not a content document: it
+    /// claims no content key. The schema, the <c>custom</c> member of every item, ability, stat
+    /// and status entry, and every id are handed to <see cref="CustomFieldTable.TryCreate"/> with
+    /// all four targets loaded; the table goes into the database, and
+    /// <see cref="ContentHooks.ValidateCustomFields"/> then runs on it. Every error of the content
+    /// conversion, the validator and the hook is reported in one <see cref="ContentLoadException"/>.
+    /// With a schema the served document is always composed and gains a top-level
+    /// <c>customFields</c> key after <c>statuses</c>; without one nothing changes.</para>
     /// </remarks>
     public static LoadedContent LoadFromFiles(IReadOnlyList<ContentFile> files)
     {
         if (files == null) throw new ArgumentNullException(nameof(files));
         if (files.Count == 0) throw new ContentLoadException("No content documents were supplied.");
 
-        string origin = files.Count == 1 ? files[0].Origin : DescribeSet(files);
         var errors = new List<string>();
+
+        // Split the optional schema file off. Without one, contentFiles holds exactly the
+        // documents that were passed in, in order, and every later step behaves as it did
+        // before custom fields existed.
+        var contentFiles = new List<ContentFile>(files.Count);
+        ContentFile? schemaFile = null;
+        foreach (ContentFile candidate in files)
+        {
+            if (candidate.Bytes == null) throw new ArgumentNullException(nameof(files), "A content document has null bytes.");
+            if (!IsCustomFieldsFile(candidate))
+            {
+                contentFiles.Add(candidate);
+            }
+            else if (schemaFile == null)
+            {
+                schemaFile = candidate;
+            }
+            else
+            {
+                errors.Add($"'{CustomFieldsFileName}' is supplied twice ('{schemaFile.Value.Origin}' and " +
+                           $"'{candidate.Origin}'). A content set has one custom field schema.");
+            }
+        }
+
+        if (contentFiles.Count == 0) throw new ContentLoadException("No content documents were supplied.");
+
+        string origin = files.Count == 1 ? files[0].Origin : DescribeSet(contentFiles);
         var definitions = new List<ItemDefinition>();
         var abilities = new List<AbilityDefinition>();
         var stats = new List<StatDefinition>();
@@ -201,10 +248,16 @@ public static class ContentLoader
         var lootDtos = new List<(LootTableDto Dto, int Index, string Prefix)>();
         var keyOwner = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        for (int f = 0; f < files.Count; f++)
+        // Custom field input, one list per target: the validator reports entries in target
+        // order (items, abilities, stats, statuses), then document order.
+        var itemEntries = new List<CustomFieldEntry>();
+        var abilityEntries = new List<CustomFieldEntry>();
+        var statEntries = new List<CustomFieldEntry>();
+        var statusEntries = new List<CustomFieldEntry>();
+
+        for (int f = 0; f < contentFiles.Count; f++)
         {
-            ContentFile file = files[f];
-            if (file.Bytes == null) throw new ArgumentNullException(nameof(files), "A content document has null bytes.");
+            ContentFile file = contentFiles[f];
 
             ItemFileDto? dto;
             try
@@ -225,6 +278,7 @@ public static class ContentLoader
             // Errors are prefixed with the file name only when there is more than one file,
             // so a single-document set reports exactly what it always reported.
             string prefix = files.Count > 1 ? Path.GetFileName(file.Origin) + ": " : string.Empty;
+            string fileName = Path.GetFileName(file.Origin) ?? string.Empty;
 
             if (f == 0 && dto.Items == null)
             {
@@ -242,6 +296,10 @@ public static class ContentLoader
             ClaimKey("stats", dto.Stats != null, file, keyOwner, errors);
             ClaimKey("statuses", dto.Statuses != null, file, keyOwner, errors);
             ClaimKey("loot", dto.Loot != null, file, keyOwner, errors);
+
+            // The `custom` members and ids, read from the same bytes the DTO read. A key that
+            // another file claimed first is skipped, as it is for the content itself.
+            CollectCustomEntries(file, fileName, keyOwner, itemEntries, abilityEntries, statEntries, statusEntries);
 
             if (dto.Items != null)
             {
@@ -324,8 +382,34 @@ public static class ContentLoader
             }
         }
 
-        byte[] served = files.Count == 1 ? files[0].Bytes : Compose(files);
+        // Read the schema first: a file that is not JSON is reported by name here, not as a
+        // composition failure further down.
+        CustomJsonValue? schemaValue = null;
+        if (schemaFile != null)
+        {
+            schemaValue = ReadSchema(schemaFile.Value, errors);
+        }
+
+        // A set of one document without a schema is served verbatim; anything else is composed.
+        byte[] served = contentFiles.Count == 1 && schemaFile == null
+            ? contentFiles[0].Bytes
+            : Compose(contentFiles, schemaFile);
         string hash = ComputeHash(served);
+
+        // Custom fields (ADR-36 decision 4): the validator reads the schema (null when the file
+        // is absent), every entry of every target and the ids, and returns the table or the
+        // ordered CF errors. They join the same report as the content errors.
+        var entries = new List<CustomFieldEntry>(
+            itemEntries.Count + abilityEntries.Count + statEntries.Count + statusEntries.Count);
+        entries.AddRange(itemEntries);
+        entries.AddRange(abilityEntries);
+        entries.AddRange(statEntries);
+        entries.AddRange(statusEntries);
+
+        var customErrors = new List<CustomFieldError>();
+        bool customValid = CustomFieldTable.TryCreate(
+            schemaValue, entries, CustomFieldTargets.All, customErrors, out CustomFieldTable customFields);
+        foreach (CustomFieldError customError in customErrors) errors.Add(customError.ToString());
 
         // Duplicate ids throw out of the ContentDatabase constructor rather than being
         // collected here, so catch and fold that into the same report instead of letting
@@ -333,7 +417,7 @@ public static class ContentLoader
         ContentDatabase database;
         try
         {
-            database = new ContentDatabase(definitions, abilities, stats, statuses, hash);
+            database = new ContentDatabase(definitions, abilities, stats, statuses, customFields, hash);
         }
         catch (ArgumentException ex)
         {
@@ -342,6 +426,11 @@ public static class ContentLoader
         }
 
         ContentHooks.Validate(database, errors);
+
+        // The customer's check of the custom fields runs only on a table that validated: on an
+        // invalid one the table is empty and a hook that asks for a field would add a second,
+        // misleading error for every real one.
+        if (customValid) AppendCustomFieldHookErrors(customFields, errors);
 
         LootTables loot = BuildLoot(lootDtos, database, errors);
 
@@ -352,6 +441,107 @@ public static class ContentLoader
 
         return new LoadedContent(database, served, hash, loot);
     }
+
+    private static bool IsCustomFieldsFile(ContentFile file) =>
+        string.Equals(Path.GetFileName(file.Origin), CustomFieldsFileName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Records the <c>id</c> and <c>custom</c> member of each entry of the four custom field
+    /// targets that <paramref name="file"/> defines. Reads the same bytes the DTO path read.
+    /// </summary>
+    private static void CollectCustomEntries(
+        ContentFile file,
+        string fileName,
+        Dictionary<string, string> keyOwner,
+        List<CustomFieldEntry> itemEntries,
+        List<CustomFieldEntry> abilityEntries,
+        List<CustomFieldEntry> statEntries,
+        List<CustomFieldEntry> statusEntries)
+    {
+        bool items = Owns(keyOwner, "items", file);
+        bool abilities = Owns(keyOwner, "abilities", file);
+        bool stats = Owns(keyOwner, "stats", file);
+        bool statuses = Owns(keyOwner, "statuses", file);
+        if (!items && !abilities && !stats && !statuses) return;
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(file.Bytes, CustomDocumentOptions);
+            JsonElement root = document.RootElement;
+            if (items) CustomFieldJson.CollectEntries(root, "items", CustomFieldTarget.Item, fileName, itemEntries);
+            if (abilities) CustomFieldJson.CollectEntries(root, "abilities", CustomFieldTarget.Ability, fileName, abilityEntries);
+            if (stats) CustomFieldJson.CollectEntries(root, "stats", CustomFieldTarget.Stat, fileName, statEntries);
+            if (statuses) CustomFieldJson.CollectEntries(root, "statuses", CustomFieldTarget.Status, fileName, statusEntries);
+        }
+        catch (JsonException ex)
+        {
+            throw new ContentLoadException($"'{file.Origin}' is not valid JSON: {ex.Message}", ex);
+        }
+    }
+
+    private static bool Owns(Dictionary<string, string> keyOwner, string key, ContentFile file) =>
+        keyOwner.TryGetValue(key, out string? owner) && string.Equals(owner, file.Origin, StringComparison.Ordinal);
+
+    private static readonly JsonDocumentOptions CustomDocumentOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    /// <summary>
+    /// Parses <c>custom-fields.json</c> into the validator's schema tree. A file that is not
+    /// valid JSON or not an object is fatal at once (nothing can be validated against it); an
+    /// unknown top-level key is added to <paramref name="errors"/>.
+    /// </summary>
+    private static CustomJsonValue ReadSchema(ContentFile file, List<string> errors)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(file.Bytes, CustomDocumentOptions);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new ContentLoadException(
+                    $"'{file.Origin}' must be a JSON object with the single key '{CustomFieldJson.SchemaMember}'.");
+            }
+
+            CustomFieldJson.CheckSchemaFileKeys(root, CustomFieldsFileName, errors);
+            return CustomFieldJson.SchemaValue(root);
+        }
+        catch (JsonException ex)
+        {
+            throw new ContentLoadException($"'{file.Origin}' is not valid JSON: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Runs <see cref="ContentHooks.ValidateCustomFields"/> and appends each message it adds as
+    /// <c>custom-fields.json: customFields: CF301 ValidateCustomFields: &lt;message&gt;</c>.
+    /// </summary>
+    internal static void AppendCustomFieldHookErrors(CustomFieldTable table, List<string> errors)
+    {
+        var hookErrors = new List<string>();
+        bool accepted = ContentHooks.ValidateCustomFields(table, hookErrors);
+        AppendCustomFieldHookErrors(accepted, hookErrors, errors);
+    }
+
+    /// <summary>
+    /// Formats the result of the custom field hook. A hook that answers false without a message
+    /// still refuses the boot, with a generic line, so a refusal is never silent.
+    /// </summary>
+    internal static void AppendCustomFieldHookErrors(bool accepted, IReadOnlyList<string> hookErrors, List<string> errors)
+    {
+        foreach (string message in hookErrors) errors.Add(FormatCustomFieldHookError(message));
+        if (!accepted && hookErrors.Count == 0)
+        {
+            errors.Add(FormatCustomFieldHookError("the hook refused the custom fields without a message."));
+        }
+    }
+
+    /// <summary>The ADR-36 line for one hook message.</summary>
+    internal static string FormatCustomFieldHookError(string message) =>
+        CustomFieldCodes.SchemaFileName + ": " + CustomFieldJson.SchemaMember + ": " +
+        CustomFieldCodes.CF301 + " ValidateCustomFields: " + message;
 
     private static string DescribeSet(IReadOnlyList<ContentFile> files)
     {
@@ -387,9 +577,10 @@ public static class ContentLoader
 
     /// <summary>
     /// The served document of a multi-file set: <c>items</c>, <c>abilities</c>, <c>stats</c>
-    /// and <c>statuses</c>, each copied token-for-token from the file that defines it.
+    /// and <c>statuses</c>, each copied token-for-token from the file that defines it, then
+    /// <c>customFields</c> (the schema) when <paramref name="schema"/> is supplied.
     /// </summary>
-    private static byte[] Compose(IReadOnlyList<ContentFile> files)
+    private static byte[] Compose(IReadOnlyList<ContentFile> files, ContentFile? schema)
     {
         var docOptions = new JsonDocumentOptions
         {
@@ -397,10 +588,16 @@ public static class ContentLoader
             AllowTrailingCommas = true,
         };
 
-        var docs = new List<JsonDocument>(files.Count);
+        var docs = new List<JsonDocument>(files.Count + 1);
         try
         {
             foreach (ContentFile file in files) docs.Add(JsonDocument.Parse(file.Bytes, docOptions));
+            JsonDocument? schemaDoc = null;
+            if (schema != null)
+            {
+                schemaDoc = JsonDocument.Parse(schema.Value.Bytes, docOptions);
+                docs.Add(schemaDoc);
+            }
 
             using var stream = new MemoryStream();
             using (var writer = new Utf8JsonWriter(stream))
@@ -410,10 +607,25 @@ public static class ContentLoader
                 {
                     foreach (JsonDocument doc in docs)
                     {
+                        // The schema document is not a content document: it is served below.
+                        if (ReferenceEquals(doc, schemaDoc)) continue;
                         if (doc.RootElement.ValueKind != JsonValueKind.Object) continue;
                         if (!TryGetPropertyIgnoreCase(doc.RootElement, key, out JsonElement value)) continue;
                         writer.WritePropertyName(key);
                         value.WriteTo(writer);
+                        break;
+                    }
+                }
+
+                // ADR-36 decision 4: the schema is served under `customFields`, after `statuses`,
+                // copied token by token like the other keys. Absent schema file, absent key.
+                if (schemaDoc != null && schemaDoc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (JsonProperty property in schemaDoc.RootElement.EnumerateObject())
+                    {
+                        if (!string.Equals(property.Name, CustomFieldJson.SchemaMember, StringComparison.Ordinal)) continue;
+                        writer.WritePropertyName(CustomFieldJson.SchemaMember);
+                        property.Value.WriteTo(writer);
                         break;
                     }
                 }

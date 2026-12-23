@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "minor_health_potion", "name": "Minor Health Potion", "slot": "none", "rarity": "common",
+      "stackMax": 20, "attack": 0, "defense": 0, "levelRequirement": 0
+    },
+    {
+      "id": "iron_sword", "name": "Iron Sword", "slot": "weapon", "rarity": "uncommon",
+      "stackMax": 1, "attack": 7, "defense": 0, "levelRequirement": 5,
+      "custom": { "rarity_tier": 7 }
+    }
+  ]
+}
