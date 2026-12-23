@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.13.0] - 2026-12-23
+## [0.14.0] - 2026-12-24
 
 ### Added
 - Custom-event engine hook (ADR 0004 sections 3 and 4): `EngineHooks/AnalyticsHooks` with
@@ -37,12 +37,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   value under `EngineHooks/`. Names and values are unchanged.
 
 ### Changed
-- Package version 0.13.0 and engine contract 0.3 (`SglIdentity.EngineContract`, from
-  `tools/sgl-template/engine-contract-version`): the engine now references the new hook, and
-  the contract baseline gained 62 signatures (548 -> 610 against 0.12.0), all additions in
-  `Shared.GameLogic.EngineHooks`; none was removed or changed.
-  `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
-  The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.12.0 -> 0.13.0.
+- Package version 0.12.0 -> 0.14.0. 0.13.0 is skipped by decision of the s10 plan: it was
+  the pre-merge s10 number and was never tagged.
+- Engine contract 0.3 -> 0.4 (`SglIdentity.EngineContract`, from
+  `tools/sgl-template/engine-contract-version`), a MINOR, additive bump: the engine now
+  references `AnalyticsHooks`, `CustomEventData` and the related class (a) members on top of
+  the 0.3 `CommandHooks` surface. The contract baseline gained 62 signatures (598 -> 660
+  against develop's 0.3 baseline), all additions in `Shared.GameLogic.EngineHooks`; no
+  develop line was removed or changed.
+- `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
+- The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.12.0 -> 0.14.0.
 
 ## [0.12.0] - 2026-12-23
 

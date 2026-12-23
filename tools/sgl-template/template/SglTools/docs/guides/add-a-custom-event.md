@@ -5,9 +5,9 @@ platform delivers to your webhook). The engine hook for this is `AnalyticsHooks`
 `Packages/com.rpgmmo.shared-gamelogic/EngineHooks/AnalyticsHooks.cs`. This guide shows how to declare an event, call
 `AnalyticsHooks.Emit` from a rule, and prove the call with a test.
 
-> **Engine contract 0.3 or newer.** `AnalyticsHooks` arrives with engine contract `0.3` (`contract=0.3` in
+> **Engine contract 0.4 or newer.** `AnalyticsHooks` arrives with engine contract `0.4` (`contract=0.4` in
 > `SglTools/engine-contract.txt`). On an older drop the file does not exist. Take the engine drop first, see "Taking the
-> 0.3 engine drop" below. Sources: ADR 0004 in Cuvara/hosting-platform (sections 3 and 4) and the engine repository's
+> 0.4 engine drop" below. Sources: ADR 0004 in Cuvara/hosting-platform (sections 3 and 4) and the engine repository's
 > `backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md`.
 
 > **No personal data in a custom event. Ever.** The engine checks the shape of an event (names, keys, value
@@ -22,7 +22,7 @@ Back to the [guide index](README.md).
 ## Prerequisites
 
 - The SGL package, `GameContent/` and `SglTools/` are in your Unity project, as described in
-  [`SglTools/README.md`](../../README.md), and `SglTools/engine-contract.txt` says `contract=0.3` or newer.
+  [`SglTools/README.md`](../../README.md), and `SglTools/engine-contract.txt` says `contract=0.4` or newer.
 - .NET 10 SDK (`dotnet --version`), Python 3, `bash` and `git` on your path. All commands below run from the Unity
   project root (the folder that holds `Assets/` and `Packages/`).
 - A clean working tree and a passing baseline, so a later failure is yours:
@@ -321,9 +321,9 @@ A new SGL content id means a game server built from this SGL refuses a client bu
 `sgl_version_mismatch`. Ship the client and the server build from the same commit. Delivery of exported events to your
 webhook is a platform setting for your stack, outside the SGL.
 
-## Taking the 0.3 engine drop
+## Taking the 0.4 engine drop
 
-The engine contract `0.3` adds `EngineHooks/AnalyticsHooks.cs`. You receive it with the engine drop, like any MINOR
+The engine contract `0.4` adds `EngineHooks/AnalyticsHooks.cs`. You receive it with the engine drop, like any MINOR
 change (see "Updating from the engine" in [`SglTools/README.md`](../../README.md#updating-from-the-engine)):
 
 1. Merge the pristine export branch (for example `sgl-engine`) into your branch. The new file arrives with **empty**
@@ -331,7 +331,7 @@ change (see "Updating from the engine" in [`SglTools/README.md`](../../README.md
    platform-owned files change.
 2. If you wrote your own `AnalyticsHooks.cs` before the drop (the engine never called it), the merge conflicts on that
    path. Take the engine's file, then re-declare your names and keys in the two property bodies.
-3. Take `SglTools/engine-contract.txt` from the drop (`contract=0.3`), then run `sgl-identity.py --write` and commit
+3. Take `SglTools/engine-contract.txt` from the drop (`contract=0.4`), then run `sgl-identity.py --write` and commit
    `SglIdentity.cs`. Until you do, `--check` fails and `sgl-ci` is red.
 4. A custom event call in a rule is optional. With empty allowlists nothing leaves the server, and the SGL behaves as
    before.

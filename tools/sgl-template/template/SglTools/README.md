@@ -69,7 +69,7 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
   `StatusHooks`, `TuningHooks`, `ContentHooks`, `CommandHooks`, and the customer-owned parts of `AnalyticsHooks` below), the rule code they call (`GameConstants`, `CombatLogic`, `AbilityLogic`,
   `HitboxHistory`, `StatusSet`, `ContentValidation`, `EconomyLevels`, `MapGeometryValidation`) and the values in
   `GameConstants`. The platform engine is compiled against your SGL and calls your rules only through the hooks.
-- The customer-owned parts of `AnalyticsHooks` (engine contract 0.3, `EngineHooks/AnalyticsHooks.cs`): the bodies of
+- The customer-owned parts of `AnalyticsHooks` (engine contract 0.4, `EngineHooks/AnalyticsHooks.cs`): the bodies of
   the two allowlist properties `AllowedEventNames` and `AllowedDataKeys`, and the places in your rules that call
   `AnalyticsHooks.Emit`. The export ships both allowlists empty, so every `Emit` is rejected until you declare names
   and keys. See [docs/guides/add-a-custom-event.md](docs/guides/add-a-custom-event.md).
@@ -223,7 +223,7 @@ vectors; a commit that fails is not deployed.
 was generated from (`engine_commit=`). `0.2` is the first version the engine gates on: the engine reaches your rules
 only through `Shared.GameLogic.EngineHooks`, and the engine's own tests compile it against a stub of the contract
 members to show what it needs. `0.3` adds `CommandHooks`: a customer registers a command in the opcode range 1000-1999
-(requests) and 2000-2999 (pushes) by editing that hook body, with no engine change (ADR-36). A MINOR change adds a hook or a contract member (take it with the next engine drop, see
+(requests) and 2000-2999 (pushes) by editing that hook body, with no engine change (ADR-36). `0.4` adds `AnalyticsHooks`: a rule emits a custom analytics event through `AnalyticsHooks.Emit` once the customer declares its names and data keys in that hook (see [docs/guides/add-a-custom-event.md](docs/guides/add-a-custom-event.md)). A MINOR change adds a hook or a contract member (take it with the next engine drop, see
 "Updating from the engine"); a MAJOR change removes or changes one and needs a port of your SGL.
 
 ## Updating from the engine
