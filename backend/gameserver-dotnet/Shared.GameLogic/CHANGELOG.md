@@ -6,6 +6,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-23
+
+### Added
+- Custom-event engine hook (ADR 0004 sections 3 and 4): `EngineHooks/AnalyticsHooks` with
+  `Emit(string entityId, string name, in CustomEventData data)` returning
+  `AnalyticsEmitResult` (`Accepted`, `NoSink`, `Rejected`, `RateLimited`). `CustomEventData` is
+  an allocation-free struct with up to 8 inline slots of key, kind (`CustomEventValueKind`:
+  `Integer`, `Number`, `Boolean`, `Token`) and value. `Sink` (delegate `AnalyticsSink`) and
+  `EventEnvelopeBytes` are set by the engine at startup; with no sink, on the Unity client and
+  in tests, `Emit` returns `NoSink` and does nothing. The customer declares
+  `AllowedEventNames` and `AllowedDataKeys` (at most 32 each; the default bodies return empty
+  lists). `Validate`, `ValidateDeclarations`, `IsValidName`, `IsValidKey`, `IsValidToken`,
+  `IsAllowedName`, `IsAllowedKey` and `DataBytesUpperBound` check the limits (data at most
+  512 bytes serialized, whole event at most 1024 bytes) without allocation, and
+  `AnalyticsRejectReason` names the failed rule. `Emit` changes no simulation state, so golden
+  vectors are unchanged.
+
+### Changed
+- Package version 0.13.0 and engine contract 0.3 (`SglIdentity.EngineContract`, from
+  `tools/sgl-template/engine-contract-version`): the engine now references the new hook, and
+  the contract baseline gained 47 lines, all additions in `Shared.GameLogic.EngineHooks`.
+  `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
+  The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.12.0 -> 0.13.0.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

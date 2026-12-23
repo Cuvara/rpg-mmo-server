@@ -183,6 +183,37 @@ rule (`Chat/ChatFilter`). The engine does not reference it. So it has no baselin
 classification rule, and the stub gate does not cover it. The authoritative chat filter is the
 Nakama word list.
 
+**`AnalyticsHooks` is the custom-event hook** (ADR 0004 sections 3 and 4, in
+Cuvara/hosting-platform). It runs in the other direction: game logic calls
+`AnalyticsHooks.Emit(entityId, name, in CustomEventData data)`, which validates the event and
+hands it to the engine sink, and the engine reads the declarations and installs the sink.
+
+- **Surface.** `AnalyticsHooks` (static class), `CustomEventData` (a struct with up to
+  `MaxSlots` = 8 inline slots of key, kind and value; no array, no allocation),
+  `CustomEventValueKind` (`Integer`, `Number`, `Boolean`, `Token`), `AnalyticsEmitResult`
+  (`Accepted`, `NoSink`, `Rejected`, `RateLimited`), `AnalyticsRejectReason` and the delegate
+  `AnalyticsSink`.
+- **Customer values.** `AllowedEventNames` and `AllowedDataKeys` are static properties whose
+  bodies the customer replaces (at most 32 each, `^[a-z][a-z0-9_.]{0,31}$` for names,
+  1 to 24 characters for keys). The default bodies return empty lists, so the default game
+  exports no custom event. They are properties, never `const`, like every hook value.
+- **Engine-set values.** `Sink` and `EventEnvelopeBytes` are set once at startup. `Sink` is
+  null on the Unity client and in tests, and then `Emit` returns `NoSink` and does nothing.
+- **Contract constants.** The limits (`MaxEventNames`, `MaxDataKeys`, `MaxDataBytes` = 512,
+  `MaxEventBytes` = 1024, `DefaultEventEnvelopeBytes`, `CustomEventData.MaxSlots`) are
+  `const` on purpose: they are ADR limits that the engine and the customer must agree on, not
+  rules a customer replaces, so their values are in the baseline like `DefaultTickRate`.
+- **Engine side.** `GameServer/Analytics/AnalyticsHookBinding.cs` is the only engine file
+  that references these types. `Install(sink, envelopeBytes, errors, out names, out keys)`
+  runs `ValidateDeclarations` once and sets `EventEnvelopeBytes`, then `Sink`; on failure it
+  sets nothing. `Uninstall()` clears the sink. Its allocation-free readers (`Count`,
+  `Overflowed`, `GetKey`, `GetKind`, `GetInteger`, `GetNumber`, `GetBoolean`, `GetToken`)
+  and its wrappers of `Validate`, `DataBytesUpperBound` and `IsValidToken` are what the
+  custom-event emitter uses, so every member the engine needs is in the baseline now. The
+  binding is not wired into `Program.cs` yet (task F2 of plan s10-analytics-export).
+- **No simulation effect.** `Emit` changes no simulation state, so the golden vectors do not
+  change.
+
 **How a customer replaces a rule.** Edit the hook body, or the rule member it delegates
 to. Do not rename a hook, change its parameters or `in` modifiers, or remove it: the
 compat check fails on the baseline line, and the stub gate fails on the engine compile.
@@ -228,7 +259,7 @@ under `Shared.GameLogic/` or `GameServer/` is written.
 
   Regenerate the baseline first, and run this separately. The proof reads the committed
   baseline, and a concurrent regeneration in the same run can leave it reading the old one.
-- **Result today: FEASIBLE.** 0 stub errors, 0 engine errors, 0 of 526 engine references
+- **Result today: FEASIBLE.** 0 stub errors, 0 engine errors, 0 of 559 engine references
   absent from the stub. Proof that the gate can fail: the `TuningHooks.AttackRange` call in
   `GameServer/Input/InputHandler.cs` was reverted to `GameConstants.AttackRange` for one
   run. The gate failed with
@@ -257,6 +288,19 @@ The hooks are an additive change: no SGL member was removed or changed signature
   contract version does not change, because the engine does not reference them.
   `SglIdentity.Id` changed with the new files. A server built from this version therefore
   refuses clients pinned to sgl-v0.11.0 with `sgl_version_mismatch` until the client pin moves.
+- **Engine contract version 0.2 -> 0.3** for `AnalyticsHooks`, a MINOR bump because the
+  contract only grew: 47 baseline lines were added and none was removed or changed (548 ->
+  595). All 47 are in `Shared.GameLogic.EngineHooks`: 6 types (`AnalyticsHooks`,
+  `CustomEventData`, `AnalyticsSink`, `AnalyticsEmitResult`, `AnalyticsRejectReason`,
+  `CustomEventValueKind`), 6 consts, 10 methods, 6 properties and 19 enum values.
+  `classification.tsv` needs no new rule: the `Shared.GameLogic.EngineHooks` namespace rule
+  already classes them (a). An SGL that declares engine contract 0.3 does not load on a 0.2
+  engine; a 0.3 engine still loads 0.1 and 0.2 SGLs.
+- **Shared.GameLogic package 0.12.0 -> 0.13.0** (new public API; sgl-v0.13.0 is the
+  sgl-release human gate). ADR 0004 says 0.10.0 -> 0.11.0; that text predates the 0.11.0 and
+  0.12.0 releases and is outdated. `SglIdentity.Id` changed with the new file, so a server
+  built from this version refuses clients pinned to sgl-v0.12.0 with `sgl_version_mismatch`
+  until the client pin moves.
 - The wire `protocol_version` and `wire.proto` do not change.
 
 Decision record:
@@ -286,18 +330,18 @@ in `backend/docs/ARCHITECTURE-DECISIONS.md`.
 <!-- Generated by GameServer.Tests/Contract (ContractInventoryTests). Do not edit by hand.
      Regenerate: SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract" -->
 
-Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic types and members are referenced by the engine; 26 more are shape-only members of referenced class (a) structs and enums. The baseline holds 548 class (a) signatures.
+Compiled 150 GameServer source files with zero errors. 559 Shared.GameLogic types and members are referenced by the engine; 40 more are shape-only members of referenced class (a) structs and enums. The baseline holds 595 class (a) signatures.
 
 | Namespace | Referenced | (a) | (b) | (c) | (g) | Shape-only | Baseline lines |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `Shared.GameLogic` | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | `Shared.GameLogic.Components` | 93 | 92 | 1 | 0 | 0 | 7 | 99 |
 | `Shared.GameLogic.Content` | 182 | 182 | 0 | 0 | 0 | 1 | 183 |
-| `Shared.GameLogic.EngineHooks` | 26 | 26 | 0 | 0 | 0 | 0 | 26 |
+| `Shared.GameLogic.EngineHooks` | 59 | 59 | 0 | 0 | 0 | 14 | 73 |
 | `Shared.GameLogic.Gameplay` | 106 | 106 | 0 | 0 | 0 | 0 | 106 |
 | `Shared.GameLogic.Systems` | 93 | 93 | 0 | 0 | 0 | 9 | 102 |
 | `Shared.GameLogic.World` | 23 | 23 | 0 | 0 | 0 | 9 | 32 |
-| **Total** | 526 | 522 | 1 | 0 | 3 | 26 | 548 |
+| **Total** | 559 | 555 | 1 | 0 | 3 | 40 | 595 |
 
 ### `Shared.GameLogic`
 
@@ -610,6 +654,35 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 
 | Signature | Engine files | Class | Reason |
 |---|---:|:---:|---|
+| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.DefaultEventEnvelopeBytes : public int = 320` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataBytes : public int = 512` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataKeys : public int = 32` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventBytes : public int = 1024` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventNames : public int = 32` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `const Shared.GameLogic.EngineHooks.CustomEventData.MaxSlots : public int = 8` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.Accepted : byte = 0` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.NoSink : byte = 1` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.RateLimited : byte = 3` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.Rejected : byte = 2` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.DataTooLarge : byte = 9` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.DuplicateKey : byte = 6` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.EventTooLarge : byte = 10` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.KeyInvalid : byte = 4` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.KeyNotAllowed : byte = 5` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.NameInvalid : byte = 1` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.NameNotAllowed : byte = 2` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.None : byte = 0` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.NumberNotFinite : byte = 7` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.TokenInvalid : byte = 8` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.TooManyKeys : byte = 3` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Boolean : byte = 2` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Integer : byte = 0` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Number : byte = 1` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Token : byte = 3` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.DataBytesUpperBound(in Shared.GameLogic.EngineHooks.CustomEventData) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsValidToken(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.Validate(string, in Shared.GameLogic.EngineHooks.CustomEventData) : public static Shared.GameLogic.EngineHooks.AnalyticsRejectReason` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.ValidateDeclarations(System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectHeal(in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
@@ -621,6 +694,12 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateCatalog(Shared.GameLogic.Content.EconomyCatalog, System.Collections.Generic.List<string>) : public static bool` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateMapGeometry(string, Shared.GameLogic.World.MapGeometry, System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateVendorPoints(System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorPoint>, System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetBoolean(int) : public readonly bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetInteger(int) : public readonly long` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetKey(int) : public readonly string` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetKind(int) : public readonly Shared.GameLogic.EngineHooks.CustomEventValueKind` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetNumber(int) : public readonly double` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetToken(int) : public readonly string` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveAttack(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveDefense(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveMaxHp(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
@@ -628,16 +707,28 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveStat(Shared.GameLogic.Systems.StatusSet, uint, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.TuningHooks.AttackCooldownTicks(int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.TuningHooks.MaxBankedMovementTicks(int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.AllowedDataKeys : public static System.Collections.Generic.IReadOnlyList<string> { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.AllowedEventNames : public static System.Collections.Generic.IReadOnlyList<string> { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.EventEnvelopeBytes : public static int { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.Sink : public static Shared.GameLogic.EngineHooks.AnalyticsSink { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.CombatHooks.MaxRewindMs : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.CustomEventData.Count : public int { readonly get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.CustomEventData.Overflowed : public bool { readonly get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.StatusHooks.DefaultCapacity : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.TuningHooks.AttackRange : public static float { get; }` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.TuningHooks.InputDeadzoneSq : public static float { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type class Shared.GameLogic.EngineHooks.AnalyticsHooks : public static` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.CombatHooks : public static` | 4 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.ContentHooks : public static` | 6 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.StatusHooks : public static` | 5 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.TuningHooks : public static` | 4 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type delegate Shared.GameLogic.EngineHooks.AnalyticsSink : public invoke Shared.GameLogic.EngineHooks.AnalyticsEmitResult(string, string, in Shared.GameLogic.EngineHooks.CustomEventData)` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type enum Shared.GameLogic.EngineHooks.AnalyticsEmitResult : public underlying byte` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type enum Shared.GameLogic.EngineHooks.AnalyticsRejectReason : public underlying byte` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type enum Shared.GameLogic.EngineHooks.CustomEventValueKind : public underlying byte` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type struct Shared.GameLogic.EngineHooks.CustomEventData : public` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 
-26 referenced: (a) 26, (b) 0, (c) 0, (g) 0; 0 shape-only.
+59 referenced: (a) 59, (b) 0, (c) 0, (g) 0; 14 shape-only.
 
 ### `Shared.GameLogic.Gameplay`
 
