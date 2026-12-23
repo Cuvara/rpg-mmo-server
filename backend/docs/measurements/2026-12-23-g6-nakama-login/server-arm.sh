@@ -29,7 +29,7 @@ containers() {
   local ids; ids=$(docker ps -aq --filter "name=^$PFX-")
   [ -n "$ids" ] || { echo none; return 0; }
   # shellcheck disable=SC2086
-  docker inspect $ids --format '{{.Name}} {{.Id}} image={{.Image}} {{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} restarts={{.RestartCount}} started={{.State.StartedAt}} oom={{.State.OOMKilled}}' | sort
+  docker inspect $ids --format '{{.Name}} {{.Id}} image={{.Image}} {{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}} oom={{.State.OOMKilled}}' | sort
 }
 accounts() { docker exec "$PFX-postgres" sh -c 'psql -U "$POSTGRES_USER" -d "${POSTGRES_DB:-nakama}" -tAc "select count(*) from users"' 2>&1 | tail -1; }
 
@@ -74,6 +74,9 @@ if [ "$ACT" = setup ]; then
   ports
   for p in "$GW" "$GWM" "$GS" "$GSM" "$NK" "$NKM"; do if ss -Hltun | awk '{print $5}' | grep -qE ":$p$"; then echo "BLOCKED: port $p in use" >&2; exit 75; fi; done
   bash "$T" start "$TID" --apply > "$EV/session/start.txt" 2>&1
+  exec bash "$0" finish
+elif [ "$ACT" = finish ]; then
+  ports
   for _ in $(seq 1 90); do
     curl -sf "http://127.0.0.1:$GSM/status" > /dev/null 2>&1 && curl -sf "http://127.0.0.1:$GWM/metrics" > /dev/null 2>&1 && break; sleep 2
   done

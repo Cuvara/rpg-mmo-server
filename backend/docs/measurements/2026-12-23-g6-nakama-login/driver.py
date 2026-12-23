@@ -380,12 +380,13 @@ printf 'hold_set_utc=%s\\n' "$(date -u +%FT%TZ)"
 
 def prepare_rest(d):
     # Throwaway tenant first (it decides the port block), then the generator and the rule.
-    tar = deploy_archive()
-    scp('server', tar, f'{REMOTE}.deploy.tar')
+    if not d.get('deploy_archive_sent'):
+        tar = deploy_archive()
+        scp('server', tar, f'{REMOTE}.deploy.tar')
     scp('server', HERE / 'server-arm.sh', '/tmp/g6nl-server-arm.sh')
     remember(private_addr('server'), addr('server'))
     out = ssh('server', f'''set -e
-bash /tmp/g6nl-server-arm.sh setup {private_addr('server')}
+if test -d {REMOTE}/state/env; then bash /tmp/g6nl-server-arm.sh finish; else bash /tmp/g6nl-server-arm.sh setup {private_addr('server')}; fi
 mv /tmp/g6nl-server-arm.sh {REMOTE}/server-arm.sh; chmod 700 {REMOTE}/server-arm.sh
 ''', timeout=900)
     print(redact(out), flush=True)
