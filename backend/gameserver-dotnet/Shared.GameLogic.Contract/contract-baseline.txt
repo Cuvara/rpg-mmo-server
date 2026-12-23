@@ -297,6 +297,11 @@ method Shared.GameLogic.Content.EffectSpec.Damage(int) : public static Shared.Ga
 method Shared.GameLogic.Content.EffectSpec.Heal(int) : public static Shared.GameLogic.Content.EffectSpec
 method Shared.GameLogic.Content.StatusDefinition.GetModifier(int) : public Shared.GameLogic.Content.StatModifier
 method Shared.GameLogic.EngineHooks.AnalyticsHooks.DataBytesUpperBound(in Shared.GameLogic.EngineHooks.CustomEventData) : public static int
+method Shared.GameLogic.EngineHooks.AnalyticsHooks.Emit(string, string, in Shared.GameLogic.EngineHooks.CustomEventData) : public static Shared.GameLogic.EngineHooks.AnalyticsEmitResult
+method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsAllowedKey(string) : public static bool
+method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsAllowedName(string) : public static bool
+method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsValidKey(string) : public static bool
+method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsValidName(string) : public static bool
 method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsValidToken(string) : public static bool
 method Shared.GameLogic.EngineHooks.AnalyticsHooks.Validate(string, in Shared.GameLogic.EngineHooks.CustomEventData) : public static Shared.GameLogic.EngineHooks.AnalyticsRejectReason
 method Shared.GameLogic.EngineHooks.AnalyticsHooks.ValidateDeclarations(System.Collections.Generic.List<string>) : public static bool
@@ -311,6 +316,10 @@ method Shared.GameLogic.EngineHooks.ContentHooks.Validate(Shared.GameLogic.Conte
 method Shared.GameLogic.EngineHooks.ContentHooks.ValidateCatalog(Shared.GameLogic.Content.EconomyCatalog, System.Collections.Generic.List<string>) : public static bool
 method Shared.GameLogic.EngineHooks.ContentHooks.ValidateMapGeometry(string, Shared.GameLogic.World.MapGeometry, System.Collections.Generic.List<string>) : public static bool
 method Shared.GameLogic.EngineHooks.ContentHooks.ValidateVendorPoints(System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorPoint>, System.Collections.Generic.List<string>) : public static bool
+method Shared.GameLogic.EngineHooks.CustomEventData.AddBoolean(string, bool) : public bool
+method Shared.GameLogic.EngineHooks.CustomEventData.AddInteger(string, long) : public bool
+method Shared.GameLogic.EngineHooks.CustomEventData.AddNumber(string, double) : public bool
+method Shared.GameLogic.EngineHooks.CustomEventData.AddToken(string, string) : public bool
 method Shared.GameLogic.EngineHooks.CustomEventData.GetBoolean(int) : public readonly bool
 method Shared.GameLogic.EngineHooks.CustomEventData.GetInteger(int) : public readonly long
 method Shared.GameLogic.EngineHooks.CustomEventData.GetKey(int) : public readonly string
@@ -453,6 +462,9 @@ property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataBytes : public stati
 property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataKeys : public static int { get; }
 property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventBytes : public static int { get; }
 property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventNames : public static int { get; }
+property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxKeyLength : public static int { get; }
+property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxNameLength : public static int { get; }
+property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxTokenLength : public static int { get; }
 property Shared.GameLogic.EngineHooks.AnalyticsHooks.RejectSink : public static Shared.GameLogic.EngineHooks.AnalyticsRejectSink { get; set; }
 property Shared.GameLogic.EngineHooks.AnalyticsHooks.Sink : public static Shared.GameLogic.EngineHooks.AnalyticsSink { get; set; }
 property Shared.GameLogic.EngineHooks.CombatHooks.MaxRewindMs : public static int { get; }

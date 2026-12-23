@@ -143,6 +143,119 @@ game keeps it; the publisher fills only an empty one. A reader built before
 ADR-33 ignores the extra field; a game-aware reader treats an absent or empty
 `game_id` (an entry from an older server) as `cuvara`.
 
+### Server-internal: the `events:analytics` stream (ADR 0004)
+
+Not a client-facing message. The game server exports analytics events for the
+customer to the Redis Stream `events:analytics` (logical name `analytics`, C#
+`EventStreams.Analytics`, key `RedisEventStream.KeyPrefix` + name). Normative
+source: hosting-platform ADR 0004 sections 1, 3 and 4; the Nakama twin writes
+`login` and `purchase` events to the same stream with the same envelope.
+
+**Stream.** Each entry has the same two fields as `events:game`: `type` (the
+event type string) and `payload` (UTF-8 JSON, compact, at most 1024 bytes).
+The analytics emitter owns its own `RedisEventStream` instance, on the same
+`REDIS_ADDR`/`REDIS_PASSWORD` as `events:game`, with its own bounds: `XADD
+MAXLEN ~ ANALYTICS_STREAM_MAXLEN` (default `20000`, accepted `1000`..`1000000`)
+and a bounded in-process queue of 4096 events, drop-oldest. The emitter queue in
+front of it has the same bound. The gateway never reads this stream, and the
+game server creates no consumer group on it: the reader is the platform's
+delivery path. Nothing on this path blocks the tick thread: the caller makes one
+bounded-channel write, and a background task serializes and publishes.
+
+The emitter is **disabled** when `ANALYTICS_PLAYER_KEY` is unset or empty, when
+`REDIS_ADDR` is unset, or when the stream cannot be built. A disabled emitter
+publishes nothing and counts every offered event as `no_sink`. A present but
+malformed `ANALYTICS_PLAYER_KEY` or `ANALYTICS_STREAM_MAXLEN` exits 2 at
+startup (`docs/README.md`, configuration table); the error names the variable
+and never prints the key.
+
+**Envelope.** Every event is one JSON object with `snake_case` keys, in this
+order; consumers must ignore unknown keys.
+
+| Field | Type | Rule |
+|-------|------|------|
+| `schema` | string | Always `cuvara.analytics-event`. |
+| `schema_version` | integer | `1`. |
+| `event_id` | string | Lowercase UUID version 7 (time-ordered), new per event. |
+| `type` | string | `session_end`, `level` or `custom` from the game server. |
+| `occurred_at` | string | UTC, millisecond precision: `yyyy-MM-ddTHH:mm:ss.fffZ`. |
+| `game_id` | string | `GameId.GameOrDefault(GAMESERVER_GAME_ID)`, so `cuvara` for the default game. |
+| `player_id` | string | Pseudonym, 32 lowercase hex characters (see the personal data rule below). |
+
+The type fields follow the envelope fields.
+
+**`session_end`.** One per stay, at the final release of the player's entity:
+graceful leave and hold expiry (after the save), kick, transfer, and server
+shutdown. A stay starts at the first join; a reconnect inside the hold window
+does not end it, so `duration_s` counts from the first join.
+
+| Field | Type | Rule |
+|-------|------|------|
+| `reason` | string | `left`, `disconnected` (hold expired, or server shutdown), `kicked`, `transferred`. |
+| `duration_s` | integer | Whole seconds from the first join of the stay to the release. |
+| `map_id` | string | The map of this server. |
+
+```json
+{"schema":"cuvara.analytics-event","schema_version":1,"event_id":"0193f2a4-6c1e-7b3a-9d2e-4f5a6b7c8d9e","type":"session_end","occurred_at":"2026-12-23T01:02:45.004Z","game_id":"cuvara","player_id":"a4aa5484998d8bde985479ba4b235fdc","reason":"left","duration_s":42,"map_id":"map_01"}
+```
+
+**`level`.** From the host's level-change path (`GameServerHost.OnLevelChanged`).
+
+| Field | Type | Rule |
+|-------|------|------|
+| `level` | integer | The new level, at least 1 (a lower value is dropped as `not_allowed`). |
+| `previous_level` | integer | The level before; **omitted** when the world has no entity for the player. |
+
+```json
+{"schema":"cuvara.analytics-event","schema_version":1,"event_id":"0193f2a4-6c1e-7b3a-9d2e-4f5a6b7c8d9f","type":"level","occurred_at":"2026-12-23T01:02:10.500Z","game_id":"cuvara","player_id":"a4aa5484998d8bde985479ba4b235fdc","level":5,"previous_level":4}
+```
+
+**`custom`.** From game rule code through the SGL hook
+`Shared.GameLogic.EngineHooks.AnalyticsHooks.Emit(entityId, name, in data)`.
+`Program.cs` installs the engine sink once at startup
+(`AnalyticsHookBinding.Install`), also when the emitter is disabled, so every
+offered custom event is counted. `entityId` is the player entity id (the Nakama
+user id); it is never written, only its pseudonym.
+
+| Field | Type | Rule |
+|-------|------|------|
+| `name` | string | A declared event name, `^[a-z][a-z0-9_.]{0,31}$`, from the game's allowlist (at most 32 names). |
+| `data` | object | At most 8 keys, each a declared key `^[a-z][a-z0-9_.]{0,23}$` (allowlist of at most 32 keys per game). Values: integer (int64), number (finite double), boolean, or token `^[a-z0-9_.:-]{1,32}$`. No arrays, nested objects or free text. At most 512 bytes serialized; the whole event at most 1024 bytes. |
+
+```json
+{"schema":"cuvara.analytics-event","schema_version":1,"event_id":"0193f2a4-6c1e-7b3a-9d2e-4f5a6b7c8da0","type":"custom","occurred_at":"2026-12-23T01:02:03.004Z","game_id":"cuvara","player_id":"a4aa5484998d8bde985479ba4b235fdc","name":"quest.completed","data":{"quest_id":"q.forest:01","gold":250,"ratio":0.75,"elite":true}}
+```
+
+**Abuse limits and drop reasons.** Every dropped event adds one to exactly one
+reason counter; nothing is dropped silently. The counters are `analytics` on
+`/status` and `gameserver_analytics_events_dropped_total{reason}`
+(`docs/METRICS.md`).
+
+| Limit | Value | Drop reason |
+|-------|-------|-------------|
+| Per player (open stay) | Token bucket, 1 event per second sustained, burst 10; `custom` and `level` events | `rate_session` |
+| Per game server process | 100 events per second, burst 100, across `custom`, `level` and `session_end`; the `session_end` events of a server shutdown are exempt (server-generated, one per open stay, bounded by the player count; the queue bound still applies) | `rate_process` |
+| Allowlists and value rules | Name or key not declared, invalid name, key or token, duplicate key, non-finite number, more than 8 keys, invalid entity id, or an entity that is not a connected player (a held player counts as not connected) | `not_allowed` |
+| Size | `data` above 512 bytes, or the event above 1024 bytes | `too_large` |
+| Disabled emitter | No key, no Redis, or no stream | `no_sink` |
+| Queue | 4096 events, drop-oldest, or the queue was closed by shutdown | `queue_full` |
+| Publish | `XADD` failed after the retry budget, or serialization failed | `publish_failed` |
+
+`AnalyticsHooks.Emit` returns `Accepted`, `NoSink`, `Rejected` (allowlist, value,
+size or entity rule) or `RateLimited` to the rule code. On the Unity client and
+in a server without the sink, `Emit` returns `NoSink` and does nothing.
+
+**Personal data rule (ADR 0004 section 3).** `player_id` is a pseudonym, not
+anonymous data: the first 16 bytes, as lowercase hex, of HMAC-SHA256 over
+`player:` + the Nakama user id with the per-tenant key `ANALYTICS_PLAYER_KEY`.
+It is stable per tenant and still personal data in law. The key is never
+logged, never on `/status` and never in an event. No event carries an IP
+address, email address, device id, username or display name, chat or other free
+text, store transaction id, position data, the raw Nakama user id, an entity id
+or a server id. The custom-event limits lower the risk of personal data leaving
+through a custom event but cannot prove that a token is not a name: the game's
+own rule stays that custom events carry no personal data.
+
 ### Server-internal: the registry entry (`servers:id:{server_id}`)
 
 Not a client-facing message either; recorded here because the Go gateway reads
