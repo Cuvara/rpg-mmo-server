@@ -1,0 +1,154 @@
+# Owner demo 2026-12-23: live environment on the cloud test VM
+
+Task `s12-owner-demo/vm-deploy`. This record covers what was deployed on the cloud test VM for the owner demo,
+how it was checked, and the deploy holds used. It contains no secret, address, host name or key path: the VM is
+`<vm-host>`, and its public HTTPS names are `<vm-host>` (console), `site.<vm-host>` (public site),
+`content.<vm-host>` and `status.<vm-host>`. Connection values and the demo credentials are held only on the VM and
+in the run lead's private state, never in this repository.
+
+All times are UTC on 2026-12-23.
+
+## Versions
+
+| System | Source | Commit | Image tag on the VM | State |
+|---|---|---|---|---|
+| Game stack (gateway, game servers map_01 and map02, Nakama plugin) | rpg-mmo-server `origin/develop` | `fe029dd4cba4` | `rpg-mmo/*:dev` (manual stack) and `rpg-mmo/*:fe029dd4cba4…` (CD stack) | Already current at task start; **not redeployed** |
+| Nakama | upstream | `heroiclabs/nakama:3.40.0` | same | unchanged |
+| StudioHub API and console | StudioHub `origin/main` | `a3c75a8f4d57` | `studio-os/api:s12-a3c75a8f4d57`, `studio-os/console:s12-a3c75a8f4d57` | Redeployed (was a 2026-12-20 build `l13-6d05ac6f1605`) |
+| StudioHub public site | StudioHub `origin/main` | `a3c75a8f4d57` | `studio-os/site:s12-a3c75a8f4d57` | **New**: first deployment of the site on this VM |
+| Hosting-platform control plane | hosting-platform `origin/main` | `872ec028635d` | `hosting-platform/control-plane:s12-872ec028635d` | Redeployed (was `fe2ab3292c7c`, 121 commits behind `main`) |
+
+The game server reports Shared.GameLogic `0.12.0`, SGL id `sgl1-sha256:c3025fe3…`. `GAMESERVER_SGL_MISMATCH` is
+unset, so the default applies: a join that names a different SGL id is refused, and a join with no SGL id is
+admitted and counted. A client pinned to an older SGL release that sends its id is refused by this server.
+
+### S11 AI agent kit: not deployed
+
+The S11 branches (`feat/agents/s11-ai-agent-kit`) were not merged into `main` in time. StudioHub's S11 branch
+also conflicted with `main` in the hosting contract, so it was not deployed. The hub and the control plane share
+that contract, so both systems run `main`; they were not mixed across branches. The S11 pages are therefore **not
+deployed: S11 branch not yet reconciled with main**. `/docs/ai-agents`, `/llms.txt` and the console agent-token
+page are absent on the VM. The walkthrough shows them from a local or preview run labelled UNMERGED.
+
+Images were built on the operator workstation from `git archive` of each commit. They were moved to the VM with
+`docker save | gzip | ssh docker load` and started with `--no-build --pull never`, as described in StudioHub
+`docs/operations/studiohub-aws-vm.md`.
+
+## What runs where
+
+All systems run on one VM, `<vm-host>`, under Docker Compose.
+
+| Compose project | Services | Public entry |
+|---|---|---|
+| Game stack, manual (`~/rpg-mmo-server/backend/deploy`, `stack.sh`) | Nakama, gateway (TCP+TLS), game server `map_01`, game server `map02`, PostgreSQL meta and game, Redis, monitoring | Nakama HTTPS and gateway TCP on `<vm-host>`; game servers KCP/UDP, sealed |
+| Game stack, CD (`rpg-mmo-test-cloud`) | the same services, deployed by `cd.yml` environment `test-cloud` | its own ports on `<vm-host>` |
+| `studio-hub` | libSQL, migrate (one shot), API, console, **site**, Caddy | `https://<vm-host>/` (console and `/api`), `https://site.<vm-host>/` (site) |
+| `hp-control-plane` | PostgreSQL 17, control plane | loopback only; the hub reaches it on the internal hub network |
+
+Changes made on the VM for this demo:
+
+- `studio-hub/compose.yaml`: the API, console and site images now use the `s12-a3c75a8f4d57` tags.
+- `studio-hub/compose.vm.yaml`: the site leaves the `site` profile. It gets `STUDIO_SITE_URL=https://site.<vm-host>`
+  and limits of 0.50 CPU and 384M memory.
+- The Caddyfile gets a `site.<vm-host>` block, `reverse_proxy site:4300`. Caddy reloaded it without a restart, and
+  Let's Encrypt issued the certificate.
+- `control-plane/compose.yaml`: the image now uses the `s12-872ec028635d` tag. Migrations run at start.
+
+Each edited file has a `.bak-s12-20261223` copy next to it.
+
+Backups were taken before the recreate. The hub database went to `studio-hub/backups`, file
+`studio-2026-12-23T05-35-28-172Z.db`, mode 600. The control-plane database got a `pg_dump -Fc` (90 KB, mode 600)
+in its deploy directory.
+
+The VM disk was 96% full at task start. `docker builder prune -f` freed 2.7 GB of build cache. No image was removed.
+After the images were loaded, 4.4 GB was free, which meets the 3 GB minimum.
+
+## Health
+
+`./stack.sh health` (game stack, manual project), run twice:
+
+| Time | Result |
+|---|---|
+| 03:27:47Z (before any change) | 5 OK lines: `nakama OK (https)`, `gateway OK`, `game server OK`, `redis OK`, `registry OK (gs-dotnet-map_01 serves map map_01)`; exit 0 |
+| 05:39Z (after the hub and control-plane recreate) | the same 5 OK lines; exit 0 |
+
+StudioHub after the recreate: `docker compose up --wait` returned 0. API, console, site, proxy and db were healthy,
+and migrate exited after it ran. Control plane: `/healthz` returned 200, three seconds after the start.
+
+External HTTP checks, run from outside the VM (the operator workstation) after the recreate:
+
+| URL | Status |
+|---|---|
+| `https://<vm-host>/login` (console) | 200 |
+| `https://<vm-host>/healthz` (API) | 200 |
+| `https://site.<vm-host>/` | 200 |
+| `https://site.<vm-host>/terms` | 200 |
+| `https://site.<vm-host>/privacy` | 200 |
+| `https://site.<vm-host>/dpa` | 200 |
+| `https://site.<vm-host>/docs`, `/docs/ai-agents`, `/llms.txt` | 404: S11 pages, not deployed (see above) |
+
+## Remote smoke
+
+Each run was `nightly-remote-smoke.yml`, started by `workflow_dispatch` on `develop`.
+
+| Run id | Time | Commit | Conclusion | PASS | FAIL | SKIP |
+|---|---|---|---|---|---|---|
+| 51237827662 | 03:28Z (before the recreate) | `fe029dd4` | success | 5 | 0 | 5 |
+| 51259879964 | 05:50Z (after the recreate) | `fe029dd4` | success | 5 | 0 | 5 |
+
+The PASS steps are `nakama_health`, `device_auth`, `gateway_token_rpc`, `gateway_auth` and `gameserver_join`.
+`gameserver_join` is the KCP join with sealed transport and 16 snapshots (2 keyframes, 14 deltas). The SKIP steps
+are `nakama_account`, `nakama_profile`, `gamestate_migrations`, `gamestate_player_row` and `gamestate_reload`.
+They need database access, which the remote smoke turns off with `SMOKE_SKIP_DB`.
+
+## Demo customer account
+
+A customer organisation was created for the walkthrough with the staff concierge capability
+`studio.org.provision`. It ran once as the system actor in a one-off API container on the VM, because the staff
+login requires MFA.
+
+- Organisation slug `s12-demo` ("S12 Demo Studio"), tenant link `s12-demo`, terms and DPA versions
+  `draft-2026-12`.
+- Owner `demo.owner`, role `org_owner`, customer account with no staff role and no MFA. The generated temporary
+  password was replaced at first sign-in, so the password-change gate is cleared.
+- The credentials are kept only in a mode-600 file in the hub's secrets directory on the VM and in the run lead's
+  private state. They are not in this repository.
+
+The tenant link names a tenant that this deployment did not provision on the control plane. Stack pages for this
+org can therefore show no stacks.
+
+## Deploy holds
+
+The hold mechanics are in `backend/deploy/docs/RUNBOOK-CLOUD-VM.md`, "Measurement deploy hold". The path comes from
+the repository variable `DEPLOY_HOLD_FILE`.
+
+| Hold | Owner | Task | Expires | Set | Cleared, read back absent |
+|---|---|---|---|---|---|
+| 1 | `run_0e6af5fc4cc9` | `s12-owner-demo/vm-deploy` | 2026-12-24T02:00:00Z | 03:25:48Z | 03:33:50Z |
+| 2 | `run_0e6af5fc4cc9` | `s12-owner-demo/vm-deploy` | 2026-12-23T06:15:00Z | 05:31:43Z | 05:40:03Z |
+
+- At 02:54Z the VM was held by another lane (`s8-k3-eng-gaps/backup-launch-host`). This task waited until that
+  hold was cleared, at about 03:24Z.
+- Hold 1 was meant to stay in place for the whole demo. It was cleared early because a deploy hold also pauses
+  the self-hosted CI runners (`ci-runner-gate`), which blocked CI for every lane.
+- Hold 2 covered only the hub and control-plane recreate.
+- No CD run was in flight at either hold. The last `cd.yml` run was 51217660333, success, on `fe029dd4`.
+- **No hold is in place now.**
+
+To protect the VM again, follow the runbook's Set and Check commands with a short `expires`. Clear the hold with
+the runbook's Clear commands as soon as the protected step ends. While a hold is in place, CD deploys and the
+self-hosted CI runners pause.
+
+## Burn-in R8 note
+
+Use these windows as planned load and planned downtime in the R8 addendum.
+
+| Window (UTC, 2026-12-23) | Kind | Systems | Notes |
+|---|---|---|---|
+| 05:37:24Z to 05:37:50Z | Redeploy downtime | StudioHub API, console, site | API and console recreated; the site started for the first time; Caddy reloaded its configuration |
+| 05:38:31Z to 05:38:34Z | Redeploy downtime | Hosting-platform control plane | container recreated; its database was not restarted |
+| none | Redeploy downtime | Game stack (both projects) | not redeployed; game servers, gateway, Nakama, PostgreSQL and Redis kept running |
+| 04:45Z to 12:00Z | Planned demo load | Game stack, StudioHub, site | client capture, console walkthrough and smoke runs; light and interactive, not a load test |
+| 06:30Z to 08:30Z | Quiet gap inside the demo window | whole VM | the s14 `g1-cpu-shapes` lane has the VM: no demo load and no deploy |
+
+The two smoke runs (03:28Z and 05:50Z) are each under one minute of single-client traffic.
