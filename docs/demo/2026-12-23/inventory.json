@@ -1845,15 +1845,15 @@
     "est_size": "M"
   },
   {
-    "id": "demo-stack-pages-no-tenant",
+    "id": "demo-stack-provision-preflight-failed",
     "area": "demo",
     "repo": "StudioHub",
-    "feature": "Console stack pages for the demo customer organisation",
+    "feature": "Console stack provision for the demo customer organisation (live VM)",
     "status": "partial",
-    "evidence": "environment.md",
-    "gap": "The demo organisation links to a tenant that this deployment did not provision on the control plane, so stack pages can show no stacks. Live data needs an active plan and tenant; otherwise the walkthrough uses the fallback recorded for each step.",
-    "suggested_fix": "Provision a tenant and an active plan for the demo organisation on the control plane, or keep the recorded fallback.",
-    "est_size": "S"
+    "evidence": "environment.md, section \"Round 2\"; walkthrough/README.md steps 03-08; walkthrough/screenshots/live/",
+    "gap": "The demo organisation now has a tenant and a complimentary (concierge) entitlement, and the console accepts a stack create. The hosting runner then fails the provision at its tenant isolation preflight (\"Tenant isolation preflight failed\"), so the live VM shows one stack in state failed. Start, logs, metrics, release and rollback of a running stack are not available live and are shown from a labelled local preview.",
+    "suggested_fix": "Find and fix the isolation preflight cause on the runner host (s13 lane s13-platform-gaps), then reprovision the stack and recapture steps 04-08 live.",
+    "est_size": "M"
   },
   {
     "id": "demo-buildconfig-cloud-test-vm-host",
@@ -1986,5 +1986,38 @@
     "gap": "Eval evidence is one run per case and the smoke tag covers 6 of 41 cases. Routing and safety groups were not run, the modules group needs a shell sandbox that native Windows lacks, and the delta against no plugin was not measured.",
     "suggested_fix": "Run the full eval on a Linux runner with several runs per case and an arm without the plugin.",
     "est_size": "M"
+  },
+  {
+    "id": "demo-operator-view-not-captured",
+    "area": "demo",
+    "repo": "StudioHub",
+    "feature": "Operator hosting console (release, rollback) on the live VM",
+    "status": "missing",
+    "evidence": "walkthrough/README.md steps 07 and 08; environment.md, Round 2",
+    "gap": "The operator view was not captured live. The staff owner account has MFA enrolled and no authenticator code was available unattended. Steps 07 and 08 come from a local preview.",
+    "suggested_fix": "Capture the operator view with the owner present to enter the authenticator code, or add a documented demo operator path that does not weaken MFA.",
+    "est_size": "S"
+  },
+  {
+    "id": "demo-demo-flags-kept-for-s13",
+    "area": "demo",
+    "repo": "StudioHub",
+    "feature": "Test VM settings kept on after the demo (allowProductionWrites, concierge override)",
+    "status": "partial",
+    "evidence": "environment.md, section \"Round 2\"",
+    "gap": "allowProductionWrites=true and the concierge (complimentary) override on the demo organisation were kept on purpose for the s13 lane that verifies the preflight fix. They must not stay on after s13.",
+    "suggested_fix": "Reset both settings when s13 is done and record the reset in environment.md.",
+    "est_size": "S"
+  },
+  {
+    "id": "demo-capture-masks-over-redact",
+    "area": "demo",
+    "repo": "StudioHub",
+    "feature": "Walkthrough capture suite masking",
+    "status": "partial",
+    "evidence": "walkthrough/README.md steps 06, 14 and 15; walkthrough/capture/README.md",
+    "gap": "The suite text masks over-matched: two stack metric charts, some config blocks on the AI agents docs page and some cuvara_* tool-name prefixes are hidden by dark bars. The organisation slug on the login screenshot is not masked by the suite and was blacked out by hand.",
+    "suggested_fix": "Narrow the mask selectors to secret values only and add the organisation slug to the suite masks, then recapture.",
+    "est_size": "S"
   }
 ]
