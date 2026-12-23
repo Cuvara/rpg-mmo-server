@@ -23,6 +23,80 @@ plus the path from a laptop cluster to a real k3s VPS.
 
 ---
 
+## MVP deploy path (recorded 2026-12-23)
+
+**The MVP deploy path is docker compose. k3s and Agones are post-MVP.**
+This section was checked against `origin/develop` at `fe029dd4`.
+
+**Where compose is selected.** `DEPLOY_MODE` is a GitHub Environment variable.
+`.github/workflows/cd.yml`, job `deploy`, step "Resolve deploy dir + mode" reads
+it. The default is `host`. Valid values are `host`, `containers` and `k8s`.
+`DEPLOY_MODE=containers` runs the gateway and game server as compose services.
+This is the MVP mode for dev, staging, the cloud test VM (Environment
+`test-cloud`) and customer stacks. The `dev` and `staging` variables do not
+match yet (see "Stale variables"). Customer stacks always use compose:
+`TENANTS.md` describes scripts that run `docker compose`. To set the variable,
+read `CICD.md` section 3b "Deploy modes", `RUNBOOK-CLOUD-VM.md` and
+`VPS-SETUP.md` (`gh variable set DEPLOY_MODE ... --body containers`).
+
+**What deploys today.** A push to `develop` deploys to `test-cloud`
+(`DEVELOP_TARGET` defaults to `test-cloud`; `TEST_CLOUD_ENABLED=true`). CD run
+51217660333 on develop `fe029dd4` (2026-12-23) logged `deploy mode: containers`
+and `realtime profile: ENABLED (DEPLOY_MODE=containers)`. Its jobs "Deploy to
+test-cloud" and "Post-deploy smoke test" succeeded.
+
+**Stale variables (read with `gh variable list`, 2026-12-23).** `test-cloud` and
+`production` are `containers`. `dev` and `staging` are still `k8s`, and the
+`staging` `KUBE_CONTEXT` names a k3d staging cluster. No such cluster exists.
+A CD run that targets `dev` or `staging` takes the k8s path and fails. This
+change does not edit these variables. The edit is a human gate. An operator
+runs:
+
+```bash
+gh variable set DEPLOY_MODE --env dev --body containers
+gh variable set DEPLOY_MODE --env staging --body containers
+```
+
+Read `CICD.md` section 3b again before the first `containers` deploy.
+
+**Cluster check, 2026-12-23.** `wsl --exec k3d cluster list` printed only the
+header line: no cluster. `kubectl get nodes --context k3d-rpg-dev` failed with
+`context was not found for specified context: k3d-rpg-dev`. So **no run of
+`k8s/verify/verify.sh` and no Agones fleet allocation exists at develop
+`fe029dd4`.** The dated runs in this file and in `../k8s/README.md` are history
+at older commits. They are not evidence for current develop.
+
+**What stays valid without a cluster.** The manifests under `backend/deploy/k8s/`
+and `backend/deploy/agones/` stay in the repository and stay maintained. Two CI
+jobs in `.github/workflows/ci.yml` check them offline:
+
+- "Test deploy contracts offline" (`test-deploy-offline`): the
+  `k8s/verify/tests/*_test.sh` scripts, `k8s/games/tests/dev_up_tls_test.sh`, the
+  Python tests in `k8s/games`, `k8s/logging/tests`, `k3s/tests` and `tests`, the
+  Alloy config and hub contract checks, and `db/tests/provision_test.sh` and
+  `db/tests/default_role_test.sh`.
+- "Test verify probe" (`test-verify-probe`): the Go module
+  `backend/deploy/k8s/verify/probe`.
+
+These jobs prove manifest, renderer and probe contracts. They do not prove a
+live deployment.
+
+**Steps for the first run later.** Each step is a human gate (local stack or
+shared infrastructure). Do not run them from an agent session.
+
+1. Create the k3d cluster `rpg-dev` with the published ports in the comment above
+   `AGONES_MIN_PORT` in `k8s/dev-up.sh` (the 7000 TCP range and the 7010-7100 UDP range).
+2. Install Agones and the fleet: `backend/deploy/k3s/setup-dev.sh`. It applies
+   manifests into the current context. It does not create a cluster.
+3. Bring the stack up: `cd backend/deploy/k8s && ./dev-up.sh`.
+4. Run `backend/deploy/k8s/verify/verify.sh --target k8s-dev` with `JWT_SECRET`
+   set. Add `--strict`. Add `--allow-allocation` only on a scratch cluster: it
+   consumes one GameServer.
+5. Record the run id, the date, the develop commit and each check result in this
+   section.
+
+---
+
 ## Dev runs on Agones (switched 2026-08-18)
 
 The dev realtime tier now serves `map_01` from the Agones fleet, not from the
