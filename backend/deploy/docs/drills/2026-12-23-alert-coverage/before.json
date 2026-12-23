@@ -1,0 +1,250 @@
+[
+    {
+        "id":  "c22d7d7759d82b6a11cd7523f4f72e784adcf160d8579a394c45f55c42a2065f",
+        "name":  "rpg-gateway",
+        "state":  "running",
+        "started_at":  "2026-12-22T14:34:28.918592782Z",
+        "restart_count":  0,
+        "image":  "rpg-mmo/gateway:dev"
+    },
+    {
+        "id":  "cd1b967c4bf739a325058efad31d5cb064076d36ca826d8d9aa2413a413cb640",
+        "name":  "rpg-gameserver",
+        "state":  "running",
+        "started_at":  "2026-12-22T14:34:30.090462883Z",
+        "restart_count":  0,
+        "image":  "rpg-mmo/gameserver-dotnet:dev"
+    },
+    {
+        "id":  "4b0a6a38388494cc9ebaeb9d348008b7a310f9c197f3fe617f2911e20ff428ec",
+        "name":  "rpg-gameserver-map02",
+        "state":  "running",
+        "started_at":  "2026-12-22T14:34:29.712785035Z",
+        "restart_count":  0,
+        "image":  "rpg-mmo/gameserver-dotnet:dev"
+    },
+    {
+        "id":  "45d854e973bb4ea99a63f9da0493e5ac441e1cc589821c297ff636bb2c6f5d75",
+        "name":  "rpg-tc-gateway",
+        "state":  "running",
+        "started_at":  "2026-12-22T14:26:19.126794684Z",
+        "restart_count":  0,
+        "image":  "rpg-mmo/gateway:0ea3ddfa03ed09a55b69524fb26c521f7c2d013e"
+    },
+    {
+        "id":  "c85b2cc6775f7126da39d8803f2568edb68afe17ce5d1540cdc227c98f41ccab",
+        "name":  "rpg-tc-gameserver",
+        "state":  "running",
+        "started_at":  "2026-12-22T14:26:19.593065556Z",
+        "restart_count":  0,
+        "image":  "rpg-mmo/gameserver-dotnet:0ea3ddfa03ed09a55b69524fb26c521f7c2d013e"
+    },
+    {
+        "id":  "3898053f0110db01ff91668771890b2f1e04b6f2ca276adab3ba33be0ba2ac89",
+        "name":  "hp-control-plane-control-plane-1",
+        "state":  "running",
+        "started_at":  "2026-12-20T14:10:29.73215929Z",
+        "restart_count":  0,
+        "image":  "hosting-platform/control-plane:fe2ab3292c7c"
+    },
+    {
+        "id":  "44020fcb95cbb16ea90651611431260a65d597c04fda6a8f539272a5f7ae16cf",
+        "name":  "studio-hub-console-1",
+        "state":  "running",
+        "started_at":  "2026-12-20T07:01:20.176019117Z",
+        "restart_count":  0,
+        "image":  "studio-os/console:l13-6d05ac6f1605"
+    },
+    {
+        "id":  "fec2519af9bf8619c7914b69bfcb52c762c66c835f26ab88c6965e54be0f34a2",
+        "name":  "studio-hub-api-1",
+        "state":  "running",
+        "started_at":  "2026-12-20T07:01:08.817808391Z",
+        "restart_count":  0,
+        "image":  "studio-os/api:l13-6d05ac6f1605"
+    },
+    {
+        "id":  "82e68a28b4222135834808a9ad4371f3db6e3421e90ce63eb398fb241c1e5f3f",
+        "name":  "studio-hub-migrate-1",
+        "state":  "exited",
+        "started_at":  "2026-12-20T07:01:02.963806005Z",
+        "restart_count":  0,
+        "image":  "studio-os/api:l13-6d05ac6f1605"
+    },
+    {
+        "id":  "00aea6ccd3afa0e095619a97979d8b84581244413f3f13f2754bb77c7d94467b",
+        "name":  "hp-control-plane-db-1",
+        "state":  "running",
+        "started_at":  "2026-12-20T06:38:31.871306077Z",
+        "restart_count":  0,
+        "image":  "postgres:17-alpine"
+    },
+    {
+        "id":  "5218ad42579b0ba3c508a6c98c5b5625941965ee7c96e51b753688aa2c8e375d",
+        "name":  "rpg-status-page",
+        "state":  "running",
+        "started_at":  "2026-12-16T22:58:46.003913913Z",
+        "restart_count":  0,
+        "image":  "louislam/uptime-kuma:1.23.16@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18"
+    },
+    {
+        "id":  "45e78673128c344d2e911d63408b2ef757842846064789d762eb9dfe340ff18e",
+        "name":  "rpg-lgtm",
+        "state":  "running",
+        "started_at":  "2026-12-15T14:27:06.496978436Z",
+        "restart_count":  0,
+        "image":  "grafana/otel-lgtm:0.11.15"
+    },
+    {
+        "id":  "4bd85ff6c69c365b9de6c9fab241a8c2e7bcefb11f792277bf1f2174955fb7c7",
+        "name":  "rpg-nakama",
+        "state":  "running",
+        "started_at":  "2026-12-22T14:34:29.333975174Z",
+        "restart_count":  0,
+        "image":  "heroiclabs/nakama:3.40.0"
+    },
+    {
+        "id":  "e0d6da9f69e2ef8af9c69bb3005f0c35362a7386d4877cea1f9852084daadb99",
+        "name":  "rpg-postgres-game",
+        "state":  "running",
+        "started_at":  "2026-12-14T18:52:00.855087827Z",
+        "restart_count":  0,
+        "image":  "postgres:16.4-alpine"
+    },
+    {
+        "id":  "09b2e029986b6db44ee89a46a0cbd8cf67768aa06064d4983790e8aeb76d7e61",
+        "name":  "rpg-postgres",
+        "state":  "running",
+        "started_at":  "2026-12-14T18:52:01.024766615Z",
+        "restart_count":  0,
+        "image":  "postgres:16.4-alpine"
+    },
+    {
+        "id":  "f05d4cb42463746355461685bc54c7080cb92a07509870228859277b0b3cc7b0",
+        "name":  "rpg-redis",
+        "state":  "running",
+        "started_at":  "2026-12-14T18:52:01.196590344Z",
+        "restart_count":  0,
+        "image":  "redis:7.4-alpine"
+    },
+    {
+        "id":  "ed9a50be92060dc3159c7f1f254e8f55df6b1d6c826c5c948f2c246755bce231",
+        "name":  "rpg-tc-nakama",
+        "state":  "running",
+        "started_at":  "2026-12-14T15:57:30.139493909Z",
+        "restart_count":  0,
+        "image":  "heroiclabs/nakama:3.40.0"
+    },
+    {
+        "id":  "69e3928268995d8e31916ea78a8c79084f3c3dae93db75a0c8f4c8971ee444cf",
+        "name":  "rpg-tc-postgres-game",
+        "state":  "running",
+        "started_at":  "2026-12-14T15:57:24.637146779Z",
+        "restart_count":  0,
+        "image":  "postgres:16.4-alpine"
+    },
+    {
+        "id":  "f271ba9038433c82e11e96f22daf5b2ed50ff713542a5a480422156e06352e69",
+        "name":  "rpg-tc-postgres",
+        "state":  "running",
+        "started_at":  "2026-12-14T15:57:24.464305442Z",
+        "restart_count":  0,
+        "image":  "postgres:16.4-alpine"
+    },
+    {
+        "id":  "45fe30eecba47180b7cea2aa15e729c21a145777b9c4c0ce575eb6c6f7b1c819",
+        "name":  "rpg-tc-redis",
+        "state":  "running",
+        "started_at":  "2026-12-14T15:57:24.265107453Z",
+        "restart_count":  0,
+        "image":  "redis:7.4-alpine"
+    },
+    {
+        "id":  "5a5f5236a672e90cd35db34354de33da98c24778d62c57914cc9f148217764e2",
+        "name":  "rpg-alertmanager",
+        "state":  "running",
+        "started_at":  "2026-12-10T09:28:05.343369455Z",
+        "restart_count":  0,
+        "image":  "quay.io/prometheus/alertmanager:v0.35.1"
+    },
+    {
+        "id":  "a28f1d0753da5dbad841ed9c530b61bb91c168e312b98bbda929e9c8fa897a2b",
+        "name":  "rpg-mmo-test-cloud-postgres-game-roles-1",
+        "state":  "exited",
+        "started_at":  "2026-12-22T14:26:18.828822769Z",
+        "restart_count":  0,
+        "image":  "postgres:16.4-alpine"
+    },
+    {
+        "id":  "72d9764f98c89fec8123f50768ab3590f8f997e3263b9081cceb671664baa792",
+        "name":  "rpg-alloy",
+        "state":  "running",
+        "started_at":  "2026-12-10T04:15:15.26339923Z",
+        "restart_count":  0,
+        "image":  "grafana/alloy:v1.11.3"
+    },
+    {
+        "id":  "80b1cccb5989a8296b26a24ece1e3d8500fd6ea6117f4a353015506cca59f324",
+        "name":  "rpg-docker-proxy",
+        "state":  "running",
+        "started_at":  "2026-12-10T04:15:04.398152746Z",
+        "restart_count":  0,
+        "image":  "tecnativa/docker-socket-proxy:0.3.0"
+    },
+    {
+        "id":  "05ad56462cacccbeebef66a8a74199c06470aac33a7cb4120767881394c0758c",
+        "name":  "rpg-postgres-exporter-meta",
+        "state":  "running",
+        "started_at":  "2026-12-10T04:15:05.410704346Z",
+        "restart_count":  0,
+        "image":  "quay.io/prometheuscommunity/postgres-exporter:v0.21.1"
+    },
+    {
+        "id":  "92ba06ea2e017365f3b1c214cff224cccc6574e1a11539e8c8761a4664758d79",
+        "name":  "rpg-postgres-exporter-game",
+        "state":  "running",
+        "started_at":  "2026-12-14T14:49:20.010785496Z",
+        "restart_count":  0,
+        "image":  "quay.io/prometheuscommunity/postgres-exporter:v0.21.1"
+    },
+    {
+        "id":  "e4c8b22970738dc8133f8b01446338fc60c4d2f3fe30fc88dce487d14fbf04da",
+        "name":  "rpg-redis-exporter",
+        "state":  "running",
+        "started_at":  "2026-12-10T04:15:04.001139527Z",
+        "restart_count":  0,
+        "image":  "oliver006/redis_exporter:v1.99.0"
+    },
+    {
+        "id":  "5b7e82adb28625da15f5311d034062cd3fb167ce6dd6ca8c8b521636a6bcfd53",
+        "name":  "rpg-node-exporter",
+        "state":  "running",
+        "started_at":  "2026-12-14T14:48:04.809778009Z",
+        "restart_count":  0,
+        "image":  "quay.io/prometheus/node-exporter:v1.10.2"
+    },
+    {
+        "id":  "079478825c6f111a9a671c9239d38d3f12f3fcf6ba235230c83f3bb93255dc07",
+        "name":  "studio-hub-proxy-1",
+        "state":  "running",
+        "started_at":  "2026-12-09T12:01:46.66589666Z",
+        "restart_count":  0,
+        "image":  "caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+    },
+    {
+        "id":  "5b7c629e7860cfa8d8dfb8da0e0a3e0155a8daf2bc7e2eeb1f0f47785911adab",
+        "name":  "studio-hub-db-1",
+        "state":  "running",
+        "started_at":  "2026-12-09T12:01:25.610354188Z",
+        "restart_count":  0,
+        "image":  "ghcr.io/tursodatabase/libsql-server@sha256:6dd3eb276d9d3604e4a48ac4a999a2e267814732d57d7e94c04ba71482333a67"
+    },
+    {
+        "id":  "03cc96324dd8395cd6f2a9902ca075ec26c5956ea2db6a0cc73f0fa48d02595a",
+        "name":  "rpg-mmo-meta-postgres-game-roles-1",
+        "state":  "exited",
+        "started_at":  "2026-12-22T14:34:28.672835377Z",
+        "restart_count":  0,
+        "image":  "postgres:16.4-alpine"
+    }
+]

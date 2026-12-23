@@ -1,0 +1,23 @@
+2026-12-22T15:47:34Z
+CHECKOUT_REVISION
+0ea3ddfa03ed09a55b69524fb26c521f7c2d013e
+HOST_AND_TENANT_COUNTS
+BEGIN
+1
+0
+0
+COMMIT
+WATCH_FILE_NAMES
+tenant_watch.prom
+# HELP rpg_tenant_probe_up Whether the tenant service probe succeeded.
+# TYPE rpg_tenant_probe_up gauge
+# HELP rpg_tenant_watch_targets Number of configured tenant probe targets.
+# TYPE rpg_tenant_watch_targets gauge
+rpg_tenant_watch_targets 0
+# HELP rpg_tenant_watch_last_run_timestamp_seconds Unix timestamp of the last probe run.
+# TYPE rpg_tenant_watch_last_run_timestamp_seconds gauge
+rpg_tenant_watch_last_run_timestamp_seconds 1797954443
+HEARTBEAT_IN_PROMETHEUS
+{"status":"success","data":{"resultType":"vector","result":[]}}
+TEXTFILE_COLLECTOR_IN_PROMETHEUS
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"node_textfile_scrape_error","instance":"node-exporter:9100","job":"node","service":"host"},"value":[1797954454.380,"0"]}]}}

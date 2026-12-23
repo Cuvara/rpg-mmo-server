@@ -1,0 +1,3 @@
+[tenant-backup] tenant bklaunch: success (offsite); log: /var/backups/rpg-mmo-tenants/bklaunch/logs/20261223T030646601424756Z-KxHYgB.log
+[tenant-backup] run manifest: /var/backups/rpg-mmo-tenants/runs/20261223T030646Z-0tSI5O.tsv
+apply_exit=0

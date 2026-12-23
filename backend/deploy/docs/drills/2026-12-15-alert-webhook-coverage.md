@@ -50,3 +50,43 @@ not changed or revoked.
    `ALERTMANAGER_DISCORD_WEBHOOK_URL` Environment secret (`RUNBOOK-CLOUD-VM.md`).
 6. **Alertmanager has one receiver.** No second channel exists if the Discord webhook is revoked
    or the channel is deleted.
+
+### Follow-up 2026-12-22 (task alert-vm)
+
+Gaps 1-3 were worked on the cloud test VM under a deploy hold. Evidence, UTC times and
+Discord ids are in [2026-12-23-alert-coverage.md](2026-12-23-alert-coverage.md) (executed
+2026-12-22; the file name is the planned date). The original audit text above is unchanged.
+Gaps 4-6 are not covered by this follow-up.
+
+1. **Host down: delivery path proven, scheduled run pending.**
+   - Now covered by: `.github/workflows/host-down-probe.yml` running `monitoring/host-probe/host_probe.py`
+     from outside the VM, posting straight to the Discord webhook.
+   - Evidence: the repository secrets `HOST_PROBE_TARGET` and `HOST_PROBE_WEBHOOK_URL` were set
+     (updated 15:27:38 and 15:27:44 UTC). One `[host-down]` message (HTTP 200, id `1584958255560531974`,
+     15:38:15 UTC) and one `[host-recovered]` message (HTTP 200, id `1584958528374710384`,
+     15:39:20 UTC), both labelled as a drill, came from the real script run on the owner PC. See
+     "External down/recovery drill and secrets".
+   - Still open: no GitHub Actions run exists. Scheduled and dispatched workflows run from `develop`,
+     so the `workflow_dispatch` drill (`-f drill=true`) and the first scheduled run are pending after
+     the PR merges. The probe checks a TCP connect to the gateway port only, not UDP gameplay. The
+     "down" leg used a closed drill port, not a stopped service. A person seeing the messages
+     (ClickUp R5) is owner-only and unverified.
+2. **Tenant watch: running on the test VM.**
+   - Now covered by: the `tenant-watch` service, started alone with `--no-deps`
+     (container `rpg-tenant-watch`, running since 14:54:23 UTC, restart count 0), and `tenant.sh check`
+     (exit 0 `Host: READY`, `registered_tenants=0`, `tenant_watch_running=true`). 31 of 31 baseline
+     containers were unchanged. See "Tenant watch and host coverage".
+   - Still open: Prometheus does not collect it yet. The running node-exporter has no textfile mount for
+     the watch volume, so `rpg_tenant_watch_last_run_timestamp_seconds` returns an empty vector. Fix
+     this (recreate node-exporter with the mount) before the first tenant goes live, otherwise
+     `TenantWatchStale` and the per-tenant rules cannot fire.
+3. **Other tenant hosts: nothing to cover today, path decided but not configured.**
+   - Now covered by: the host registry holds one host (`l13-test-vm`, `active`) with 0 live stacks,
+     and `tenant.sh list --json` returns no tenants, so no additional host carries a tenant. The design
+     for future hosts (platform monitoring and `tenant-watch` per host, SSH prober for host down) is in
+     `TENANTS.md` "Additional tenant hosts".
+   - Still open: `ONCALL_WEBHOOK_URL` is unset on the control plane and `TENANT_SSH_HOST` is unset (no SSH
+     prober). Every private route from the control-plane network to Alertmanager failed, and joining
+     the networks would change another project, so it was not done. Pick a route (for example a
+     shared network or a published loopback forwarder) before the first additional host is added. The
+     registry cannot discover unregistered hosts.

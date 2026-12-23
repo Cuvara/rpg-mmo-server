@@ -1,0 +1,7 @@
+2026-12-23T03:11:25.488Z
+copy failed: <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/gamestate-20261223T030650Z.dump.age to <offsite>/rpg-mmo/test-cloud/tenants/bkrestore/20261223T030746Z/gamestate-20261223T030650Z.dump.age An error occurred (AccessDenied) when calling the GetObjectTagging operation: User: <arn> is not authorized to perform: s3:GetObjectTagging on resource: "<arn>" because no identity-based policy allows the s3:GetObjectTagging action
+copy failed: <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/meta-20261223T030647Z.dump.age to <offsite>/rpg-mmo/test-cloud/tenants/bkrestore/20261223T030746Z/meta-20261223T030647Z.dump.age An error occurred (AccessDenied) when calling the GetObjectTagging operation: User: <arn> is not authorized to perform: s3:GetObjectTagging on resource: "<arn>" because no identity-based policy allows the s3:GetObjectTagging action
+copy_exit=1
+643 bkrestore/20261223T030746Z/manifest.txt
+3931 bkrestore/20261223T030746Z/redis-20261223T030745Z.rdb.age
+2026-12-23T03:11:27.246Z

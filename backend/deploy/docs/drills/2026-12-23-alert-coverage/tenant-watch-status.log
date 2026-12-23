@@ -1,0 +1,8 @@
+TENANT_WATCH
+rpg-tenant-watch|def6a67438c9|running|quay.io/prometheus/node-exporter:v1.10.2
+WATCH_DIR
+.gitignore
+PROM_QUERY
+{"status":"success","data":{"resultType":"vector","result":[]}}
+NODE_TEXTFILE
+NO_TEXTFILE
