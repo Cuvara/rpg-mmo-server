@@ -63,8 +63,8 @@ RULE_DESC = 'temp g1-retry 2026-12-23'
 CONTAINER = 'g1cs-gs'
 PINNED_TAG = 'g1csr/gameserver:pinned'     # reversal only, on the separate host
 # Pinned image (design 1, unchanged from the first record).
-IMAGE_ID = 'sha256:a73d8d9817c5e48d3e388d17eeca2d508432fa1a53e71f4114011048947af381'
-IMAGE_REVISION = 'fe029dd4cba450170b63102b1afff2760839e8bb'
+IMAGE_ID = 'sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab'  # deviation 1: stack id re-read 11:37Z, record 2.1
+IMAGE_REVISION = '2a109c4ff3d0b49a24fb97da137511f661554f8f'
 # VM slot granted by the parent: 11:30Z to 13:00Z HARD END (design 2 and 4).
 UTC = dt.timezone.utc
 SLOT_START = dt.datetime(2026, 12, 23, 11, 30, tzinfo=UTC)

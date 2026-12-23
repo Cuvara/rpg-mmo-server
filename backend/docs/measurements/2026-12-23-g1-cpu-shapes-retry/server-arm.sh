@@ -223,7 +223,8 @@ elif [ "$ACT" = stop ]; then
   "${D[@]}" rm -f "$NAME" > /dev/null 2>&1 || true
   date -u +%FT%T.%3NZ > "$OUT/container-removed-utc.txt"
   head -1 "$OUT/container-after.txt"
-  if diff -q <(cut -d' ' -f1-7 "$OUT/cotenants-before.txt") <(cut -d' ' -f1-7 "$OUT/cotenants-after.txt") > /dev/null; then
+  # deviation 4 (2026-12-23 12:07Z): blank lines ignored; an empty host wrote "" before and "\n" after.
+  if diff -q <(cut -d' ' -f1-7 "$OUT/cotenants-before.txt" | sed '/^$/d') <(cut -d' ' -f1-7 "$OUT/cotenants-after.txt" | sed '/^$/d') > /dev/null; then
     echo cotenants-unchanged
   else
     echo COTENANTS-CHANGED
