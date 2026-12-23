@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Added
 - Client-side chat filter (ADR-37 decision 6): `Chat/ChatFilter`, `ChatFilterRules`,
   `ChatFilterOutcome` and `ChatWordAction` (namespace `Shared.GameLogic.Chat`), plus the hook
@@ -14,8 +16,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a configurable word list; the default list is empty. It is advisory: the Nakama word list is
   authoritative. The engine does not call it, so the contract baseline has no new line and
   `classification.tsv` has no new rule. Golden vectors are unchanged. `SglIdentity.Id` was
-  regenerated. It targets 0.12.0 (sgl-v0.11.0 is taken); package.json is bumped at the release
-  step.
+  regenerated.
+
+### Changed
+- Package version 0.12.0.
 
 ## [0.11.0] - 2026-12-22
 

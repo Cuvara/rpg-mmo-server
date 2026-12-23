@@ -1,4 +1,4 @@
-PENDING: integration QA PASS and gate READY at 7c406a43; push, PR #649 CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/649 merged into develop as 4f8073ed (merge commit) on green CI: PR head c3aff8cd 18/18 checks pass; develop push CI Backend, GameServer .NET, SGL identity, Publish images green; READY_TO_TAG sgl-v0.12.0
 
 # Run report - s9-social-mod / server (integration)
 
@@ -130,11 +130,21 @@ Command: `factory-pipeline.py gate <plan>/s9-social-mod.plan.json`   Result: REA
 
 ## CI
 Command: `gh pr checks 649 --watch`
-Result: CI_PENDING
+Result: 18 pass, 0 fail, 0 pending on PR head c3aff8cd (runs 51202982126, 51202982130, 51202982133, 51202982157,
+51202982159): Build gateway, Build smoketest, Integration tests, PostgreSQL and Redis restore rehearsal, Proto bindings
+up to date, Publish AOT, SglIdentity.cs is fresh, Shared.GameLogic changes are covered by a version bump,
+Shared.GameLogic files all have .meta, Test & Build, Test deploy contracts offline, Test deploy shell scripts offline,
+Test gateway, Test loadtest, Test nakama, Test shared, Test smoketest, Test verify probe. mergeStateStatus CLEAN.
+
+Merge: `gh pr merge 649 --merge` (owner approval for this plan, relayed by the run lead) at 2026-12-23T00:11:20Z;
+develop merge commit 4f8073ed4a4c61dfdda42b09c8e64ea8e47692cf. Post-merge develop runs on 4f8073ed: CI - Backend
+51205470988 success, CI - GameServer .NET 51205470993 success, SGL identity 51205470975 success, Shared.GameLogic
+release reminder 51205471117 success, Publish images 51205470901 success, CD - Build & Deploy 51205471038 in progress
+at report time.
 
 ## Release follow-up
-- READY_TO_TAG candidate after merge: Shared.GameLogic sgl-v0.12.0 (origin tags end at sgl-v0.11.0; develop
-  package.json is 0.11.0; re-check free at merge). The parent creates the tag; the client pin-bump follows.
+- READY_TO_TAG: Shared.GameLogic sgl-v0.12.0 at develop 4f8073ed (re-checked free after merge: `git ls-remote --tags
+  origin sgl-v0.12*` empty; newest tag sgl-v0.11.0). The parent creates the tag; the client pin-bump follows.
 
 ## Cost
 - Sessions: integrator (this session) plus the task leads and verify sessions recorded in the plan
