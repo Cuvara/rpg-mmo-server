@@ -81,6 +81,10 @@ export TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants
 export TENANT_STATE_DIR=$FX/state TENANT_BACKUP_ROOT=$FX/backups
 export FAKE_AWS_DIR=$FX/s3 FAKE_AGE_LOG=$FX/age.log
 export AWS_ACCESS_KEY_ID=aws-id-marker AWS_SECRET_ACCESS_KEY=aws-secret-marker AWS_SESSION_TOKEN=aws-token-marker
+# The env-file loader also runs for every root invocation (default path), so a
+# root run would test the operator's host file instead of these fixtures.
+if ((EUID == 0)); then echo 'RESULT=FAIL (run these tests as a non-root user)'; exit 1; fi
+unset TENANT_BACKUP_ENV_FILE AWS_PROFILE AWS_DEFAULT_REGION AWS_REGION ALERTMANAGER_URL OFFSITE_PRUNE_MODE OFFSITE_KEEP_MIN
 unset OFFSITE_S3_ENDPOINT OFFSITE_AGE_RECIPIENTS_FILE OFFSITE_RETENTION_DAYS OFFSITE_MAX_AGE_HOURS \
     FAKE_AWS_FAIL_LS FAKE_AWS_FAIL_CP_MATCH FAKE_AWS_TRUNCATE_MATCH FAKE_AWS_CORRUPT_MATCH FAKE_AWS_FAIL_HEAD FAKE_AWS_FAIL_RM \
     FAKE_AGE_FAIL FAKE_AGE_PLAINTEXT BACKUP_KEEP
@@ -287,11 +291,163 @@ log_retention() {
     [[ $STATUS == 0 && $(find "$FX/backups/alpha/logs" -name '*.log' | wc -l) == 14 ]] &&
         [[ ! -e $FX/backups/alpha/logs/20260101T000000Z.log && ! -e $FX/backups/alpha/logs/20260102T000000Z.log && -e $FX/backups/alpha/logs/20260103T000000Z.log ]]
 }
-cases=0 failures=0
+# Root-only env file (TENANT_BACKUP_ENV_FILE). Each case runs in a subshell, so
+# its exports and unsets do not reach the other cases. The fixture file lives in
+# $WORK (a native temp directory), not in the checkout, so POSIX modes apply.
+# Not covered offline, by design: the root-owned default path, because the
+# owner check compares with EUID, which a non-root test cannot become and no
+# caller can set. A root-owned file is still refused here for its owner, and
+# the root path itself is covered by the live check on the test VM.
+env_case() {
+    new_case
+    ENV_FILE=$WORK/backup.env
+    rm -rf -- "$ENV_FILE" "$WORK/backup-link.env"
+    printf '%s\n' "$@" > "$ENV_FILE"
+    chmod 600 "$ENV_FILE"
+    export TENANT_BACKUP_ENV_FILE=$ENV_FILE
+}
+# A refusal exits 1 before the registry is read: no run lock, manifest, dump,
+# Docker call, upload or page.
+no_backup_work() {
+    [[ $STATUS == 1 && ! -e $FX/backups && ! -e $FX/docker.log && ! -e $FX/s3 && ! -e $FX/notify.log ]]
+}
+refused_for() {
+    no_backup_work && grep -Fq "tenant-backup: refusing env file $1: $2" "$FX/output"
+}
+env_supplies_base() {
+    env_case '# offsite base for the fixture' '' 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants' 'AWS_DEFAULT_REGION=eu-central-1'
+    unset TENANT_OFFSITE_S3_BASE
+    run --apply --tenant alpha
+    [[ $STATUS == 0 && $(remote_manifest_count) == 1 ]] || return 1
+    grep -Fq "tenant-backup: loaded env file $ENV_FILE (2 keys)" "$FX/output" || return 1
+    # The value itself is never printed, only the count of keys.
+    ! grep -Fq eu-central-1 "$FX/output"
+}
+env_read_only_mode() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants'
+    chmod 400 "$ENV_FILE"
+    unset TENANT_OFFSITE_S3_BASE
+    run --apply --tenant alpha
+    [[ $STATUS == 0 && $(remote_manifest_count) == 1 ]]
+}
+env_group_readable() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants'
+    chmod 640 "$ENV_FILE"
+    run --apply
+    refused_for "$ENV_FILE" 'mode 640, expected 0600 or 0400' || return 1
+    # A dry run plans nothing either.
+    run
+    refused_for "$ENV_FILE" 'mode 640'
+}
+env_missing() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants'
+    export TENANT_BACKUP_ENV_FILE=$WORK/absent.env
+    run --apply
+    refused_for "$WORK/absent.env" 'does not exist'
+}
+env_symlink() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants'
+    ln -s "$ENV_FILE" "$WORK/backup-link.env" || return 1
+    [[ -L $WORK/backup-link.env ]] || return 1
+    export TENANT_BACKUP_ENV_FILE=$WORK/backup-link.env
+    run --apply
+    refused_for "$WORK/backup-link.env" 'is a symlink'
+}
+env_directory() {
+    env_case
+    rm -f -- "$ENV_FILE"; mkdir -m 700 "$ENV_FILE"
+    run --apply
+    refused_for "$ENV_FILE" 'is not a regular file'
+}
+env_foreign_owner() {
+    local foreign=/etc/passwd
+    [[ -f $foreign && ! -L $foreign && $(stat -c %u "$foreign") != "$EUID" ]] || {
+        echo '    NOT_AVAILABLE: no regular file owned by another uid'; return 1;
+    }
+    env_case
+    export TENANT_BACKUP_ENV_FILE=$foreign
+    run --apply
+    refused_for "$foreign" "owner uid $(stat -c %u "$foreign") is not the running uid $EUID"
+}
+env_unknown_key() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants' 'BOGUS_SETTING=envfile-secret-marker'
+    run --apply
+    refused_for "$ENV_FILE" 'key BOGUS_SETTING is not allowed' && ! grep -Fq envfile-secret-marker "$FX/output"
+}
+env_malformed() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants' 'not an assignment envfile-secret-marker'
+    run --apply
+    refused_for "$ENV_FILE" 'line 2 is malformed' && ! grep -Fq envfile-secret-marker "$FX/output" || return 1
+    local value
+    # Literal fixture lines: nothing in them may expand here.
+    # shellcheck disable=SC1003,SC2016
+    for value in '"unterminated envfile-secret-marker' 'two words envfile-secret-marker' \
+        '"unescaped $HOME envfile-secret-marker"' "'it's envfile-secret-marker'" 'trailing\' \
+        '"bad \n escape envfile-secret-marker"'; do
+        env_case "AWS_SECRET_ACCESS_KEY=$value"
+        run --apply
+        refused_for "$ENV_FILE" 'line 1 (AWS_SECRET_ACCESS_KEY) has a malformed value' || return 1
+        ! grep -Fq envfile-secret-marker "$FX/output" || return 1
+    done
+    env_case 'OFFSITE_PRUNE_MODE=lifecycle' 'OFFSITE_PRUNE_MODE=lifecycle'
+    run --apply
+    refused_for "$ENV_FILE" 'key OFFSITE_PRUNE_MODE appears more than once'
+}
+env_double_quoted() {
+    # Written as bootstrap render_template writes Bash/systemd files.
+    local expected='s3://fixture-bucket/e$x"y\z`w'
+    env_case 'TENANT_OFFSITE_S3_BASE="s3://fixture-bucket/e\$x\"y\\z\`w"'
+    unset TENANT_OFFSITE_S3_BASE
+    run --apply --tenant alpha
+    grep -Fq -- "$expected/alpha/" "$FX/s3/calls.log"
+}
+env_single_quoted() {
+    local expected='s3://fixture-bucket/l$x\y"z'
+    env_case "TENANT_OFFSITE_S3_BASE='$expected'"
+    unset TENANT_OFFSITE_S3_BASE
+    run --apply --tenant alpha
+    grep -Fq -- "$expected/alpha/" "$FX/s3/calls.log"
+}
+env_values_hidden() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants' 'AWS_SECRET_ACCESS_KEY=aws-secret-marker'
+    unset TENANT_OFFSITE_S3_BASE AWS_SECRET_ACCESS_KEY
+    run --apply --tenant alpha
+    [[ $STATUS == 0 ]] || return 1
+    local log
+    log=$(find "$FX/backups/alpha/logs" -name '*.log' -type f | head -n 1)
+    ! grep -Fq aws-secret-marker "$FX/output" "$FX/docker.log" "$FX/s3/calls.log" "$(manifest)" "$log" || return 1
+    # A helper that prints the loaded credential is redacted in the tenant log.
+    export LOG_SECRETS=1
+    run --apply --tenant alpha
+    [[ $STATUS == 1 ]] || return 1
+    grep -rFq '[REDACTED]' "$FX/backups/alpha/logs" || return 1
+    ! grep -rFq aws-secret-marker "$FX/output" "$FX/backups"
+}
+env_environment_wins() {
+    env_case 'TENANT_OFFSITE_S3_BASE=s3://other-bucket/tenants'
+    export TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants
+    run --apply --tenant alpha
+    [[ $STATUS == 0 && $(remote_manifest_count) == 1 ]] || return 1
+    ! grep -Fq other-bucket "$FX/s3/calls.log" && [[ ! -e $FX/s3/bucket/other-bucket ]]
+}
+cases=0 failures=0 unavailable=0
 check() {
     local label=$1; shift; cases=$((cases+1))
     if ( "$@" ); then printf '%02d PASS %s\n' "$cases" "$label"
     else printf '%02d FAIL %s\n' "$cases" "$label"; failures=$((failures+1)); fi
+}
+# Env-file cases need POSIX owner and mode bits. Git Bash noacl mounts fake
+# them (see failure_log), so there these cases report NOT_AVAILABLE and the
+# suite cannot pass; run it under WSL or Linux.
+POSIX_FS=1
+probe=$WORK/mode-probe
+: > "$probe" && chmod 600 "$probe"
+if [[ $(umask 022; stat -c %a "$probe" 2>/dev/null) != 600 || $(stat -c %u "$probe" 2>/dev/null) != "$EUID" ]]; then POSIX_FS=0; fi
+rm -f -- "$probe"
+check_env() {
+    if [[ $POSIX_FS == 1 ]]; then check "$@"; return; fi
+    cases=$((cases+1)) unavailable=$((unavailable+1))
+    printf '%02d NOT_AVAILABLE %s (no POSIX owner/mode bits here)\n' "$cases" "$1"
 }
 check 'two tenants: all three stores, separate prefixes, successful manifests' two_succeed
 check 'missing meta container alerts once and continues' missing_container postgres
@@ -314,5 +470,19 @@ check 'database names survive while Redis, all PostgreSQL passwords and AWS secr
 check 'failure lasts 1500 minutes and a later success resolves the same tenant labels' recovery_notification
 check 'resolution delivery failure does not fail a successful backup' resolve_failure
 check 'held run lock refuses apply without manifest or page, permits dry run and releases on exit' run_locked
+check_env 'env file 0600 owned by the running user supplies the offsite base' env_supplies_base
+check_env 'env file mode 0400 is accepted' env_read_only_mode
+check_env 'env file mode 0640 is refused before any backup work' env_group_readable
+check_env 'missing env file is refused before any backup work' env_missing
+check_env 'symlinked env file is refused before any backup work' env_symlink
+check_env 'env file that is a directory is refused' env_directory
+check_env 'env file owned by another uid is refused' env_foreign_owner
+check_env 'unknown env key is refused naming only the key' env_unknown_key
+check_env 'malformed lines, values and duplicate keys are refused naming only a line or key' env_malformed
+check_env 'double-quoted value with bootstrap escapes reaches the offsite path' env_double_quoted
+check_env 'single-quoted value is literal and reaches the offsite path' env_single_quoted
+check_env 'credential loaded from the env file never enters output, argv logs or tenant logs' env_values_hidden
+check_env 'a variable already set in the environment wins over the env file' env_environment_wins
 if ((failures || !cases)); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
+if ((unavailable)); then printf 'RESULT=INCOMPLETE (%d cases, 0 failures, %d not available)\n' "$cases" "$unavailable"; exit 1; fi
 printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"

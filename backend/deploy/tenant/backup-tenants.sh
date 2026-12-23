@@ -8,9 +8,6 @@ HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEPLOY=$(cd -- "$HERE/.." && pwd)
 DEPLOY_DIR=$DEPLOY
 source "$HERE/lib.sh"
-STATE_DIR=${TENANT_STATE_DIR:-$HERE/state}
-ROOT=${TENANT_BACKUP_ROOT:-/var/backups/rpg-mmo-tenants}
-BASE=${TENANT_OFFSITE_S3_BASE:-}
 APPLY=0
 FILTER=()
 usage() { echo 'Usage: backup-tenants.sh [--apply] [--tenant <id>]...'; }
@@ -23,6 +20,114 @@ while (($#)); do
         *) usage >&2; exit 2 ;;
     esac
 done
+
+# Root-only backup configuration (offsite base, recipients, region, retention).
+# Loaded when TENANT_BACKUP_ENV_FILE names it, or from the default path when
+# running as root (the root timer and the sudo wrapper). The file is parsed,
+# never sourced: KEY=value, KEY="value" (escapes \\ \" \$ \` as the host
+# bootstrap writes them) and KEY='value'; blank and # lines are skipped. Any
+# other line, a key outside the allowlist or a duplicate key refuses the whole
+# file before any backup work. A variable already set in the environment wins:
+# the wrapper and the systemd unit pin what they set, and sudo plus env -i give
+# the caller no way to inject one. Messages name a key or a line number only,
+# never a value. The owner must be the running uid (EUID, which the caller
+# cannot set), so as root the file must be root-owned 0600 or 0400.
+BACKUP_ENV_DEFAULT=/etc/rpg-mmo/tenant-backup.env
+BACKUP_ENV_KEYS=(TENANT_OFFSITE_S3_BASE OFFSITE_AGE_RECIPIENTS OFFSITE_AGE_RECIPIENTS_FILE
+    TENANT_SECRETS_RECIPIENTS_FILE TENANT_STATE_DIR TENANT_BACKUP_ROOT TENANT_SECRETS_IDENTITY
+    OFFSITE_S3_ENDPOINT OFFSITE_RETENTION_DAYS OFFSITE_PRUNE_MODE OFFSITE_KEEP_MIN
+    OFFSITE_MAX_AGE_HOURS BACKUP_KEEP AWS_PROFILE AWS_DEFAULT_REGION AWS_REGION
+    AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN ALERTMANAGER_URL)
+backup_env_refuse() {
+    printf 'tenant-backup: refusing env file %s: %s\n' "$1" "$2" >&2
+    exit 1
+}
+# Unquote one raw value into BACKUP_ENV_VALUE. Returns 1 for an ambiguous value.
+# '\' below is a literal backslash, not an attempt to escape a quote.
+# shellcheck disable=SC1003
+backup_env_unquote() {
+    local raw=$1 inner c n out='' i=0
+    BACKUP_ENV_VALUE=''
+    if [[ $raw == \"* ]]; then
+        ((${#raw} >= 2)) && [[ $raw == *\" ]] || return 1
+        inner=${raw:1:${#raw}-2}
+        while ((i < ${#inner})); do
+            c=${inner:i:1}
+            if [[ $c == '\' ]]; then
+                n=${inner:i+1:1}
+                case $n in
+                    '\'|'"'|'$'|'`') out+=$n; i=$((i+2)) ;;
+                    *) return 1 ;;
+                esac
+            elif [[ $c == '"' || $c == '$' || $c == '`' ]]; then
+                return 1
+            else
+                out+=$c; i=$((i+1))
+            fi
+        done
+    elif [[ $raw == \'* ]]; then
+        ((${#raw} >= 2)) && [[ $raw == *\' ]] || return 1
+        out=${raw:1:${#raw}-2}
+        [[ $out != *"'"* ]] || return 1
+    else
+        [[ $raw != *[[:space:]]* && $raw != *'"'* && $raw != *"'"* && $raw != *'\'* &&
+            $raw != *'$'* && $raw != *'`'* ]] || return 1
+        out=$raw
+    fi
+    BACKUP_ENV_VALUE=$out
+}
+# The path is only passed to messages on stderr; nothing writes the file.
+# shellcheck disable=SC2094
+backup_env_load() {
+    local path=${TENANT_BACKUP_ENV_FILE:-}
+    if [[ -z $path ]]; then
+        ((EUID == 0)) || return 0
+        path=$BACKUP_ENV_DEFAULT
+    fi
+    [[ ! -L $path ]] || backup_env_refuse "$path" 'is a symlink'
+    [[ -e $path ]] || backup_env_refuse "$path" 'does not exist'
+    [[ -f $path ]] || backup_env_refuse "$path" 'is not a regular file'
+    local named opened owner mode
+    named=$(stat -c '%d:%i:%u:%a' -- "$path" 2>/dev/null) || backup_env_refuse "$path" 'cannot be inspected'
+    owner=${named#*:*:}; owner=${owner%%:*}
+    mode=${named##*:}
+    [[ $owner == "$EUID" ]] || backup_env_refuse "$path" "owner uid $owner is not the running uid $EUID"
+    [[ $mode == 600 || $mode == 400 ]] || backup_env_refuse "$path" "mode $mode, expected 0600 or 0400"
+    local line key raw number=0 allowed i
+    local -a keys=() values=()
+    local -A seen=()
+    local -A allow=()
+    for key in "${BACKUP_ENV_KEYS[@]}"; do allow[$key]=1; done
+    {
+        # The descriptor read below must be the inode that passed the checks.
+        opened=$(stat -L -c '%d:%i:%u:%a' /dev/stdin 2>/dev/null) || opened=''
+        [[ $opened == "$named" ]] || backup_env_refuse "$path" 'changed while it was opened'
+        while IFS= read -r line || [[ -n $line ]]; do
+            number=$((number+1))
+            line=${line%$'\r'}
+            [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+            [[ $line =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] ||
+                backup_env_refuse "$path" "line $number is malformed"
+            key=${BASH_REMATCH[1]} raw=${BASH_REMATCH[2]}
+            allowed=${allow[$key]:-0}
+            [[ $allowed == 1 ]] || backup_env_refuse "$path" "key $key is not allowed"
+            [[ -z ${seen[$key]+x} ]] || backup_env_refuse "$path" "key $key appears more than once"
+            seen[$key]=1
+            backup_env_unquote "$raw" || backup_env_refuse "$path" "line $number ($key) has a malformed value"
+            keys+=("$key"); values+=("$BACKUP_ENV_VALUE")
+        done
+        true
+    } < "$path" || backup_env_refuse "$path" 'cannot be read'
+    BACKUP_ENV_VALUE=''
+    for i in "${!keys[@]}"; do
+        [[ -v ${keys[i]} ]] || export "${keys[i]}=${values[i]}"
+    done
+    printf 'tenant-backup: loaded env file %s (%d keys)\n' "$path" "${#keys[@]}" >&2
+}
+backup_env_load
+STATE_DIR=${TENANT_STATE_DIR:-$HERE/state}
+ROOT=${TENANT_BACKUP_ROOT:-/var/backups/rpg-mmo-tenants}
+BASE=${TENANT_OFFSITE_S3_BASE:-}
 [[ $ROOT != *$'\t'* && $ROOT != *$'\n'* ]] || exit 2
 selected() {
     local wanted
