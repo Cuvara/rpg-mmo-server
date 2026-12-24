@@ -34,6 +34,8 @@ Environment (nothing identifying is in this file):
 
 Commands (order: README.md):
   inspect | authorize-ssh [shared|separate] | build | prepare | next | run <cell> | resume --note <text>
+  a1-enable   (record 3.13 Amendment A1, opt-in, post hoc: a co-tenant-starved run gets one repeat and does not stop
+               higher levels; the as-registered reading stays primary in `analyze`)
   hold-status | wait-for-hold | fetch | cleanup | revoke-rule [udp|ssh|all] | finish-cloud | verify-cleanup
   audit | analyze | slot
 """
@@ -366,6 +368,17 @@ def state():
     return json.loads(p.read_text()) if p.exists() else {}
 
 
+def a1_on():
+    """Amendment A1 (record 3.13) scheduling switch, set once by `a1-enable` and kept in session-state.json."""
+    return bool(state().get('a1'))
+
+
+def eff_gb(r):
+    """Generator-bound as stop rule (h) sees it: under A1 a co-tenant-starved run (INVALID only on the shared-VM
+    idle rule, loadtest process CPU median <= 10% of the host) is not generator-bound."""
+    return bool(r.get('generator_bound')) and not (r.get('cotenant_starved') and a1_on())
+
+
 def save_state(d):
     save('session-state.json', json.dumps(d, indent=2) + '\n')
 
@@ -579,7 +592,7 @@ def slot_done(rs):
     """A slot is settled by one valid run, an OOM result, a generator-bound result (stop rule (h): not repeated),
     or a first INVALID run plus its one repeat. A NOT_RUN (host busy) cell is settled through d['skipped']."""
     real = [r for r in rs if not r.get('not_run')]
-    return any(r.get('valid') or r.get('oomkilled') or r.get('generator_bound') for r in real) or len(real) >= 2
+    return any(r.get('valid') or r.get('oomkilled') or eff_gb(r) for r in real) or len(real) >= 2
 
 
 def cell_key(shape, players):
@@ -612,10 +625,11 @@ def plan(d):
     # generator-bound runs is not run again either (a third attempt would meet the same starved generator).
     bound = {}
     for s in SHAPES:
-        cands = [x for x in (level_bound(s, runs, 'oomkilled'), level_bound(s, runs, 'generator_bound')) if x]
+        gruns = [dict(r, generator_bound=eff_gb(r)) for r in runs]
+        cands = [x for x in (level_bound(s, runs, 'oomkilled'), level_bound(s, gruns, 'generator_bound')) if x]
         bound[s] = min(cands) if cands else None
-    twice = {(r['shape'], r['players']) for r in runs if r.get('generator_bound')
-             and sum(1 for q in runs if q.get('generator_bound') and q['shape'] == r['shape'] and q['players'] == r['players']) >= 2}
+    twice = {(r['shape'], r['players']) for r in runs if eff_gb(r)
+             and sum(1 for q in runs if eff_gb(q) and q['shape'] == r['shape'] and q['players'] == r['players']) >= 2}
     return [(sid, s, p, res) for sid, s, p, res in out
             if not (bound.get(s) and s != 'cpu100' and p > bound[s]) and not (s, p) in twice]
 
@@ -1177,7 +1191,7 @@ def cmd_run(cell):
     cmd_fetch()
     r = analyze.load_run(ROOT, run_id)
     rec.update({'valid': r.get('valid'), 'invalid_reasons': r.get('invalid_reasons'), 'oomkilled': r.get('oomkilled'),
-                'generator_bound': r.get('generator_bound'),
+                'generator_bound': r.get('generator_bound'), 'cotenant_starved': r.get('cotenant_starved'),
                 'pass_833': r.get('pass_833'), 'pass_1667': r.get('pass_1667'),
                 'hist': {'p99_ms': (r.get('hist') or {}).get('p99_ms'), 'overruns_window': (r.get('hist') or {}).get('overruns_window')}})
     d = state()
@@ -1191,7 +1205,7 @@ def cmd_run(cell):
         save(f'{SRV}/{run_id}/INVALID.txt', '; '.join(r.get('invalid_reasons') or []) + '\n')
     if r.get('oomkilled'):
         print(f'stop rule (d): OOM kill: memory-bound at {players} for {shape}; higher levels are not run', flush=True)
-    if r.get('generator_bound'):
+    if eff_gb(rec):
         print(f'stop rule (h): generator-bound at {players} for {shape}: not repeated; higher levels are not run', flush=True)
     save_state(d)
     analyze.print_run(r)
@@ -1223,6 +1237,25 @@ def cmd_slot():
                       'last_cell_end': last_cell_end().strftime('%Y-%m-%dT%H:%M:%SZ'),
                       'cleanup_by': cleanup_by().strftime('%Y-%m-%dT%H:%M:%SZ'),
                       'now': utc()}, indent=2), flush=True)
+
+
+def cmd_a1_enable():
+    """Amendment A1 (record 3.13), opt-in and post hoc: backfill `cotenant_starved` on the runs done so far
+    (re-read from the evidence, same rule as analyze.py) and switch the scheduling to the A1 reading."""
+    d = state()
+    if d.get('a1'):
+        print('A1 already enabled: ' + json.dumps(d['a1']), flush=True)
+        return
+    n = 0
+    for rec in d.get('runs', []):
+        if rec.get('generator_bound'):
+            rec['cotenant_starved'] = bool(analyze.load_run(ROOT, rec['run']).get('cotenant_starved'))
+            n += rec['cotenant_starved']
+    d['a1'] = {'enabled_utc': utc(), 'runs_done': len(d.get('runs', [])), 'cotenant_starved_runs': n}
+    d.setdefault('notes', []).append(f"Amendment A1 enabled ({utc()}) after {len(d.get('runs', []))} runs; {n} co-tenant-starved run(s)")
+    save_state(d)
+    print('A1 enabled: ' + json.dumps(d['a1']), flush=True)
+    cmd_next()
 
 
 def cmd_resume(note):
@@ -1538,6 +1571,7 @@ def main(argv):
         'prepare': cmd_prepare, 'slot': cmd_slot,
         'run': lambda: cmd_run(rest[0]),
         'resume': lambda: cmd_resume(opt('--note')),
+        'a1-enable': cmd_a1_enable,
     }
     if cmd not in table:
         print(__doc__)

@@ -387,6 +387,38 @@ given a whole dedicated 2-vCPU host". In addition:
   is `FREE` and `ACTIVE` and both flags are true. No amount of money or credit is recorded anywhere.
 - The separate host is stopped at cleanup and verified `stopped`, never terminated.
 
+### 3.13 Amendment A1 (written during the pause at 21:15Z, after 17 runs, before any later run)
+
+**Post hoc, and stated as such.** Sections 3.1-3.12 above are unchanged. This amendment was decided by the task
+lead during a pause, **after** one run had been seen INVALID under stop rule 3.9 (h) at a level where the rule was
+not meant to bind. What had happened by then: 17 runs were done (16 valid); `g1cs3-20261225-cpu050-p025-r3` was
+INVALID only on the shared-VM idle rule (idle median 4.0%, below 5%) while the loadtest process used about 5% of the
+generator host. The generator was therefore not the cause: co-tenants on the shared VM were. Rule (h) was
+pre-registered for generator load at `cpu200` 150 and above (3.3 prediction), but as written it fired at 25 players
+and stops `cpu050` above 25.
+
+1. **Co-tenant-starved.** A run INVALID **only** on the shared-VM idle rule (no loadtest-CPU or steal reason, no
+   other invalid reason) **and** with the loadtest process CPU median at most **10% of the generator host** is
+   *co-tenant-starved*, not generator-bound. Under A1 it gets **one repeat** (the next free ordinal, for example
+   `r4`) and does **not** stop the shape's higher levels.
+2. **(h) proper is unchanged.** A run with loadtest CPU above 10%, or a steal reason, keeps 3.9 (h) exactly: not
+   repeated, higher levels not run.
+3. **Two readings, side by side.** `analyze.py` reports both in `summary.json` and in section 5:
+   - **As registered** (3.1-3.12 read literally; every run that rule (h) would not have started is excluded and
+     listed in `as_registered_excluded_runs`). **This is the primary outcome and is stated first.**
+   - **A1** (all runs, co-tenant-starved runs not counted as generator-bound), under `a1`.
+   Where both readings give the same bracket or verdict, the record says so; where they differ, both are stated
+   and the as-registered one is the one a reader should rely on.
+4. **Opt-in flag.** `driver.py a1-enable` switches the scheduling (`next`, `run`) to A1 and stores the switch and the
+   backfilled flag in `session-state.json`; the analyzer always computes both readings. The scheduling change takes
+   effect only from the next cell on.
+5. **What A1 cannot fix.** It is chosen after one INVALID was seen, so it could favour a reading that completes
+   `cpu050`. It does not remove the INVALID run or change its reasons, does not make the run valid, does not
+   relax any threshold or validity rule, and does not change the expected values or the predicted brackets. It
+   cannot show that a co-tenant-starved run would have read the same as a clean one, and its extra runs cost slot
+   time that the as-registered order would have spent on bracket extras and the closing anchor. Runs started after
+   this section are the only ones that A1 influenced.
+
 ## 4. Session facts
 
 *(added after the session)*

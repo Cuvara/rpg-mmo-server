@@ -128,6 +128,12 @@ is never cancelled and a runner unit is never stopped by the driver itself.
 - **Level verdict** (`analyze.py`): one failing valid run already makes the level `fail` or `mixed`; `incomplete`
   is only a level with no failing run and fewer than three valid runs.
 
+## Amendment A1 (record 3.13, opt-in, post hoc)
+
+`driver.py a1-enable` switches scheduling so a co-tenant-starved run (INVALID only on the shared-VM idle rule while
+the loadtest process median CPU is at most 10% of the generator host) gets one repeat and does not stop higher
+levels. `analyze.py` always reports both readings: **as registered** (primary) and `a1`.
+
 ## Confidentiality
 
 `redact()` runs on every evidence file before it is written locally: every known private value (instance ids,
