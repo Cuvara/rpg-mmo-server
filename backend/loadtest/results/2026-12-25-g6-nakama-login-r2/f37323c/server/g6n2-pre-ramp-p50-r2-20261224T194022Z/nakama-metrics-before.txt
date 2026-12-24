@@ -1,0 +1,411 @@
+# HELP go_gc_duration_seconds A summary of the wall-time pause (stop-the-world) duration in garbage collection cycles.
+# TYPE go_gc_duration_seconds summary
+go_gc_duration_seconds{quantile="0"} 2.3997e-05
+go_gc_duration_seconds{quantile="0.25"} 6.5535e-05
+go_gc_duration_seconds{quantile="0.5"} 0.00011512
+go_gc_duration_seconds{quantile="0.75"} 0.00032168
+go_gc_duration_seconds{quantile="1"} 0.00147961
+go_gc_duration_seconds_sum 0.009869072
+go_gc_duration_seconds_count 37
+# HELP go_gc_gogc_percent Heap size target percentage configured by the user, otherwise 100. This value is set by the GOGC environment variable, and the runtime/debug.SetGCPercent function. Sourced from /gc/gogc:percent.
+# TYPE go_gc_gogc_percent gauge
+go_gc_gogc_percent 100
+# HELP go_gc_gomemlimit_bytes Go runtime memory limit configured by the user, otherwise math.MaxInt64. This value is set by the GOMEMLIMIT environment variable, and the runtime/debug.SetMemoryLimit function. Sourced from /gc/gomemlimit:bytes.
+# TYPE go_gc_gomemlimit_bytes gauge
+go_gc_gomemlimit_bytes 9.223372036854776e+18
+# HELP go_goroutines Number of goroutines that currently exist.
+# TYPE go_goroutines gauge
+go_goroutines 122
+# HELP go_info Information about the Go environment.
+# TYPE go_info gauge
+go_info{version="go1.26.5"} 1
+# HELP go_memstats_alloc_bytes Number of bytes allocated in heap and currently in use. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_alloc_bytes gauge
+go_memstats_alloc_bytes 1.4224424e+07
+# HELP go_memstats_alloc_bytes_total Total number of bytes allocated in heap until now, even if released already. Equals to /gc/heap/allocs:bytes.
+# TYPE go_memstats_alloc_bytes_total counter
+go_memstats_alloc_bytes_total 2.29058168e+08
+# HELP go_memstats_buck_hash_sys_bytes Number of bytes used by the profiling bucket hash table. Equals to /memory/classes/profiling/buckets:bytes.
+# TYPE go_memstats_buck_hash_sys_bytes gauge
+go_memstats_buck_hash_sys_bytes 1.530314e+06
+# HELP go_memstats_frees_total Total number of heap objects frees. Equals to /gc/heap/frees:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_frees_total counter
+go_memstats_frees_total 2.165827e+06
+# HELP go_memstats_gc_sys_bytes Number of bytes used for garbage collection system metadata. Equals to /memory/classes/metadata/other:bytes.
+# TYPE go_memstats_gc_sys_bytes gauge
+go_memstats_gc_sys_bytes 4.218624e+06
+# HELP go_memstats_heap_alloc_bytes Number of heap bytes allocated and currently in use, same as go_memstats_alloc_bytes. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_heap_alloc_bytes gauge
+go_memstats_heap_alloc_bytes 1.4224424e+07
+# HELP go_memstats_heap_idle_bytes Number of heap bytes waiting to be used. Equals to /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_idle_bytes gauge
+go_memstats_heap_idle_bytes 1.0919936e+07
+# HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes
+# TYPE go_memstats_heap_inuse_bytes gauge
+go_memstats_heap_inuse_bytes 1.7391616e+07
+# HELP go_memstats_heap_objects Number of currently allocated objects. Equals to /gc/heap/objects:objects.
+# TYPE go_memstats_heap_objects gauge
+go_memstats_heap_objects 75543
+# HELP go_memstats_heap_released_bytes Number of heap bytes released to OS. Equals to /memory/classes/heap/released:bytes.
+# TYPE go_memstats_heap_released_bytes gauge
+go_memstats_heap_released_bytes 7.118848e+06
+# HELP go_memstats_heap_sys_bytes Number of heap bytes obtained from system. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes + /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_sys_bytes gauge
+go_memstats_heap_sys_bytes 2.8311552e+07
+# HELP go_memstats_last_gc_time_seconds Number of seconds since 1970 of last garbage collection.
+# TYPE go_memstats_last_gc_time_seconds gauge
+go_memstats_last_gc_time_seconds 1.7981411654582517e+09
+# HELP go_memstats_mallocs_total Total number of heap objects allocated, both live and gc-ed. Semantically a counter version for go_memstats_heap_objects gauge. Equals to /gc/heap/allocs:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_mallocs_total counter
+go_memstats_mallocs_total 2.24137e+06
+# HELP go_memstats_mcache_inuse_bytes Number of bytes in use by mcache structures. Equals to /memory/classes/metadata/mcache/inuse:bytes.
+# TYPE go_memstats_mcache_inuse_bytes gauge
+go_memstats_mcache_inuse_bytes 4592
+# HELP go_memstats_mcache_sys_bytes Number of bytes used for mcache structures obtained from system. Equals to /memory/classes/metadata/mcache/inuse:bytes + /memory/classes/metadata/mcache/free:bytes.
+# TYPE go_memstats_mcache_sys_bytes gauge
+go_memstats_mcache_sys_bytes 16072
+# HELP go_memstats_mspan_inuse_bytes Number of bytes in use by mspan structures. Equals to /memory/classes/metadata/mspan/inuse:bytes.
+# TYPE go_memstats_mspan_inuse_bytes gauge
+go_memstats_mspan_inuse_bytes 224640
+# HELP go_memstats_mspan_sys_bytes Number of bytes used for mspan structures obtained from system. Equals to /memory/classes/metadata/mspan/inuse:bytes + /memory/classes/metadata/mspan/free:bytes.
+# TYPE go_memstats_mspan_sys_bytes gauge
+go_memstats_mspan_sys_bytes 310080
+# HELP go_memstats_next_gc_bytes Number of heap bytes when next garbage collection will take place. Equals to /gc/heap/goal:bytes.
+# TYPE go_memstats_next_gc_bytes gauge
+go_memstats_next_gc_bytes 1.8534186e+07
+# HELP go_memstats_other_sys_bytes Number of bytes used for other system allocations. Equals to /memory/classes/other:bytes.
+# TYPE go_memstats_other_sys_bytes gauge
+go_memstats_other_sys_bytes 652870
+# HELP go_memstats_stack_inuse_bytes Number of bytes obtained from system for stack allocator in non-CGO environments. Equals to /memory/classes/heap/stacks:bytes.
+# TYPE go_memstats_stack_inuse_bytes gauge
+go_memstats_stack_inuse_bytes 1.048576e+06
+# HELP go_memstats_stack_sys_bytes Number of bytes obtained from system for stack allocator. Equals to /memory/classes/heap/stacks:bytes + /memory/classes/os-stacks:bytes.
+# TYPE go_memstats_stack_sys_bytes gauge
+go_memstats_stack_sys_bytes 1.048576e+06
+# HELP go_memstats_sys_bytes Number of bytes obtained from system. Equals to /memory/classes/total:byte.
+# TYPE go_memstats_sys_bytes gauge
+go_memstats_sys_bytes 3.6088088e+07
+# HELP go_sched_gomaxprocs_threads The current runtime.GOMAXPROCS setting, or the number of operating system threads that can execute user-level Go code simultaneously. Sourced from /sched/gomaxprocs:threads.
+# TYPE go_sched_gomaxprocs_threads gauge
+go_sched_gomaxprocs_threads 2
+# HELP go_threads Number of OS threads created.
+# TYPE go_threads gauge
+go_threads 10
+# HELP nakama_AuthenticateDevice_count nakama_AuthenticateDevice_count counter
+# TYPE nakama_AuthenticateDevice_count counter
+nakama_AuthenticateDevice_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_AuthenticateDevice_latency_ms nakama_AuthenticateDevice_latency_ms summary
+# TYPE nakama_AuthenticateDevice_latency_ms summary
+nakama_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.5"} 0.005361272
+nakama_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.75"} 0.006584981
+nakama_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.95"} 0.01225406
+nakama_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.99"} 0.03309526
+nakama_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.999"} 0.042528222
+nakama_AuthenticateDevice_latency_ms_sum{node_name="rpg_nakama_local"} 3.562281058999996
+nakama_AuthenticateDevice_latency_ms_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_AuthenticateDevice_recv_bytes nakama_AuthenticateDevice_recv_bytes counter
+# TYPE nakama_AuthenticateDevice_recv_bytes counter
+nakama_AuthenticateDevice_recv_bytes{node_name="rpg_nakama_local"} 20900
+# HELP nakama_AuthenticateDevice_sent_bytes nakama_AuthenticateDevice_sent_bytes counter
+# TYPE nakama_AuthenticateDevice_sent_bytes counter
+nakama_AuthenticateDevice_sent_bytes{node_name="rpg_nakama_local"} 307450
+# HELP nakama_Rpc_count nakama_Rpc_count counter
+# TYPE nakama_Rpc_count counter
+nakama_Rpc_count{node_name="rpg_nakama_local",rpc_id="catalog_get"} 94
+nakama_Rpc_count{node_name="rpg_nakama_local",rpc_id="delivery_list_pending"} 4172
+nakama_Rpc_count{node_name="rpg_nakama_local",rpc_id="gateway_token"} 550
+# HELP nakama_Rpc_errors nakama_Rpc_errors counter
+# TYPE nakama_Rpc_errors counter
+nakama_Rpc_errors{node_name="rpg_nakama_local",rpc_id="delivery_list_pending"} 1358
+# HELP nakama_Rpc_latency_ms nakama_Rpc_latency_ms summary
+# TYPE nakama_Rpc_latency_ms summary
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="catalog_get",quantile="0.5"} 0.000806304
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="catalog_get",quantile="0.75"} 0.001308526
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="catalog_get",quantile="0.95"} 0.004888285
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="catalog_get",quantile="0.99"} 0.004888285
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="catalog_get",quantile="0.999"} 0.004888285
+nakama_Rpc_latency_ms_sum{node_name="rpg_nakama_local",rpc_id="catalog_get"} 0.09772054799999999
+nakama_Rpc_latency_ms_count{node_name="rpg_nakama_local",rpc_id="catalog_get"} 95
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="delivery_list_pending",quantile="0.5"} 0.000311926
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="delivery_list_pending",quantile="0.75"} 0.000490409
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="delivery_list_pending",quantile="0.95"} 0.001219667
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="delivery_list_pending",quantile="0.99"} 0.002415749
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="delivery_list_pending",quantile="0.999"} 0.00791207
+nakama_Rpc_latency_ms_sum{node_name="rpg_nakama_local",rpc_id="delivery_list_pending"} 1.6950787509999998
+nakama_Rpc_latency_ms_count{node_name="rpg_nakama_local",rpc_id="delivery_list_pending"} 4172
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="gateway_token",quantile="0.5"} 0.000339657
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="gateway_token",quantile="0.75"} 0.000602557
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="gateway_token",quantile="0.95"} 0.001988474
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="gateway_token",quantile="0.99"} 0.003381251
+nakama_Rpc_latency_ms{node_name="rpg_nakama_local",rpc_id="gateway_token",quantile="0.999"} 0.007872091
+nakama_Rpc_latency_ms_sum{node_name="rpg_nakama_local",rpc_id="gateway_token"} 0.3769839860000004
+nakama_Rpc_latency_ms_count{node_name="rpg_nakama_local",rpc_id="gateway_token"} 550
+# HELP nakama_Rpc_recv_bytes nakama_Rpc_recv_bytes counter
+# TYPE nakama_Rpc_recv_bytes counter
+nakama_Rpc_recv_bytes{node_name="rpg_nakama_local",rpc_id="catalog_get"} 12969
+nakama_Rpc_recv_bytes{node_name="rpg_nakama_local",rpc_id="delivery_list_pending"} 988936
+nakama_Rpc_recv_bytes{node_name="rpg_nakama_local",rpc_id="gateway_token"} 2200
+# HELP nakama_Rpc_sent_bytes nakama_Rpc_sent_bytes counter
+# TYPE nakama_Rpc_sent_bytes counter
+nakama_Rpc_sent_bytes{node_name="rpg_nakama_local",rpc_id="catalog_get"} 4606
+nakama_Rpc_sent_bytes{node_name="rpg_nakama_local",rpc_id="delivery_list_pending"} 208292
+nakama_Rpc_sent_bytes{node_name="rpg_nakama_local",rpc_id="gateway_token"} 160050
+# HELP nakama_after_AuthenticateDevice_count nakama_after_AuthenticateDevice_count counter
+# TYPE nakama_after_AuthenticateDevice_count counter
+nakama_after_AuthenticateDevice_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_after_AuthenticateDevice_latency nakama_after_AuthenticateDevice_latency summary
+# TYPE nakama_after_AuthenticateDevice_latency summary
+nakama_after_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.5"} 0.002102893
+nakama_after_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.75"} 0.002754243
+nakama_after_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.95"} 0.005165379
+nakama_after_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.99"} 0.010778459
+nakama_after_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.999"} 0.021143829
+nakama_after_AuthenticateDevice_latency_sum{node_name="rpg_nakama_local"} 1.5010773889999998
+nakama_after_AuthenticateDevice_latency_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_after_AuthenticateDevice_latency_ms nakama_after_AuthenticateDevice_latency_ms summary
+# TYPE nakama_after_AuthenticateDevice_latency_ms summary
+nakama_after_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.5"} 0.002102893
+nakama_after_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.75"} 0.002754243
+nakama_after_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.95"} 0.005165379
+nakama_after_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.99"} 0.010778459
+nakama_after_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.999"} 0.021143829
+nakama_after_AuthenticateDevice_latency_ms_sum{node_name="rpg_nakama_local"} 1.5010773889999998
+nakama_after_AuthenticateDevice_latency_ms_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_before_AuthenticateDevice_count nakama_before_AuthenticateDevice_count counter
+# TYPE nakama_before_AuthenticateDevice_count counter
+nakama_before_AuthenticateDevice_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_before_AuthenticateDevice_latency nakama_before_AuthenticateDevice_latency summary
+# TYPE nakama_before_AuthenticateDevice_latency summary
+nakama_before_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.5"} 2.2239e-05
+nakama_before_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.75"} 2.4798e-05
+nakama_before_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.95"} 3.741e-05
+nakama_before_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.99"} 0.000282045
+nakama_before_AuthenticateDevice_latency{node_name="rpg_nakama_local",quantile="0.999"} 0.000669551
+nakama_before_AuthenticateDevice_latency_sum{node_name="rpg_nakama_local"} 0.017264807000000004
+nakama_before_AuthenticateDevice_latency_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_before_AuthenticateDevice_latency_ms nakama_before_AuthenticateDevice_latency_ms summary
+# TYPE nakama_before_AuthenticateDevice_latency_ms summary
+nakama_before_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.5"} 2.2239e-05
+nakama_before_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.75"} 2.4798e-05
+nakama_before_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.95"} 3.741e-05
+nakama_before_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.99"} 0.000282045
+nakama_before_AuthenticateDevice_latency_ms{node_name="rpg_nakama_local",quantile="0.999"} 0.000669551
+nakama_before_AuthenticateDevice_latency_ms_sum{node_name="rpg_nakama_local"} 0.017264807000000004
+nakama_before_AuthenticateDevice_latency_ms_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_count nakama_count counter
+# TYPE nakama_count counter
+nakama_count{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc"} 1358
+nakama_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api"} 550
+nakama_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc"} 94
+nakama_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc"} 2814
+nakama_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc"} 550
+# HELP nakama_db_idle_conns nakama_db_idle_conns gauge
+# TYPE nakama_db_idle_conns gauge
+nakama_db_idle_conns{node_name="rpg_nakama_local"} 2
+# HELP nakama_db_in_use_conns nakama_db_in_use_conns gauge
+# TYPE nakama_db_in_use_conns gauge
+nakama_db_in_use_conns{node_name="rpg_nakama_local"} 0
+# HELP nakama_db_max_open_conns nakama_db_max_open_conns gauge
+# TYPE nakama_db_max_open_conns gauge
+nakama_db_max_open_conns{node_name="rpg_nakama_local"} 100
+# HELP nakama_db_total_max_idle_closed nakama_db_total_max_idle_closed gauge
+# TYPE nakama_db_total_max_idle_closed gauge
+nakama_db_total_max_idle_closed{node_name="rpg_nakama_local"} 0
+# HELP nakama_db_total_max_idle_time_closed nakama_db_total_max_idle_time_closed gauge
+# TYPE nakama_db_total_max_idle_time_closed gauge
+nakama_db_total_max_idle_time_closed{node_name="rpg_nakama_local"} 0
+# HELP nakama_db_total_max_lifetime_closed nakama_db_total_max_lifetime_closed gauge
+# TYPE nakama_db_total_max_lifetime_closed gauge
+nakama_db_total_max_lifetime_closed{node_name="rpg_nakama_local"} 0
+# HELP nakama_db_total_open_conns nakama_db_total_open_conns gauge
+# TYPE nakama_db_total_open_conns gauge
+nakama_db_total_open_conns{node_name="rpg_nakama_local"} 2
+# HELP nakama_db_total_wait_count nakama_db_total_wait_count gauge
+# TYPE nakama_db_total_wait_count gauge
+nakama_db_total_wait_count{node_name="rpg_nakama_local"} 0
+# HELP nakama_db_total_wait_time_nanos nakama_db_total_wait_time_nanos gauge
+# TYPE nakama_db_total_wait_time_nanos gauge
+nakama_db_total_wait_time_nanos{node_name="rpg_nakama_local"} 0
+# HELP nakama_latency nakama_latency summary
+# TYPE nakama_latency summary
+nakama_latency{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.5"} 7.6285e-05
+nakama_latency{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.75"} 0.00011624
+nakama_latency{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.95"} 0.000378407
+nakama_latency{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.99"} 0.000757082
+nakama_latency{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.999"} 0.002415749
+nakama_latency_sum{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc"} 0.2048591229999997
+nakama_latency_count{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc"} 1358
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api",quantile="0.5"} 0.005361272
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api",quantile="0.75"} 0.006584981
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api",quantile="0.95"} 0.01225406
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api",quantile="0.99"} 0.03309526
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api",quantile="0.999"} 0.042528222
+nakama_latency_sum{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api"} 3.562281058999996
+nakama_latency_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api"} 550
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc",quantile="0.5"} 0.000806304
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc",quantile="0.75"} 0.001308526
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc",quantile="0.95"} 0.004888285
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc",quantile="0.99"} 0.004888285
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc",quantile="0.999"} 0.004888285
+nakama_latency_sum{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc"} 0.09772054799999999
+nakama_latency_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc"} 95
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.5"} 0.000388064
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.75"} 0.000559484
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.95"} 0.001402827
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.99"} 0.002780808
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc",quantile="0.999"} 0.00791207
+nakama_latency_sum{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc"} 1.4902196280000004
+nakama_latency_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc"} 2814
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc",quantile="0.5"} 0.000339657
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc",quantile="0.75"} 0.000602557
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc",quantile="0.95"} 0.001988474
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc",quantile="0.99"} 0.003381251
+nakama_latency{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc",quantile="0.999"} 0.007872091
+nakama_latency_sum{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc"} 0.3769839860000004
+nakama_latency_count{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc"} 550
+# HELP nakama_matchmaker_active_tickets nakama_matchmaker_active_tickets gauge
+# TYPE nakama_matchmaker_active_tickets gauge
+nakama_matchmaker_active_tickets{node_name="rpg_nakama_local"} 0
+# HELP nakama_matchmaker_process_time nakama_matchmaker_process_time summary
+# TYPE nakama_matchmaker_process_time summary
+nakama_matchmaker_process_time{node_name="rpg_nakama_local",quantile="0.5"} 7.509e-06
+nakama_matchmaker_process_time{node_name="rpg_nakama_local",quantile="0.75"} 8.159e-06
+nakama_matchmaker_process_time{node_name="rpg_nakama_local",quantile="0.95"} 9.322e-06
+nakama_matchmaker_process_time{node_name="rpg_nakama_local",quantile="0.99"} 8.5885e-05
+nakama_matchmaker_process_time{node_name="rpg_nakama_local",quantile="0.999"} 8.5885e-05
+nakama_matchmaker_process_time_sum{node_name="rpg_nakama_local"} 0.0014191429999999994
+nakama_matchmaker_process_time_count{node_name="rpg_nakama_local"} 189
+# HELP nakama_matchmaker_tickets nakama_matchmaker_tickets gauge
+# TYPE nakama_matchmaker_tickets gauge
+nakama_matchmaker_tickets{node_name="rpg_nakama_local"} 0
+# HELP nakama_overall_after_count nakama_overall_after_count counter
+# TYPE nakama_overall_after_count counter
+nakama_overall_after_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_overall_after_latency nakama_overall_after_latency summary
+# TYPE nakama_overall_after_latency summary
+nakama_overall_after_latency{node_name="rpg_nakama_local",quantile="0.5"} 0.002102893
+nakama_overall_after_latency{node_name="rpg_nakama_local",quantile="0.75"} 0.002754243
+nakama_overall_after_latency{node_name="rpg_nakama_local",quantile="0.95"} 0.005165379
+nakama_overall_after_latency{node_name="rpg_nakama_local",quantile="0.99"} 0.010778459
+nakama_overall_after_latency{node_name="rpg_nakama_local",quantile="0.999"} 0.021143829
+nakama_overall_after_latency_sum{node_name="rpg_nakama_local"} 1.5010773889999998
+nakama_overall_after_latency_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_overall_after_latency_ms nakama_overall_after_latency_ms summary
+# TYPE nakama_overall_after_latency_ms summary
+nakama_overall_after_latency_ms{node_name="rpg_nakama_local",quantile="0.5"} 0.002102893
+nakama_overall_after_latency_ms{node_name="rpg_nakama_local",quantile="0.75"} 0.002754243
+nakama_overall_after_latency_ms{node_name="rpg_nakama_local",quantile="0.95"} 0.005165379
+nakama_overall_after_latency_ms{node_name="rpg_nakama_local",quantile="0.99"} 0.010778459
+nakama_overall_after_latency_ms{node_name="rpg_nakama_local",quantile="0.999"} 0.021143829
+nakama_overall_after_latency_ms_sum{node_name="rpg_nakama_local"} 1.5010773889999998
+nakama_overall_after_latency_ms_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_overall_before_count nakama_overall_before_count counter
+# TYPE nakama_overall_before_count counter
+nakama_overall_before_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_overall_before_latency nakama_overall_before_latency summary
+# TYPE nakama_overall_before_latency summary
+nakama_overall_before_latency{node_name="rpg_nakama_local",quantile="0.5"} 2.2239e-05
+nakama_overall_before_latency{node_name="rpg_nakama_local",quantile="0.75"} 2.4798e-05
+nakama_overall_before_latency{node_name="rpg_nakama_local",quantile="0.95"} 3.741e-05
+nakama_overall_before_latency{node_name="rpg_nakama_local",quantile="0.99"} 0.000282045
+nakama_overall_before_latency{node_name="rpg_nakama_local",quantile="0.999"} 0.000669551
+nakama_overall_before_latency_sum{node_name="rpg_nakama_local"} 0.017264807000000004
+nakama_overall_before_latency_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_overall_before_latency_ms nakama_overall_before_latency_ms summary
+# TYPE nakama_overall_before_latency_ms summary
+nakama_overall_before_latency_ms{node_name="rpg_nakama_local",quantile="0.5"} 2.2239e-05
+nakama_overall_before_latency_ms{node_name="rpg_nakama_local",quantile="0.75"} 2.4798e-05
+nakama_overall_before_latency_ms{node_name="rpg_nakama_local",quantile="0.95"} 3.741e-05
+nakama_overall_before_latency_ms{node_name="rpg_nakama_local",quantile="0.99"} 0.000282045
+nakama_overall_before_latency_ms{node_name="rpg_nakama_local",quantile="0.999"} 0.000669551
+nakama_overall_before_latency_ms_sum{node_name="rpg_nakama_local"} 0.017264807000000004
+nakama_overall_before_latency_ms_count{node_name="rpg_nakama_local"} 550
+# HELP nakama_overall_count nakama_overall_count counter
+# TYPE nakama_overall_count counter
+nakama_overall_count{node_name="rpg_nakama_local"} 5366
+# HELP nakama_overall_errors nakama_overall_errors counter
+# TYPE nakama_overall_errors counter
+nakama_overall_errors{node_name="rpg_nakama_local"} 1358
+# HELP nakama_overall_latency_ms nakama_overall_latency_ms summary
+# TYPE nakama_overall_latency_ms summary
+nakama_overall_latency_ms{node_name="rpg_nakama_local",quantile="0.5"} 0.000351157
+nakama_overall_latency_ms{node_name="rpg_nakama_local",quantile="0.75"} 0.000631114
+nakama_overall_latency_ms{node_name="rpg_nakama_local",quantile="0.95"} 0.005543605
+nakama_overall_latency_ms{node_name="rpg_nakama_local",quantile="0.99"} 0.010126811
+nakama_overall_latency_ms{node_name="rpg_nakama_local",quantile="0.999"} 0.042528222
+nakama_overall_latency_ms_sum{node_name="rpg_nakama_local"} 5.732064344000004
+nakama_overall_latency_ms_count{node_name="rpg_nakama_local"} 5367
+# HELP nakama_overall_recv_bytes nakama_overall_recv_bytes counter
+# TYPE nakama_overall_recv_bytes counter
+nakama_overall_recv_bytes{node_name="rpg_nakama_local"} 1.025005e+06
+# HELP nakama_overall_request_count nakama_overall_request_count counter
+# TYPE nakama_overall_request_count counter
+nakama_overall_request_count{node_name="rpg_nakama_local"} 5366
+# HELP nakama_overall_request_errors nakama_overall_request_errors counter
+# TYPE nakama_overall_request_errors counter
+nakama_overall_request_errors{node_name="rpg_nakama_local"} 1358
+# HELP nakama_overall_request_recv_bytes nakama_overall_request_recv_bytes counter
+# TYPE nakama_overall_request_recv_bytes counter
+nakama_overall_request_recv_bytes{node_name="rpg_nakama_local"} 1.025005e+06
+# HELP nakama_overall_request_sent_bytes nakama_overall_request_sent_bytes counter
+# TYPE nakama_overall_request_sent_bytes counter
+nakama_overall_request_sent_bytes{node_name="rpg_nakama_local"} 680398
+# HELP nakama_overall_sent_bytes nakama_overall_sent_bytes counter
+# TYPE nakama_overall_sent_bytes counter
+nakama_overall_sent_bytes{node_name="rpg_nakama_local"} 680398
+# HELP nakama_presences nakama_presences gauge
+# TYPE nakama_presences gauge
+nakama_presences{node_name="rpg_nakama_local"} 0
+# HELP nakama_recv_bytes nakama_recv_bytes counter
+# TYPE nakama_recv_bytes counter
+nakama_recv_bytes{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc"} 341716
+nakama_recv_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api"} 20900
+nakama_recv_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc"} 12969
+nakama_recv_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc"} 647220
+nakama_recv_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc"} 2200
+# HELP nakama_sent_bytes nakama_sent_bytes counter
+# TYPE nakama_sent_bytes counter
+nakama_sent_bytes{node_name="rpg_nakama_local",rpc_code="Internal",rpc_id="delivery_list_pending",transport="api_rpc"} 115430
+nakama_sent_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="AuthenticateDevice",transport="api"} 307450
+nakama_sent_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="catalog_get",transport="api_rpc"} 4606
+nakama_sent_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="delivery_list_pending",transport="api_rpc"} 92862
+nakama_sent_bytes{node_name="rpg_nakama_local",rpc_code="OK",rpc_id="gateway_token",transport="api_rpc"} 160050
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 4.91
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 524287
+# HELP process_network_receive_bytes_total Number of bytes received by the process over the network.
+# TYPE process_network_receive_bytes_total counter
+process_network_receive_bytes_total 4.428803e+06
+# HELP process_network_transmit_bytes_total Number of bytes sent by the process over the network.
+# TYPE process_network_transmit_bytes_total counter
+process_network_transmit_bytes_total 5.524195e+06
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 19
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 7.4838016e+07
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79813840337e+09
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 2.080514048e+09
+# HELP process_virtual_memory_max_bytes Maximum amount of virtual memory available in bytes.
+# TYPE process_virtual_memory_max_bytes gauge
+process_virtual_memory_max_bytes 1.8446744073709552e+19
+# HELP tally_internal_counter_cardinality tally_internal_counter_cardinality gauge
+# TYPE tally_internal_counter_cardinality gauge
+tally_internal_counter_cardinality{host="global",instance="global",version="4.1.17"} 40
+# HELP tally_internal_gauge_cardinality tally_internal_gauge_cardinality gauge
+# TYPE tally_internal_gauge_cardinality gauge
+tally_internal_gauge_cardinality{host="global",instance="global",version="4.1.17"} 12
+# HELP tally_internal_histogram_cardinality tally_internal_histogram_cardinality gauge
+# TYPE tally_internal_histogram_cardinality gauge
+tally_internal_histogram_cardinality{host="global",instance="global",version="4.1.17"} 0
+# HELP tally_internal_num_active_scopes tally_internal_num_active_scopes gauge
+# TYPE tally_internal_num_active_scopes gauge
+tally_internal_num_active_scopes{host="global",instance="global",version="4.1.17"} 10

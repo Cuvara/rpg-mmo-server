@@ -1,0 +1,22 @@
+<redacted>
+---
+tool-ok age
+tool-ok age-keygen
+tool-ok jq
+tool-ok openssl
+tool-ok python3
+sudo-ok
+shared_nakama=heroiclabs/nakama:3.40.0
+nakama-so-ok
+image-ok rpg-mmo/gameserver-dotnet:dev
+image-ok rpg-mmo/gateway:dev
+image-ok heroiclabs/nakama:3.40.0
+image-ok postgres:16.4-alpine
+image-ok redis:7.4-alpine
+listening-2xxxx=14
+tenant-containers=6
+session-dir=absent
+ 18:52:10 up 16 days, 14:52,  2 users,  load average: 3.33, 3.91, 5.13
+               total        used        free      shared  buff/cache   available
+Mem:            7776        3390         952         230        3981        4385
+/dev/root        48G   41G  7.2G  86% /
