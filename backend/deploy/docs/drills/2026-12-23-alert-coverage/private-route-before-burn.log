@@ -1,0 +1,25 @@
+2026-12-22T15:26:19Z
+CP_SETTING_PRESENCE
+{"ONCALL_WEBHOOK_URL": false, "TENANT_SSH_HOST": false}
+PRIVATE_ROUTE_ATTEMPTS
+container-loopback: TypeError; command_exit=0
+host-gateway: TypeError; command_exit=0
+alertmanager-private-container: TimeoutError; command_exit=0
+alertmanager-dns: TypeError; command_exit=0
+CP_STARTUP
+{"level":40,"time":1797775830305,"msg":"On-call webhook not configured; host alerts disabled"}
+BURN_LOG
+sample_file_present=True
+sample_count=135
+{"schema": "rpg-burn-in/1", "ts": "2026-12-22T13:07:31Z"}
+{"schema": "rpg-burn-in/1", "ts": "2026-12-22T14:07:07Z"}
+{"schema": "rpg-burn-in/1", "ts": "2026-12-22T15:07:31Z"}
+GATEWAY_PORTS
+8000/tcp -> <vm>:8000
+8000/tcp -> <vm>:8100
+8000/tcp -> <vm>:8000
+8000/tcp -> <vm>:8100
+9102/tcp -> <vm>:9102
+TIMER
+NextElapseUSecRealtime=Tue 2026-12-22 16:07:43 UTC
+LastTriggerUSec=Tue 2026-12-22 15:07:30 UTC

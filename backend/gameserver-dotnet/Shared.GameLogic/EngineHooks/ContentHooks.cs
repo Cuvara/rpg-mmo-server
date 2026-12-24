@@ -58,5 +58,15 @@ namespace Shared.GameLogic.EngineHooks
         /// </summary>
         public static bool ValidateMapGeometry(string mapId, MapGeometry geometry, List<string> errors) =>
             MapGeometryValidation.Validate(mapId, geometry, errors);
+
+        /// <summary>
+        /// Engine hook: validates the custom fields of a content set and appends every error. The
+        /// signature is frozen (the engine calls it); the body is customer-replaceable. The
+        /// engine prefixes each appended error with <c>CF301 'ValidateCustomFields: '</c>. The
+        /// default body accepts every table and delegates to no SGL rule member. A customer whose
+        /// code reads <c>item.rarity_tier</c> as an int writes that check here, so a schema that
+        /// drops the field fails the boot with the customer's message.
+        /// </summary>
+        public static bool ValidateCustomFields(CustomFieldTable fields, List<string> errors) => true;
     }
 }

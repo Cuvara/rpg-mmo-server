@@ -65,7 +65,28 @@ namespace Shared.GameLogic.Content
             IEnumerable<StatDefinition> stats,
             IEnumerable<StatusDefinition> statuses,
             string hash)
+            : this(items, abilities, stats, statuses, CustomFieldTable.Empty, hash)
         {
+        }
+
+        /// <summary>
+        /// Builds a database with every content type and the validated custom fields of the
+        /// content set (ADR-36 decision 4).
+        /// </summary>
+        /// <param name="customFields">The table from <see cref="CustomFieldTable.TryCreate"/>; null means no custom fields.</param>
+        /// <exception cref="ArgumentException">
+        /// A definition is null, or two definitions of one type share an id, as for the overload
+        /// without <paramref name="customFields"/>.
+        /// </exception>
+        public ContentDatabase(
+            IEnumerable<ItemDefinition> items,
+            IEnumerable<AbilityDefinition> abilities,
+            IEnumerable<StatDefinition> stats,
+            IEnumerable<StatusDefinition> statuses,
+            CustomFieldTable customFields,
+            string hash)
+        {
+            CustomFields = customFields ?? CustomFieldTable.Empty;
             if (items == null) throw new ArgumentNullException(nameof(items));
             if (abilities == null) throw new ArgumentNullException(nameof(abilities));
             if (stats == null) throw new ArgumentNullException(nameof(stats));
@@ -160,6 +181,12 @@ namespace Shared.GameLogic.Content
 
         /// <summary>Hash of the canonical bytes this was built from.</summary>
         public string Hash { get; }
+
+        /// <summary>
+        /// The custom field declarations and values of this content set (ADR-36). Never null;
+        /// <see cref="CustomFieldTable.Empty"/> when the content set declares none.
+        /// </summary>
+        public CustomFieldTable CustomFields { get; }
 
         public int ItemCount => _items.Count;
 

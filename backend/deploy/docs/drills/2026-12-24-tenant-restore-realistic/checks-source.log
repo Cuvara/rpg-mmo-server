@@ -1,0 +1,14 @@
+checks tenant=bklaunch time=2026-12-23T03:03:52.202Z
+game.player_states 14000 5476c699a59070ecd0104eb2e61fa74c
+game.character_state 28000 46e08f8cbfd1600f07c5a23f71143c6a
+game.character_items 672000 942fecce766cfbbce3204f08b966c57e
+game.character_currencies 84000 11b2c0eb70606fc2cdf25ec7704968c1
+game.item_grants 1680000 713cb871397535a5d9b6b175367e03c6
+game.character_changesets 840000 6c68c3e11108e92548a779634c279b01
+game.economy_ops 280000 8a700bcafea990b028484132b681dbd6
+meta.users_nonsystem 14000 fd0ad3f3a22b86506d388daf4132fe58
+meta.storage 84000 0e4bcbe150ebb8d70be5f08c4c35c075
+game.db_bytes 1363112419
+meta.db_bytes 104042979
+done time=2026-12-23T03:05:28.101Z
+/dev/root       49691512 47199400   2475728  96% /

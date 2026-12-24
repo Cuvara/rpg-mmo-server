@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.13.0] - 2026-12-23
+## [0.14.0] - 2026-12-24
 
 ### Added
 - Custom-event engine hook (ADR 0004 sections 3 and 4): `EngineHooks/AnalyticsHooks` with
@@ -37,12 +37,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   value under `EngineHooks/`. Names and values are unchanged.
 
 ### Changed
-- Package version 0.13.0 and engine contract 0.3 (`SglIdentity.EngineContract`, from
-  `tools/sgl-template/engine-contract-version`): the engine now references the new hook, and
-  the contract baseline gained 62 signatures (548 -> 610 against 0.12.0), all additions in
-  `Shared.GameLogic.EngineHooks`; none was removed or changed.
-  `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
-  The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.12.0 -> 0.13.0.
+- Package version 0.12.0 -> 0.14.0. 0.13.0 is skipped by decision of the s10 plan: it was
+  the pre-merge s10 number and was never tagged.
+- Engine contract 0.3 -> 0.4 (`SglIdentity.EngineContract`, from
+  `tools/sgl-template/engine-contract-version`), a MINOR, additive bump: the engine now
+  references `AnalyticsHooks`, `CustomEventData` and the related class (a) members on top of
+  the 0.3 `CommandHooks` surface. The contract baseline gained 62 signatures (598 -> 660
+  against develop's 0.3 baseline), all additions in `Shared.GameLogic.EngineHooks`; no
+  develop line was removed or changed.
+- `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
+- The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.12.0 -> 0.14.0.
 
 ## [0.12.0] - 2026-12-23
 
@@ -80,8 +84,58 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `EconomyLevels`, `MapGeometryValidation`). Values are static properties, never `const`, so
   a replaced body is not baked into compiled callers. The change is additive: no rule member
   changed and golden vectors are unchanged. Nothing calls the hooks yet.
+- Customer command hooks (ADR-36). `GameplayOpcodes` gains the reserved customer ranges as
+  `const uint` values, appended only: `LastRequest` (99), `LastPush` (999),
+  `FirstCustomerRequest` (1000), `LastCustomerRequest` (1999), `FirstCustomerPush` (2000),
+  `LastCustomerPush` (2999), and the predicates `IsCustomerRequest` and `IsCustomerPush`. No
+  existing opcode number and no `IsKnownRequest`/`IsKnownPush` body changed; the Cuvara push
+  range is now documented as 100-999. New `EngineHooks/CommandHooks` (`IsRegistered`,
+  `RateClass`, `RateLimit`, `Handle`) with frozen signatures; the defaults register no
+  customer command and `Handle` answers `unknown_opcode`. New value types in
+  `Gameplay/CustomerCommand/`: `CommandContext` (readonly ref struct), `CommandReply` (ref
+  struct over engine-owned response and push buffers; no allocation) and `CommandOutcome`.
+  Nothing calls the hooks yet.
+- Golden vector file `GoldenVectors/command_opcodes.json` (new; the existing vector files
+  are byte-identical). It pins `GameplayOpcodes.IsCustomerRequest`, `IsCustomerPush`,
+  `IsKnownRequest` and `IsKnownPush` at every range boundary (0, 1, 8, 9, 99, 100, 102, 103,
+  999, 1000, 1999, 2000, 2999, 3000 and `uint.MaxValue`) and the accept and refuse cases of
+  `CommandReply.TryAddPush` (opcode outside 2000-2999, push count cap, exact data room and one
+  byte over, empty payload, zero or negative cap, buffer smaller than one header). Replayed by
+  the engine tests and by the customer template (`CustomerOpcodeGoldenVectorTests`).
+- Custom content fields (ADR-36 decision 4), in `Content/CustomFields/` (namespace
+  `Shared.GameLogic.Content`). A content set may declare typed fields (`bool`, `int`, `float`,
+  `string`, `enum`, `ref`) on items, abilities, stats and statuses in `custom-fields.json`, and
+  entries carry values in a `custom` member. New public types: `CustomFieldTarget`,
+  `CustomFieldType`, `CustomFieldTargets`, `CustomJsonKind`, `CustomJsonValue` (a parser-neutral
+  JSON tree; SGL still has no JSON dependency), `CustomFieldEntry`, `CustomFieldError` (its
+  `ToString()` is the ADR line `<file>: <path>: <code> <message>`), `CustomFieldCodes` (`CF101`
+  to `CF106`, `CF201` to `CF205`, `CF301`, the schema file name and the limits),
+  `CustomFieldDeclaration`, `CustomFieldHandle` and `CustomFieldTable`.
+  `CustomFieldTable.TryCreate` is the one pure, deterministic validator both the server loader
+  and the Netcode client reader call: it returns ordered, path-qualified errors, never throws on
+  bad content, and skips entry and `ref` checks for targets the caller did not load. The table
+  is read through allocation-free `TryGetField`, `TryGetBool`, `TryGetInt`, `TryGetFloat`,
+  `TryGetString`, `TryGetEnum`, `TryGetRef` and `HasEnumValue`; an enum value is its name and
+  no member returns an ordinal. `ContentDatabase` gains `CustomFields` (never null,
+  `CustomFieldTable.Empty` from every existing constructor) and one constructor overload that
+  takes the table. `EngineHooks/ContentHooks` gains `ValidateCustomFields`, whose default
+  accepts every table. Content that declares no custom fields loads exactly as before.
+- Golden vector file `GoldenVectors/custom_fields.json` (new; the existing vector files are
+  byte-identical): valid documents using all six types on all four targets with the expected
+  value of every lookup (including defaulted and absent values), an enum-identity case, an
+  item-only (client) case, and invalid cases covering every code from `CF101` to `CF205` with
+  their expected file, JSON path and code.
 
 ### Changed
+- Regenerated the contract artifacts for the custom field schema with the existing tools:
+  `contract-baseline.txt` and `classification.tsv` are unchanged (the engine does not
+  reference the new members yet), `stub-proof.txt` (SGL source files read 50 -> 58), the
+  hand-written pointer for `ContentHooks.ValidateCustomFields` and `CustomFieldTable` in
+  `docs/SGL-ENGINE-CONTRACT.md`, and `SglIdentity`. The engine contract version stays `0.3`.
+- Engine contract version `0.2` -> `0.3` (MINOR, additive; `tools/sgl-template/engine-contract-version`):
+  `CommandHooks`, `CommandContext`, `CommandReply`, `CommandOutcome` and the `GameplayOpcodes`
+  range members are class (a). The engine does not reference them yet, so
+  `contract-baseline.txt` gains no line until the server dispatch change lands.
 - Package version 0.10.0. The new sources change the SGL content id (`SglIdentity.Id`), which
   was regenerated together with `SglIdentity.Version`.
 

@@ -1,0 +1,10 @@
+{
+  "$comment": "Invalid on purpose: an unknown type (CF104) and a value above max (CF203).",
+  "customFields": {
+    "schemaVersion": 1,
+    "fields": [
+      { "target": "item", "name": "rarity_tier", "type": "int", "min": 0, "max": 5, "default": 0 },
+      { "target": "status", "name": "icon_tint", "type": "integer" }
+    ]
+  }
+}
