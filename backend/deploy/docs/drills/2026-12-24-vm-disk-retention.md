@@ -64,25 +64,54 @@ vacuum behind it and no standing cap.
 | `93fb29e9` | `install-disk-hygiene.sh`: journald drop-in `60-rpg-disk-hygiene.conf` (`SystemMaxUse=200M`, journald restarted only when it changed) and `/etc/docker/daemon.json` json-file caps (`max-size` 50m, `max-file` 3): created when absent, merged when present without log keys, kept when log keys exist, refused for invalid JSON or a non-object, validated with `dockerd --validate` on a real run, `--no-docker-log-caps`. dockerd is never restarted. |
 | `2705d043` | `disk-hygiene.sh`: `IMAGE_AGE_DAYS` default 1; keep-last-N by image ID that also keeps the rollback image of a used ID (`images_kept_rollback`); prune of buildx `docker-container` builders on the system and rootless daemons, never a builder removal; truncation of container json logs above `CONTAINER_LOG_MAX` (200M) at the exact docker path; `_diag` with its own `DIAG_AGE_DAYS` (2); new summary keys appended at the end; timer twice a day (08:30 and 20:30 UTC); env examples. |
 | `cb3e8617` | Test fixes: the buildx tests ignore the record count; the installer python is overridable for tests. |
-| `<docs commit>` | Runbook section "Disk hygiene (timer)" and this record. |
+| `0a253e10` | Runbook section "Disk hygiene (timer)" and this record (apply placeholders). |
+| `e67558b5` | Fix found live in window 2: `docker inspect --format` does not expand a literal `\t` (`docker image ls` and `docker buildx ls` do), so the log-cap parse matched no container. The format now uses real tab characters, and the fake docker in the tests prints a literal `\t` the way the real one does; with the old format three log-cap tests fail. |
+| this commit | Apply results in this record. |
 
 ## Tests
 
-WSL: `tests/test_disk_hygiene.py` and `tests/test_disk_hygiene_install.py`, 133 passed, 27 subtests. `shellcheck
--S warning` is clean on `disk-hygiene.sh` and `install-disk-hygiene.sh`.
+WSL: `tests/test_disk_hygiene.py` and `tests/test_disk_hygiene_install.py`, 133 passed, 27 subtests, at `0a253e10`
+and again at `e67558b5`. `shellcheck -S warning` is clean on `disk-hygiene.sh` and `install-disk-hygiene.sh`.
 
 ## Apply on the VM
 
-Filled in by the task lead after the apply.
+Two applies. Window 2 installed `0a253e10`; it removed images, build cache and runner entries, but its log cap
+matched nothing (the `\t` bug above). Window 3 installed the fix `e67558b5` and ran one dry run and one apply.
 
-| Item | Value |
-|---|---|
-| Free disk before | `<before>` |
-| Free disk after | `<after>` |
-| Deploy hold | `<hold start>` - `<hold end>` |
-| Summary line | `<summary line>` |
-| Running tags kept | `<running tags kept>` |
-| Rollback tags kept | `<rollback tags kept>` |
+| Item | Window 2 (`0a253e10`) | Window 3 (`e67558b5`) |
+|---|---|---|
+| Free disk before | 5.85 GB (88%) | 11.83 GB (77%) |
+| Free disk after | 11.05 GB (77%) | 13.18 GB (75%) |
+| Deploy hold | 10:06:53Z - 10:08:22Z | 11:31:11Z - 11:35:49Z |
+| Installer | script, service and timer updated; env kept; journald drop-in installed and journald restarted (journal 238.8 MB to 198.3 MB); `daemon.json` created with the json-file caps; dockerd not restarted | script updated; service, timer, journald drop-in unchanged; `daemon.json` kept (log settings already present); env kept |
+| Images removed | 11 (41 images to 30) | 0 |
+| Build cache | 3.477 GB to 1.209 GB | 1.209 GB (44 records) |
+| Container logs | `container_logs_over_cap=0` (bug), 1.4 GB stayed | `container_logs_over_cap=1 container_logs_truncated=1`; `/var/lib/docker/containers` 1.4 GB to 76 MB; `rpg-docker-proxy` still up and logging |
+| Runner entries removed | 380 | 10 |
+| Runner pause | `cuvara-vm-1` stopped 10:07:12Z, started 10:08:41Z | `cuvara-vm-1` paused by `ci-runner-gate` 11:31:21Z, active again 11:36:10Z; no job was running |
+| Running tags kept | test-cloud `c4919b92` (gateway, game server), `dev`, `cuvara-dev` | `c4919b92` (gateway, game server) |
+| Rollback tags kept | `2a073cff` (gateway, game server) | `2a073cff` (gateway, game server) |
+| Exit | rc 0, `step_failures=0` | rc 0, `step_failures=0` |
+
+Window 2 summary line:
+`mode=apply held=0 use_before=88% use_after=77% avail_before=5.9G avail_after=11.0G build_cache_records=64
+images_removed=11 images_rm_failed=0 images_kept_in_use=1 images_kept_newest=6 images_kept_young=0
+images_kept_other_tags=3 images_step_skipped=0 rootless_daemons=1 runners_idle=3 runners_busy=0
+runner_entries_removed=380 runner_entries_skipped=0 runners_fenced=1 runner_restart_failed=0 hold_expired=0
+step_failures=0 journal_max=200M images_kept_rollback=1 buildx_builders=2 container_logs_over_cap=0
+container_logs_truncated=0`
+
+Window 3 summary line:
+`mode=apply held=0 use_before=77% use_after=75% avail_before=11.0G avail_after=12.3G build_cache_records=44
+images_removed=0 images_rm_failed=0 images_kept_in_use=1 images_kept_newest=6 images_kept_young=0
+images_kept_other_tags=3 images_step_skipped=0 rootless_daemons=1 runners_idle=3 runners_busy=0
+runner_entries_removed=10 runner_entries_skipped=0 runners_fenced=1 runner_restart_failed=0 hold_expired=0
+step_failures=0 journal_max=200M images_kept_rollback=1 buildx_builders=2 container_logs_over_cap=1
+container_logs_truncated=1`
+
+The window 3 dry run printed `buildx_builders=0`: the buildx step runs only in `--apply`, like every prune step.
+
+Across both applies the root disk went from 5.85 GB to 13.18 GB free. Volumes stayed at 61 and containers at 41.
 
 No tenant data, backup or in-use volume is removed by the script or the installer.
 
@@ -91,8 +120,13 @@ No tenant data, backup or in-use volume is removed by the script or the installe
 | What | Start | End | Purpose |
 |---|---|---|---|
 | Temporary SSH ingress rule, window 1 | 08:27:30Z | 08:33:01Z | read-only measurement, no deploy hold |
-| Temporary SSH ingress rule, window 2 | `<start>` | `<end>` | apply |
-| Deploy hold, window 2 | `<hold start>` | `<hold end>` | apply |
+| Temporary SSH ingress rule, window 2 | 10:06:13Z | 10:09:25Z | apply |
+| Temporary SSH ingress rule, window 2 (reopened) | 10:10Z | 10:10:46Z | one read-only runner check |
+| Deploy hold, window 2 | 10:06:53Z | 10:08:22Z | install and apply |
+| Temporary SSH ingress rule, window 3 | 11:17:24Z | 11:37:32Z | reinstall with the log-cap fix, dry run, apply |
+| Deploy hold, window 3 | 11:31:11Z | 11:35:49Z | install, dry run and apply |
+
+Every temporary rule was revoked and checked gone at the end of its window.
 
 ## Limitations / follow-up
 
@@ -104,4 +138,7 @@ No tenant data, backup or in-use volume is removed by the script or the installe
   buildx and dangling prune only.
 - Unlinked tenant and scratch volumes are left untouched on purpose.
 - CI user caches (about 2.2 GB) are out of scope.
-- The system build cache kept 7-day-old records under the old prune. The cause is to be confirmed in the apply.
+- The system build cache keeps 24 records last used 7 days ago after both applies (44 records, 1.209 GB, 1.059 GB
+  private). 15 of them are shared with images in the containerd store, so they are freed only when that image goes.
+  The other 9 are not explained: the likely cause is that BuildKit keeps records that newer records depend on, but
+  this was not confirmed.
