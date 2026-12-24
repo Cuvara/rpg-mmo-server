@@ -218,6 +218,18 @@ class BurnInAnalyzeTests(unittest.TestCase):
         report = self.verdict("R2", "FAIL", 1)
         self.assertEqual([e["kind"] for e in report["events"]], ["disappeared", "reappeared"])
 
+    def test_disappeared_events_in_one_interval_are_sorted_by_name(self):
+        # Set order follows string hash randomisation; the output must not.
+        names = ["zeta", "alpha", "mu", "beta", "omega", "kappa", "delta", "sigma"]
+        template = self.rows[0]["containers"][0]
+        for hour, row in enumerate(self.rows):
+            if hour < 10:
+                row["containers"] += [dict(template, name=name, id=f"id-{name}", project="other")
+                                      for name in names]
+        _, report = self.run_report()
+        gone = [e["name"] for e in report["events"] if e["kind"] == "disappeared"]
+        self.assertEqual(gone, sorted(names))
+
     def test_docker_error_rows_preserve_container_state(self):
         original = copy.deepcopy(self.rows)
         for code in ("docker_ps", "docker_inspect"):

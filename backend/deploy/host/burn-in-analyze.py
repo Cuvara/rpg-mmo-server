@@ -209,7 +209,9 @@ def analyze(args, now=None):
         current = {c["name"]: c for c in row["containers"]}
         if previous_containers:
             prev_ts, old = previous_containers
-            for name in old.keys() - current.keys():
+            # Sorted: set order follows string hash randomisation, so the
+            # unsorted output differed between runs on the same input.
+            for name in sorted(old.keys() - current.keys()):
                 event("disappeared", name, prev_ts, when, old[name]["project"] in projects)
             for name, container in current.items():
                 scoped = container["project"] in projects
