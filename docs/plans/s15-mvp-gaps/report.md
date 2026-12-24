@@ -5,7 +5,7 @@ PENDING: integration QA PASS at 36e3ab05; gate, push, PR and CI follow this comm
 Candidate SHA: 36e3ab055e18c2b5fdd1153385e9068820fd0f54   (`git rev-parse HEAD` in the QA tree: 36e3ab055e18c2b5fdd1153385e9068820fd0f54 - equal)
 The spec named be0865197f7fee0ef000a86bc3dd72538e68a2d6; HEAD matched it at start. Per the session note the integrator then added one commit on the topic, `36e3ab05 docs(changelog): record G5 Unity churn readiness check NOT READY` (backend/CHANGELOG.md, one line), and QA ran at that HEAD.
 QA agent: claude   Implementers: cmd-roundtrip, capacity-g1-g6, g5-unity-churn (merged into feat/mvp/s15-mvp-gaps)
-Tree: C:/Workspaces/UnityIndie/s15-mvp-gaps-int-server (integration checkout, branch feat/mvp/s15-mvp-gaps)
+Tree: <workspace>/s15-mvp-gaps-int-server (integration checkout, branch feat/mvp/s15-mvp-gaps)
 
 ## Acceptance criteria
 | Task | Criterion | State | Evidence |
@@ -17,7 +17,7 @@ Tree: C:/Workspaces/UnityIndie/s15-mvp-gaps-int-server (integration checkout, br
 | g5-unity-churn | G5 verdict recorded with run id | PASS (NOT READY, no run id exists) | `backend/docs/measurements/2026-12-21-g5-unity-churn-prereg.md` section 14: NOT READY, R1-R3 not met, no cell started so no run id exists; G5 gap row in READINESS-GATES.md and G5b row in READINESS-REVIEW.md; CHANGELOG line added in 36e3ab05 |
 
 ## Checks
-`run-checks.py --repo server --repo-path . --tier fast --paths <changed gameserver-dotnet, integration_test, docs and analyzer paths>` (evidence `C:\Users\duycu\.local\state\rpg-factory\evidence\ee8bb0b032b6\runs\server-20261225T060111-26868-4b761132.json`):
+`run-checks.py --repo server --repo-path . --tier fast --paths <changed gameserver-dotnet, integration_test, docs and analyzer paths>` (evidence `<state>/evidence/ee8bb0b032b6/runs/server-20261225T060111-26868-4b761132.json`):
 | Tier | Check | State | Evidence |
 |---|---|---|---|
 | fast | server.gameserver-dotnet dotnet-build | PASS | exit 0 |
@@ -62,7 +62,7 @@ Fixed: none
 `git fetch origin`; `git merge-base --is-ancestor origin/develop HEAD` returned true, so the topic already contains the repo base (`origin/develop`, plan repos.base). No merge commit was made and the QA above stands for the candidate tree. The STALE fast check (`verify-test-counters`, stale only because of this untracked report) is re-run after the report commit.
 
 ## Gate
-Command: `factory-pipeline.py gate C:\Users\duycu\.claude\plans\s15-mvp-gaps.plan.json`   Result: recorded in the final report sent to the run lead (this file is committed before the gate runs).
+Command: `factory-pipeline.py gate <plans>/s15-mvp-gaps.plan.json`   Result: recorded in the final report sent to the run lead (this file is committed before the gate runs).
 
 ## PR
 - URL: opened after the gate is READY_FOR_PR; recorded in the final report sent to the run lead.
