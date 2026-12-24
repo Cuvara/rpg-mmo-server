@@ -1,0 +1,4 @@
+Host: READY (no registered tenants; tenant watch not required)
+CHECK_RC=0
+{"ready":true,"registered_tenants":0,"tenant_watch_running":true,"reason":"no registered tenants; tenant watch not required"}
+CHECK_JSON_RC=0

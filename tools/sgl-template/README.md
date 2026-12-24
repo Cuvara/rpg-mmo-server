@@ -104,7 +104,7 @@ The last line is `export_test: N passed, M failed[, dotnet-test NOT_RUN]`. The e
    `bash tools/sgl-template/export.sh /tmp/sgl-<contract>-<sha> --ref <ref>`.
 2. Hand over the folder (archive or a release asset). The customer copies it into their Unity project root as
    described in `SglTools/README.md` and removes any `com.rpgmmo.shared-gamelogic` git URL from `manifest.json`.
-3. Name each export with the contract version and the engine commit (for example `contract 0.2, engine <short sha>`).
+3. Name each export with the contract version and the engine commit (for example `contract 0.3, engine <short sha>`).
 
 ## How engine updates reach customers
 
@@ -143,7 +143,7 @@ After you take an engine drop that changes the contract, replace `engine-contrac
 
 ```
 # Engine contract this SGL targets (ADR 0002 section 1). Written by the sgl-template exporter.
-contract=0.2
+contract=0.3
 engine_commit=<40-hex commit of the exported ref>
 ```
 
@@ -153,7 +153,8 @@ engine_commit=<40-hex commit of the exported ref>
   contract (ADR-35): the engine reaches game rules only through `Shared.GameLogic.EngineHooks`, and the tests in
   `backend/gameserver-dotnet/GameServer.Tests/Contract/` (compat check and stub gate) enforce it. Bump
   `engine-contract-version` when the contract changes: MINOR for an additive change (a new hook or frozen member), MAJOR
-  for a removed or changed one. The value of `engine-contract.txt` in a customer's project is the contract their SGL was
+  for a removed or changed one. 0.3 adds the customer command hook `CommandHooks`, its value types (`CommandContext`,
+  `CommandReply`, `CommandOutcome`) and the customer opcode range constants in `GameplayOpcodes` (ADR-36). The value of `engine-contract.txt` in a customer's project is the contract their SGL was
   exported against.
 - `SglTools/sgl-identity.py` also reads it (default source of `SglIdentity.EngineContract`, see "SGL content id"), so
   the customer's `--write` and `--check` need this file next to the script. Only the `contract=` line is used.
@@ -165,7 +166,7 @@ engine_commit=<40-hex commit of the exported ref>
 The customer owns the rule bodies. The engine is compiled against the customer's SGL, so these are the limits:
 
 - **May edit:** every rule body. That means the hook bodies in `Shared.GameLogic/EngineHooks/` (`CombatHooks`,
-  `StatusHooks`, `TuningHooks`, `ContentHooks`), the rule code they call (`GameConstants`, `CombatLogic`,
+  `StatusHooks`, `TuningHooks`, `ContentHooks`, `CommandHooks`), the rule code they call (`GameConstants`, `CombatLogic`,
   `AbilityLogic`, `HitboxHistory`, `StatusSet`, `ContentValidation`, `EconomyLevels`, `MapGeometryValidation`), and the
   values of `GameConstants`, except what `DefaultTickRate` means (below).
 - **May not change:** the names, signatures and parameter modifiers (`in`, `ref`, `out`) of the hooks, and the shapes of

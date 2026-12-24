@@ -1,0 +1,6 @@
+Probing DRILL alert-vm: control-plane host (cloud test VM), recovered (tcp, 1 attempt(s))
+Attempt 1/1: reachable (tcp)
+Result: UP; transition: recovered; drill: no; messages sent: 1
+REDACTION_CHECKS={"address_absent": true, "target_absent": true, "token_absent": true, "webhook_absent": true}
+DELIVERIES=[{"message_id": "1584958528374710384", "status": 200}]
+WRAPPER_RC=0

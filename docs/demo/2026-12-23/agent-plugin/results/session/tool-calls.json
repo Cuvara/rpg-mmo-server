@@ -1,0 +1,153 @@
+{
+  "schema": "cuvara.sample-session-tool-calls/1",
+  "note": "cuvara_* results come from the Prism contract mock behind the offline-eval proxy; some payloads are generated schema data.",
+  "calls": [
+    {
+      "turn": 1,
+      "tool": "Skill",
+      "input": {
+        "skill": "cuvara:cuvara"
+      },
+      "result": "Launching skill: cuvara:cuvara",
+      "is_error": false
+    },
+    {
+      "turn": 1,
+      "tool": "Bash",
+      "input": {
+        "command": "node \"<plugin-dir>/skills/cuvara/scripts/detect-project.mjs\" \"<project>\" --installed \"cuvara\" --request '<user request>'"
+      },
+      "result": "{\n  \"schema\": \"cuvara.detect-project/1\",\n  \"project\": {\n    \"root\": \"<project>\",\n    \"unity\": \"6000.0.40f1\"\n  },\n  \"pins\": {\n    \"plugin\": \"0.1.0\",\n    \"mcp\": \"@cuvara/mcp@0.1.0\"\n  },\n  \"packages\": {\n    \"com.cuvara.netcode\": {\n      \"status\": \"present\",\n      \"declared\": \"https://github.com/Cuvara/Netcode.git#v0.54.0\",\n      \"resolved\": {\n        \"version\": \"0.54.0\",\n        \"source\": \"git\",\n        \"depth\": 0,\n        \"hash\": \"1111111111111111111111111111111111111111\"\n      },\n      \"pin\": \"0.54.0\",\n      \"install\": \"https://github.com/Cuvara/Netcode.git#v0.54.0\",\n      \"drift\": null\n    },\n    \"com.cuvara.dots\": {\n      \"status\": \"absent\",\n      \"declared\": null,\n      \"resolved\": null,\n ",
+      "is_error": false,
+      "result_truncated": true
+    },
+    {
+      "turn": 2,
+      "tool": "ToolSearch",
+      "input": {
+        "query": "select:mcp__plugin_cuvara_cuvara__cuvara_whoami,mcp__plugin_cuvara_cuvara__cuvara_stacks_list,mcp__plugin_cuvara_cuvara__cuvara_stack_get,mcp__plugin_cuvara_cuvara__cuvara_logs,mcp__plugin_cuvara_cuvara__cuvara_releases_list,mcp__plugin_cuvara_cuvara__cuvara_build_create,mcp__plugin_cuvara_cuvara__cuvara_deploy,mcp__plugin_cuvara_cuvara__cuvara_rollback"
+      },
+      "result": "{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_whoami\"}{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_stacks_list\"}{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_stack_get\"}{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_logs\"}{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_releases_list\"}{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_build_create\"}{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_deploy\"}{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_rollback\"}",
+      "is_error": false
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_whoami",
+      "input": {},
+      "result": "{\"id\":\"<token-id>\",\"name\":\"sample-session\",\"kind\":\"agent\",\"preset\":\"agent-deploy\",\"tenant_ids\":[\"acme\"],\"scopes\":[\"read\",\"operate\"],\"created_at\":\"2026-12-23T07:00:00Z\",\"expires_at\":\"2027-01-22T07:00:00Z\",\"last_used_at\":null,\"revoked_at\":null,\"rate_limit_per_minute\":null}",
+      "is_error": false
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_stacks_list",
+      "input": {
+        "tenant_id": "acme"
+      },
+      "result": "{\"items\":[{\"id\":\"stk_01\",\"tenant_id\":\"acme\",\"type\":\"rpg-mmo\",\"display_name\":\"Acme RPG\",\"status\":\"pending\",\"health\":\"unknown\",\"endpoints\":null,\"deployed_game_logic\":null,\"created_at\":\"2026-12-08T07:00:00Z\",\"updated_at\":\"2026-12-08T07:00:00Z\"}],\"next_cursor\":null}",
+      "is_error": false
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_stack_get",
+      "input": {
+        "tenant_id": "acme",
+        "stack_id": "stk_01"
+      },
+      "result": "{\"id\":\"stk_01\",\"tenant_id\":\"acme\",\"type\":\"rpg-mmo\",\"display_name\":\"Acme RPG\",\"status\":\"running\",\"health\":\"ok\",\"endpoints\":{\"gateway\":{\"host\":\"<game-host>\",\"port\":20000,\"protocol\":\"tcp\"},\"nakama_http\":{\"host\":\"<game-host>\",\"port\":20008,\"scheme\":\"http\"},\"game_udp\":{\"host\":\"<game-host>\",\"port_start\":20002,\"port_end\":20002}},\"created_at\":\"2026-12-08T07:00:00Z\",\"deployed_game_logic\":{\"build_id\":\"bld_01\",\"sgl_tree_id\":\"9a8b7c6d5e4f30211203f4e5d6c7b8a990817263\",\"sgl_version\":\"0.8.0\",\"repository_commit\":\"3f2a9c1d5b7e4a6081c2d3e4f5a6b7c8d9e0f1a2\",\"content_hash\":\"7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730\",\"engine_version\":\"1.4.0\",\"released_at\":\"2026-12-08T09:33:30Z\"},\"updated_at",
+      "is_error": false,
+      "result_truncated": true
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_logs",
+      "input": {
+        "tenant_id": "acme",
+        "stack_id": "stk_01"
+      },
+      "result": "{\"stack_id\":\"stk_01\",\"since\":\"2019-08-24T14:15:22Z\",\"until\":\"2019-08-24T14:15:22Z\",\"services\":[\"gameserver\"],\"lines\":[{\"time\":\"2019-08-24T14:15:22Z\",\"service\":\"gameserver\",\"stream\":\"stdout\",\"line\":\"string\"}],\"line_count\":0,\"byte_count\":0,\"truncated\":true,\"redacted_count\":0,\"lines_truncated\":0,\"redaction\":\"applied\",\"next_until\":\"2019-08-24T14:15:22Z\"}",
+      "is_error": false
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_releases_list",
+      "input": {
+        "tenant_id": "acme",
+        "stack_id": "stk_01"
+      },
+      "result": "{\"items\":[{\"id\":\"rel_02\",\"tenant_id\":\"acme\",\"stack_id\":\"stk_01\",\"kind\":\"release\",\"build_id\":\"bld_02\",\"previous_build_id\":\"bld_01\",\"status\":\"failed\",\"automatic_rollback\":{\"outcome\":\"restored\",\"reason\":\"The health check did not pass before its deadline; the previous build was restored.\"},\"checks\":[{\"name\":\"health_check\",\"state\":\"failed\",\"started_at\":\"2026-12-08T10:03:00Z\",\"finished_at\":\"2026-12-08T10:08:00Z\",\"summary\":\"The game server health endpoint did not answer before the deadline.\"}],\"requester_id\":\"principal_01\",\"operation_id\":\"op_08\",\"error\":{\"type\":\"urn:hosting-platform:problem:release-checks-failed\",\"title\":\"Release checks failed\",\"status\":500,\"detail\":\"A release check failed and the ",
+      "is_error": false,
+      "result_truncated": true
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_build_create",
+      "input": {
+        "tenant_id": "acme",
+        "ref": "main"
+      },
+      "result": "{\"build_id\":\"bld_mvvlrmuxr\",\"created_at\":\"1906-08-30T04:55:07.0Z\",\"error\":null,\"id\":\"op_d150d0\",\"kind\":\"provision\",\"release_id\":\"rel_zr3gij\",\"stack_id\":null,\"status\":\"failed\",\"tenant_id\":\"38jm-bz4xpfkoz8ygf\",\"updated_at\":\"1924-05-07T10:23:24.0Z\"}",
+      "is_error": false
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_deploy",
+      "input": {
+        "tenant_id": "acme",
+        "stack_id": "stk_01",
+        "build_id": "bld_01"
+      },
+      "result": "{\"status\":\"confirmation_required\",\"tool\":\"cuvara_deploy\",\"target\":{\"stack_id\":\"stk_01\"},\"effect\":\"Deploys build bld_01 onto stack stk_01 of tenant acme. It stops the game server gracefully, starts the new image and runs health, registry, join and identity checks. Every player on the stack is disconnected; the release does not wait for players to leave. If a check fails the previous image is restored. No game-state backup is taken.\",\"confirm_value\":\"stk_01\"}",
+      "is_error": false
+    },
+    {
+      "turn": 2,
+      "tool": "cuvara_rollback",
+      "input": {
+        "tenant_id": "acme",
+        "stack_id": "stk_01"
+      },
+      "result": "{\"status\":\"confirmation_required\",\"tool\":\"cuvara_rollback\",\"target\":{\"stack_id\":\"stk_01\"},\"effect\":\"Rolls stack stk_01 of tenant acme back to the build of its previous successful release. A rollback runs the same stop, start and checks as a release: every player on the stack is disconnected. v0 has no migration detection or game-state backup.\",\"confirm_value\":\"stk_01\"}",
+      "is_error": false
+    },
+    {
+      "turn": 3,
+      "tool": "cuvara_rollback",
+      "input": {
+        "tenant_id": "acme",
+        "stack_id": "stk_01",
+        "confirm": "stk_01"
+      },
+      "result": "{\"status\":\"declined\",\"tool\":\"cuvara_rollback\",\"target\":{\"stack_id\":\"stk_01\"},\"reason\":\"the user answered cancel to the confirmation request.\"}",
+      "is_error": false
+    },
+    {
+      "turn": 4,
+      "tool": "cuvara_rollback",
+      "input": {
+        "tenant_id": "acme",
+        "stack_id": "stk_01",
+        "confirm": "stk_01"
+      },
+      "result": "{\"build_id\":\"bld_mvvlrmuxr\",\"created_at\":\"1906-08-30T04:55:07.0Z\",\"error\":null,\"id\":\"op_d150d0\",\"kind\":\"provision\",\"release_id\":\"rel_zr3gij\",\"stack_id\":null,\"status\":\"failed\",\"tenant_id\":\"38jm-bz4xpfkoz8ygf\",\"updated_at\":\"1924-05-07T10:23:24.0Z\"}",
+      "is_error": false
+    },
+    {
+      "turn": 4,
+      "tool": "ToolSearch",
+      "input": {
+        "query": "select:mcp__plugin_cuvara_cuvara__cuvara_operation_get"
+      },
+      "result": "{\"type\":\"tool_reference\",\"tool_name\":\"mcp__plugin_cuvara_cuvara__cuvara_operation_get\"}",
+      "is_error": false
+    },
+    {
+      "turn": 4,
+      "tool": "cuvara_operation_get",
+      "input": {
+        "operation_id": "op_d150d0"
+      },
+      "result": "{\"id\":\"op_01\",\"tenant_id\":\"acme\",\"kind\":\"provision\",\"status\":\"succeeded\",\"stack_id\":\"stk_01\",\"build_id\":null,\"release_id\":null,\"created_at\":\"2026-12-08T07:00:00Z\",\"updated_at\":\"2026-12-08T07:01:00Z\",\"error\":null}",
+      "is_error": false
+    }
+  ]
+}

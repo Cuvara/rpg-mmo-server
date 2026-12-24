@@ -1,0 +1,158 @@
+DRYRUN_START 2026-12-23T03:14:26.759Z
+[tenant-restore] tenant bkrestore; containers rpgt-bkrestore-postgres, rpgt-bkrestore-postgres-game, rpgt-bkrestore-redis; offsite <offsite>/rpg-mmo/test-cloud/tenants/bkrestore; set 20261223T030746Z
+[tenant-restore] DRY RUN: no Docker calls, downloads, decryption or writes.
+1. Lock tenant state; require all three data containers running and healthy.
+2. Count player_states, non-system Nakama users and non-bootstrap Redis keys; refuse existing data (use --force to replace it).
+3. Download/verify/decrypt via: bash /home/ubuntu/rpg-mmo-server/backend/deploy/db/offsite-restore.sh --set 20261223T030746Z --identity /dev/shm/rrdrill/identity --dir /dev/shm/rrdrill/set (without --yes).
+4. Require meta, gamestate and Redis files; stop this tenant's nakama, gateway and gameserver-dotnet; recheck data.
+5. bash db/restore.sh --file <verified-meta-dump> --db meta --yes (META_CONTAINER=rpgt-bkrestore-postgres).
+6. bash db/restore.sh --file <verified-gamestate-dump> --db gamestate --yes (GAME_CONTAINER=rpgt-bkrestore-postgres-game).
+7. bash db/redis-restore.sh --file <verified-redis-rdb> --mode live --yes (REDIS_CONTAINER=rpgt-bkrestore-redis).
+8. Print counts; reapply postgres-game-roles; restart writers; remove any wrapper-created work directory; remind the operator to check registry TTLs and run the tenant smoke test.
+[tenant-restore] PLAN_COMPLETE tenant=bkrestore; pass --apply to act.
+RTO_START 2026-12-23T03:14:26.820Z
+[tenant-restore] tenant bkrestore; containers rpgt-bkrestore-postgres, rpgt-bkrestore-postgres-game, rpgt-bkrestore-redis; offsite <offsite>/rpg-mmo/test-cloud/tenants/bkrestore; set 20261223T030746Z
+[tenant-restore] counts: gamestate.player_states=0 meta.users_without_system=0 redis.keys=5 redis.data_keys=0
+[tenant-restore] work directory (plaintext; remove after verification): /dev/shm/rrdrill/set
+[offsite-restore] set: <offsite>/rpg-mmo/test-cloud/tenants/bkrestore/20261223T030746Z/
+[offsite-restore] out: /dev/shm/rrdrill/set
+[offsite-restore] manifest: 3 file(s), git_sha=fe029dd4cba450170b63102b1afff2760839e8bb
+[offsite-restore]   verified: meta-20261223T030647Z.dump.age (17968843 bytes, sha256 ok)
+[offsite-restore]   verified: gamestate-20261223T030650Z.dump.age (196812670 bytes, sha256 ok)
+[offsite-restore]   verified: redis-20261223T030745Z.rdb.age (3931 bytes, sha256 ok)
+[offsite-restore]   decrypted: meta-20261223T030647Z.dump (17961243 bytes)
+[offsite-restore]   decrypted: gamestate-20261223T030650Z.dump (196761422 bytes)
+[offsite-restore]   decrypted: redis-20261223T030745Z.rdb (715 bytes)
+[offsite-restore] restore commands (meta, gamestate, redis):
+  /home/ubuntu/rpg-mmo-server/backend/deploy/db/restore.sh --file /dev/shm/rrdrill/set/meta-20261223T030647Z.dump --db meta --yes
+  /home/ubuntu/rpg-mmo-server/backend/deploy/db/restore.sh --file /dev/shm/rrdrill/set/gamestate-20261223T030650Z.dump --db gamestate --yes
+  /home/ubuntu/rpg-mmo-server/backend/deploy/db/redis-restore.sh --file /dev/shm/rrdrill/set/redis-20261223T030745Z.rdb --mode live --yes
+[offsite-restore] not run: pass --yes (DESTRUCTIVE: replaces the live databases)
+[offsite-restore] decrypted dumps stay in /dev/shm/rrdrill/set; delete it when done
+ Container rpgt-bkrestore-gameserver Stopping 
+ Container rpgt-bkrestore-nakama Stopping 
+ Container rpgt-bkrestore-gateway Stopping 
+ Container rpgt-bkrestore-gateway Stopped 
+ Container rpgt-bkrestore-nakama Stopped 
+ Container rpgt-bkrestore-gameserver Stopped 
+[tenant-restore] counts: gamestate.player_states=0 meta.users_without_system=0 redis.keys=3 redis.data_keys=0
+[tenant-restore] restoring verified set 20261223T030746Z (writers stopped).
+[restore] TARGET IS THE LIVE 'meta' DATABASE ('nakama' in rpgt-bkrestore-postgres).
+[restore] Existing objects in it will be DROPPED and replaced by the archive.
+[restore] archive: /dev/shm/rrdrill/set/meta-20261223T030647Z.dump (18M)
+[restore] staging archive into rpgt-bkrestore-postgres:/tmp/rpg-restore-818411.dump
+[restore] restoring into 'nakama' (jobs=2)
+[restore] restore complete; table row counts in 'nakama':
+        table         | approx_rows 
+----------------------+-------------
+ storage              |       84000
+ users                |       14001
+ migration_info       |          19
+ leaderboard          |           1
+ setting              |           1
+ console_acl_template |           0
+ console_audit_log    |           0
+ console_user         |           0
+ group_edge           |           0
+ groups               |           0
+ leaderboard_record   |           0
+ message              |           0
+ notification         |           0
+ purchase             |           0
+ subscription         |           0
+ user_device          |           0
+ user_edge            |           0
+ user_tombstone       |           0
+ users_notes          |           0
+ wallet_ledger        |           0
+(20 rows)
+
+[restore] done
+[restore] TARGET IS THE LIVE 'gamestate' DATABASE ('gamestate' in rpgt-bkrestore-postgres-game).
+[restore] Existing objects in it will be DROPPED and replaced by the archive.
+[restore] archive: /dev/shm/rrdrill/set/gamestate-20261223T030650Z.dump (188M)
+[restore] staging archive into rpgt-bkrestore-postgres-game:/tmp/rpg-restore-819054.dump
+[restore] restoring into 'gamestate' (jobs=2)
+[restore] restore complete; table row counts in 'gamestate':
+        table         | approx_rows 
+----------------------+-------------
+ item_grants          |     1680000
+ character_changesets |      840000
+ character_items      |      672000
+ economy_ops          |      280000
+ character_currencies |       84000
+ character_state      |       28000
+ player_states        |       14000
+ schema_migrations    |           4
+(8 rows)
+
+[restore] done
+[redis-restore] WARNING: about to REPLACE the dataset of 'rpgt-bkrestore-redis' (volume rpg-t-bkrestore_redis-data) with /dev/shm/rrdrill/set/redis-20261223T030745Z.rdb
+[redis-restore] sentinel written to the live dataset (must be gone after the restore)
+[redis-restore] stopping 'rpgt-bkrestore-redis'
+[redis-restore] wiping AOF + RDB on volume 'rpg-t-bkrestore_redis-data' and injecting the snapshot
+[redis-restore] seeding the AOF from the snapshot (temporary container, appendonly off)
+[redis-restore] snapshot contains 4 keys, 4 durable; rewriting AOF from it
+[redis-restore] AOF seeded
+[redis-restore] starting 'rpgt-bkrestore-redis'
+[redis-restore] restored: all 4 durable snapshot keys present; 4 keys live
+[redis-restore] sentinel gone -- the old dataset was replaced
+[redis-restore] restored dataset: 4 keys
+[redis-restore] key breakdown (by prefix):
+[redis-restore]     3  events:*
+[redis-restore]     1  servers:*
+[redis-restore] NOTE: sessions restored from the snapshot are stale — clients re-auth anyway.
+[redis-restore] NOTE: the server registry is only as good as the snapshot. Nothing in the
+[redis-restore]       running code re-registers a game server today (DISASTER-RECOVERY.md
+[redis-restore]       G1), so if the snapshot predates the live servers you must re-register
+[redis-restore]       by hand. Verify with:
+[redis-restore]       docker exec rpgt-bkrestore-redis redis-cli --scan --pattern 'servers:*'
+[redis-restore] done
+[tenant-restore] counts: gamestate.player_states=14000 meta.users_without_system=14000 redis.keys=4 redis.data_keys=0
+ Container rpg-t-bkrestore-postgres-game-roles-run-1733c216159f Creating 
+ Container rpg-t-bkrestore-postgres-game-roles-run-1733c216159f Created 
+DSN shape: postgres://gamestate:<password>@<host>:5432/gamestate?sslmode=...
+Store the completed DSN in cuvara's game-db-url Secret; never commit it.
+ Container rpgt-bkrestore-nakama Starting 
+ Container rpgt-bkrestore-gameserver Starting 
+ Container rpgt-bkrestore-gateway Starting 
+ Container rpgt-bkrestore-gameserver Started 
+ Container rpgt-bkrestore-nakama Started 
+ Container rpgt-bkrestore-gateway Started 
+[tenant-restore] After Redis restore: verify servers:id:* re-register within ~5s with TTL 1..15; map indexes have no TTL. Clients re-authenticate. See DISASTER-RECOVERY.md, After any Redis restore.
+[tenant-restore] Run tenant status and smoke next; remove any --dir work directory and temporary age identity after verification. This completion line does not mean smoke PASS.
+RESTORE_COMPLETE tenant=bkrestore set=20261223T030746Z elapsed_seconds=125
+APPLY_END 2026-12-23T03:16:31.782Z exit=0
+work_dir_bytes 429509467
+IDENTITY_SHREDDED 2026-12-23T03:16:31.788Z
+WORKDIR_REMOVED 2026-12-23T03:16:32.777Z
+dbsize 5
+servers:id:gs-dotnet-map_01 type=hash ttl=15
+servers:map:map_01 type=set ttl=-1
+checks tenant=bkrestore time=2026-12-23T03:16:38.840Z
+game.player_states 14000 5476c699a59070ecd0104eb2e61fa74c
+game.character_state 28000 46e08f8cbfd1600f07c5a23f71143c6a
+game.character_items 672000 942fecce766cfbbce3204f08b966c57e
+game.character_currencies 84000 11b2c0eb70606fc2cdf25ec7704968c1
+game.item_grants 1680000 713cb871397535a5d9b6b175367e03c6
+game.character_changesets 840000 6c68c3e11108e92548a779634c279b01
+game.economy_ops 280000 8a700bcafea990b028484132b681dbd6
+meta.users_nonsystem 14000 fd0ad3f3a22b86506d388daf4132fe58
+meta.storage 84000 0e4bcbe150ebb8d70be5f08c4c35c075
+game.db_bytes 1286967779
+meta.db_bytes 99463651
+done time=2026-12-23T03:18:53.228Z
+SMOKE_START 2026-12-23T03:18:53.230Z
+--- smoke test summary ---
+PASS  nakama_health               9ms  https://127.0.0.1:20108/healthcheck
+PASS  device_auth                35ms  device_id=smoketest-68bd95ca47028f8b
+PASS  gateway_token_rpc           2ms  user_id=d9bb9469-4032-4073-9ba4-a63675edeb31
+PASS  gateway_auth               11ms  gateway=tcp map=map_01 server=:20102 (kcp)
+PASS  gameserver_join           1.27s  snapshots=15 (keyframes=1 deltas=14) final_x=5.45 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              5ms  user=d9bb9469-4032-4073-9ba4-a63675edeb31 username=WwIlOZoNLM devices=1
+PASS  nakama_profile              3ms  player/profile level=1 display_name=WwIlOZoNLM
+PASS  gamestate_migrations       15ms  version=4 (004_economy_ops) applied=2026-12-22T17:19:40Z
+PASS  gamestate_player_row        9ms  map=map_01 x=5.5303 y=0.0000 hp=99/100 updated_at=2026-12-23T03:18:58Z (1 polls)
+PASS  gamestate_reload        33.149s  respawned at x=5.5303 y=0.0000 from persisted x=5.5303 y=0.0000 (waited 33s for hold)
+SMOKE=PASS
+SMOKE_END 2026-12-23T03:19:31.541Z exit=0

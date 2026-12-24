@@ -1,0 +1,16 @@
+2026-12-22T17:21:45.925Z
+Created symlink /etc/systemd/system/timers.target.wants/rpg-tenant-backup.timer → /etc/systemd/system/rpg-tenant-backup.timer.
+enable_exit=0
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Wed 2026-12-23 04:52:23 UTC  11h -         - rpg-tenant-backup.timer rpg-tenant-backup.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+NextElapseUSecRealtime=Wed 2026-12-23 04:52:23 UTC
+LastTriggerUSec=
+ActiveState=active
+UnitFileState=enabled
+Result=success
+ExecMainStartTimestamp=
+ActiveState=inactive
+1

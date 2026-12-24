@@ -1,0 +1,6 @@
+{"action": "clear", "time": "2026-12-23T05:51:29.778680+00:00", "path": "/var/lib/rpg-deploy-control/deploy-hold", "owner": "backup-launch-host", "task": "s8-k3-eng-gaps/backup-launch-host", "absent": true}
+clear_exit=0
+absent /var/lib/rpg-deploy-control/deploy-hold
+absent /home/gha-runner/deploy-hold
+drill_dir_removed
+2026-12-23T05:51:29.810Z

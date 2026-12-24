@@ -1,0 +1,17 @@
++ docker compose -p rpg-t-bklaunch -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/rpg-mmo-server/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/rpg-mmo-server/backend/deploy/tenant/compose.logs.yml -f /home/ubuntu/rpg-mmo-server/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/bklaunch.env --profile realtime ps --all --format \{\{.Service\}\}\\t\{\{.State\}\}\\t\{\{.Health\}\}
+TENANT bklaunch PROJECT rpg-t-bklaunch
+Tier: starter
+TLS: on
+Watch: on
+Certificate SHA-256 fingerprint: 5B:BC:5B:1E:79:D8:78:DE:EF:25:FA:D5:F5:08:B8:9A:98:24:D6:81:DC:44:95:5E:85:9F:F9:89:42:B9:FD:C5
+Public host: 
+gateway_tcp: tcp :20000
+game_udp: udp :20002
+nakama_http: tcp :20008 (https)
+postgres-game-roles	exited	
+gameserver-dotnet	running	
+gateway	running	
+nakama	running	healthy
+postgres	running	healthy
+postgres-game	running	healthy
+redis	running	healthy
