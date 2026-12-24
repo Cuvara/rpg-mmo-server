@@ -186,6 +186,26 @@ Run the disable commands before `./stack.sh down`: `stack.sh` names only the
 network was not tested. `./stack.sh health` does not look at monitoring; a stack with
 monitoring on or off reads the same five OK lines.
 
+**`rpg-lgtm` unhealthy means a bundled component died.** The container healthcheck
+requires both Grafana (`http://localhost:3000/api/health`) and Prometheus
+(`http://localhost:9090/-/ready`), probed with `curl`. The image bundles Grafana,
+Prometheus, Loki and the OTLP collector in one container, so one dead component turns the
+container `unhealthy`. This was seen on 2026-12-23: the root disk filled, Prometheus died,
+and metrics were lost for about 7 hours because the old check probed Grafana only and the
+container stayed `healthy`.
+
+Recovery (no volume removal, no config change):
+
+```bash
+df -h /                                   # free disk first if the root filesystem is full (see Disk hygiene)
+docker restart rpg-lgtm                   # plain restart; keeps the lgtm-data volume
+docker inspect --format '{{.State.Health.Status}}' rpg-lgtm   # expect "healthy" after the start period
+docker exec rpg-lgtm curl -fsS http://localhost:3000/api/health
+docker exec rpg-lgtm curl -fsS http://localhost:9090/-/ready
+```
+
+Both probes must succeed. A restart on a full disk fails again, so free space first.
+
 ## 1. Provider firewall first
 
 Create the security group / cloud firewall **before** the first `up`, from the table
