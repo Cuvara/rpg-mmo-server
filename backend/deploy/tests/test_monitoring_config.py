@@ -34,6 +34,58 @@ class MonitoringConfigTests(unittest.TestCase):
         self.assertIn("gameserver-data",
                       override["services"]["gameserver-dotnet-map02"]["networks"])
 
+    def test_lgtm_healthcheck_requires_grafana_and_prometheus(self):
+        check = load(DEPLOY / "docker-compose.yml")["services"]["lgtm"]["healthcheck"]
+        self.assertEqual(check["interval"], "10s")
+        self.assertEqual(check["timeout"], "5s")
+        self.assertEqual(check["retries"], 12)
+        self.assertEqual(check["start_period"], "30s")
+        test = check["test"]
+        self.assertEqual(test[0], "CMD-SHELL")
+        self.assertEqual(len(test), 2)
+        command = test[1]
+        grafana = "curl -fsS http://localhost:3000/api/health"
+        prometheus = "curl -fsS http://localhost:9090/-/ready"
+        self.assertIn(grafana, command)
+        self.assertIn(prometheus, command)
+        self.assertNotIn("wget", command)
+        # Probes are joined with && so either failure fails the check.
+        self.assertRegex(command, r"3000/api/health[^&|;]*&&\s*curl[^|;]*9090/-/ready")
+        self.assertNotIn(";", command)
+
+    def test_lgtm_healthcheck_exit_status_follows_each_probe(self):
+        sh = shutil.which("sh")
+        if os.name == "nt":
+            sh = next((str(p) for p in (
+                Path(r"C:\Program Files\Git\usr\bin\sh.exe"),
+                Path(r"C:\Program Files\Git\bin\sh.exe"),
+            ) if p.is_file()), None)
+        if not sh:
+            self.skipTest("POSIX sh unavailable")
+        command = load(DEPLOY / "docker-compose.yml")["services"]["lgtm"]["healthcheck"]["test"][1]
+        cases = (("none", 0), ("3000", 1), ("9090", 1), ("both", 1))
+        with tempfile.TemporaryDirectory() as directory:
+            shim = Path(directory)
+            # The fake curl exits 22 when the URL contains the chosen port marker.
+            (shim / "curl").write_text(
+                '#!/bin/sh\n'
+                'for a in "$@"; do\n'
+                '  case "$a" in\n'
+                '    *:3000/*) case ",$FAIL," in *,3000,*|*,both,*) exit 22;; esac;;\n'
+                '    *:9090/*) case ",$FAIL," in *,9090,*|*,both,*) exit 22;; esac;;\n'
+                '  esac\n'
+                'done\n'
+                'exit 0\n', encoding="utf-8", newline="\n")
+            (shim / "curl").chmod(0o755)
+            for fail, expected in cases:
+                with self.subTest(fail=fail):
+                    env = dict(os.environ, FAIL=fail,
+                               PATH=str(shim) + os.pathsep + os.environ.get("PATH", ""))
+                    result = subprocess.run([sh, "-c", command], env=env,
+                                            capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode != 0, bool(expected),
+                                     result.stdout + result.stderr)
+
     def test_map02_is_discovered_without_a_static_target(self):
         config = load(DEPLOY / "monitoring/prometheus.yaml")
         job = next(j for j in config["scrape_configs"] if j["job_name"] == "gameserver-map02")

@@ -1037,7 +1037,14 @@ services:
       - lgtm-data:/data
     healthcheck:
       # The image ships curl but no wget.
-      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/health >/dev/null || exit 1"]
+      #
+      # Both probes are required: the container is healthy only while Grafana
+      # AND the bundled Prometheus answer. On 2026-12-23 Prometheus died when the
+      # test VM root disk filled while Grafana kept answering, so a Grafana-only
+      # check kept the container "healthy" and metrics were lost for 7 hours.
+      # An unhealthy rpg-lgtm now means a dead component; see
+      # docs/RUNBOOK-CLOUD-VM.md for the restart step.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/health >/dev/null && curl -fsS http://localhost:9090/-/ready >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
