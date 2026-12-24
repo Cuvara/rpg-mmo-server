@@ -172,7 +172,7 @@ Gate-by-gate review of this file for the concierge pilot (draft: verdict per gat
 
 K3 readiness review for the public self-service launch (2026-12-22, signed CONDITIONAL GO: launch only when C3, C4, C5, C7, C8/H9, H10, H11 are PASS; owner items still open: domain/DNS, lawyer documents 9.1-9.3, Paddle production account, second age recipient; no gate row or value changes here): [READINESS-REVIEW.md](READINESS-REVIEW.md#part-k3-readiness-review-for-the-public-self-service-launch).
 
-Operational evidence, not a gate (no gate row or value changes): the seven-day burn-in R8 of the manual stack `rpg-mmo-meta` (`burnin-20261217`), shortened by owner decision to 97 h of 168 h, analyzer verdict PASS for that window, not the seven-day result until its addendum: [measurements/2026-12-17-burn-in.md](measurements/2026-12-17-burn-in.md) section 9, summary in READINESS-REVIEW section 4.7.
+Operational evidence, not a gate (no gate row or value changes): the seven-day burn-in R8 of the manual stack `rpg-mmo-meta` (`burnin-20261217`). Phase 2 ran early on 2026-12-21 (analyzer PASS for 97 h of 168 h). The addendum ran on 2026-12-24 over the full 168 h: **verdict FAIL on R2** (5 unplanned in-scope events, from other lanes' load on the shared VM and the disk-full incident of 2026-12-23), R1, R3, R4 and R5 PASS. The claim of seven days with no unplanned restart is not met: [measurements/2026-12-17-burn-in.md](measurements/2026-12-17-burn-in.md) section 9.10, summary in READINESS-REVIEW section 4.7.
 
 ## 5. Proposed operating profile
 
