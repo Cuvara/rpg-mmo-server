@@ -127,11 +127,13 @@ Reading this table:
 
 **UNKNOWN, and the run that would close each:**
 
-- Memory and CPU of Nakama **under Nakama login load**. The G6 leg (table above) used
+- Memory and CPU of Nakama **under Nakama login load**. The first G6 leg (table above) used
   pre-signed JWTs, so Nakama and the meta Postgres were not on the login path and read flat. The
   gateway, Redis and game Postgres are now recorded under 25, 50 and 100 players, not beyond 100
-  (registry `capacity` 100), and not from many source addresses. Closing run: the G6 leg with
-  `-auth nakama`.
+  (registry `capacity` 100), and not from many source addresses. The `-auth nakama` runs now
+  exist (round 2, `g6n2-*`, and the 2026-12-23 reading) but neither recorded a Nakama memory or
+  CPU figure, so the footprint stays UNKNOWN. Closing run: a footprint sampler on the
+  `-auth nakama` leg (Nakama and meta Postgres container memory and CPU per cell).
 - Postgres size and write rate at N tenants' worth of players. No run. Closing run: a
   multi-hour loadtest with save-on-leave churn (the I4 churn harness) that samples
   `pg_database_size` and `pg_stat_database` (xact_commit, tup_inserted, tup_updated) on
@@ -156,14 +158,16 @@ Protobuf, `-movement cluster`, 300 enemies inside the AOI, enemy AI on, bots nev
 | **G1** base-tick p99 | `< 8.33 ms` (half of `1/SIM_CRITICAL_HZ`; **ASSUMPTION**, Gates G1 "Source") | **100**: p99 median 7.36 ms (6.57-7.90) | **125**: 9.37 ms (8.88-9.54), 3/3 runs fail | `i1-20261210-p100-r1..r3`, `i1-20261210-p125-r1..r3` (I1 §8). Corroborating single runs: `d1-20261209-r2-p100` 4.72 ms PASS, `d1-20261209-r2-p200` 21.64 ms FAIL | 1 vCPU / 256 MiB, cluster, 300 enemies |
 | **G1** base-tick p99 | `< 16.67 ms` (full `1/SIM_CRITICAL_HZ`) | **125**: 9.37 ms | **150**: 18.38 ms (16.94-19.13), 3/3 runs fail | `i1-20261210-p125-r1..r3`, `i1-20261210-p150-r1..r3` (I1 §8) | same |
 | **G1** on a dedicated server host (G1 A/B) | `< 8.33 ms` and `< 16.67 ms`, zero overruns in the window | the **highest level run** is **100**, not a last pass of a bracket: p99 4.59 ms (4.45-4.60) for current develop, 3/3 pass both thresholds; 25 and 50 players read 0.93 and 2.22 ms (`g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`) | **not found**: no level above 100 was run, no run failed either threshold (highest p99 of 33 runs 6.33 ms, no CPU limit, `g1ab-20261216-b-nocap-p100-r3`) | G1 A/B §5, §7.3. Images A (pre-hooks), C (hooks merge) and B (develop) read the same within the noise band at every level (`g1ab-20261216-{a,c,b}-p{025,050,100}-r1..r3`, 45 comparisons, 0 counted) | 1 vCPU / 256 MiB, cluster, 300 enemies, in-memory store, server host `c7i-flex.large` with nothing else running, generator on the shared test VM. Not a bracket and not a ceiling (ADR-7) |
-| **G1** at 0.5 and 2 vCPU on a dedicated server host (G1 CPU shapes retry) | `< 8.33 ms` and `< 16.67 ms`, zero sustained overruns | **UNKNOWN**: no level has three runs. Single runs: 0.5 vCPU / 256 MiB 25 players 0.95 ms and 50 players 2.25 ms, PASS / PASS (`g1csr-20261223-rv-cpu050-p025-r1`, `-p050-r1`); 2 vCPU / 512 MiB 100 players 7.14 ms, PASS / PASS (`g1csr-20261223-rv-cpu200-p100-r1`) | **UNKNOWN as a bracket.** 0.5 vCPU at 100 players fails both in its one run: 8.60 ms, 19 sustained overruns in 8 s, CFS-throttled in 15.8% of periods, quota-bound (`g1csr-20261223-rv-cpu050-p100-r1`); so the 0.5 vCPU first fail is at most 100 | Retry record §5.2, §6. Anchor 1 vCPU at 100: 4.93, 4.69 ms (`g1csr-20261223-rv-cpu100-p100-r1`, `-r2`), tie to the G1 A/B not evaluated | cluster, 300 enemies, in-memory store, server host `c7i-flex.large` with nothing else running, generator on the shared test VM. Not a bracket and not a ceiling (ADR-7) |
+| **G1** at 0.5 and 2 vCPU on a dedicated server host (G1 CPU shapes retry; **superseded by the third-attempt row below**) | `< 8.33 ms` and `< 16.67 ms`, zero sustained overruns | **UNKNOWN** in this attempt: no level has three runs. Single runs: 0.5 vCPU / 256 MiB 25 players 0.95 ms and 50 players 2.25 ms, PASS / PASS (`g1csr-20261223-rv-cpu050-p025-r1`, `-p050-r1`); 2 vCPU / 512 MiB 100 players 7.14 ms, PASS / PASS (`g1csr-20261223-rv-cpu200-p100-r1`) | **UNKNOWN as a bracket.** 0.5 vCPU at 100 players fails both in its one run: 8.60 ms, 19 sustained overruns in 8 s, CFS-throttled in 15.8% of periods, quota-bound (`g1csr-20261223-rv-cpu050-p100-r1`); so the 0.5 vCPU first fail is at most 100 | Retry record §5.2, §6. Anchor 1 vCPU at 100: 4.93, 4.69 ms (`g1csr-20261223-rv-cpu100-p100-r1`, `-r2`), tie to the G1 A/B not evaluated | cluster, 300 enemies, in-memory store, server host `c7i-flex.large` with nothing else running, generator on the shared test VM. Not a bracket and not a ceiling (ADR-7) |
+| **G1** at 0.5 and 2 vCPU on a dedicated server host (G1 CPU shapes third attempt) | `< 8.33 ms` and `< 16.67 ms`, zero sustained overruns | **2 vCPU / 512 MiB: 100** at 8.33 ms, p99 6.36-7.52 ms (`g1cs3-20261225-cpu200-p100-r1..r3`); at 16.67 ms also 100, but labelled **mixed** (one run with sustained overruns), p99 under 16.67 ms to 150 (9.77-9.91 ms). **0.5 vCPU / 256 MiB: INCONCLUSIVE as registered** (2 valid runs at 25 and 50 after rule (h) fired on a co-tenant-starved run); **75** only under the post-hoc Amendment A1 (`cpu050-p075-r1..r3` pass). **1 vCPU anchor at 100:** 4.85 ms median, tie evaluated and held (`cpu100-p100-r1..r3`) | **2 vCPU: 125** at 8.33 ms, p99 9.08-9.22 ms (`cpu200-p125-r1..r3`); at 16.67 ms 125 is labelled mixed, and 200 fails at 20.5-21.2 ms with sustained overruns. **0.5 vCPU: 100** only under A1: fails on sustained overruns, p99 5.30-7.35 ms, CFS-throttled 11.5-14.5% (`cpu050-p100-r1..r3`); no first fail under the as-registered reading | G1 CPU shapes third attempt record §5.4-5.5, §9. Run ids `g1cs3-20261225-*` (30 runs, 28 valid, 2 INVALID, 0 NOT RUN), pre-registered `f0c18490`, Amendment A1 `1f36dadf`, run on 2026-12-24 UTC | cluster, 300 enemies, server host `c7i-flex.large` with nothing else running, generator on the shared test VM, bots never attack. **A bracket per container shape (one dedicated 2-vCPU host, no combat), not a players-per-server ceiling (ADR-7)** |
 | **G1** sustained overruns | zero sustained at steady state | 25 and 50 read 0 in every window; 100 reads 0-2 per 60 s (isolated: 2, 0, 1) | 125 reads 2-6; 150 reads 14-21; 200 reads 71-83 (sustained) | I1 §8; counter proven live at 100+ (I1 §3.5, §8 "Zero sustained overruns") | same |
 | **G1** at 200 | — | — | **200** fails both thresholds: 24.05 ms (23.98-24.41); CFS throttled in 48.3% of periods (46.1-51.5%); **quota-bound** | `i1-20261210-p200-r1..r3` (I1 §5.2, §7.1) | same |
 | **G2** downstream, declared mix | `< 50 KB/s` per client at 25 players + 300 enemies | **25**: 28.4 KiB/s (28.3-29.2) = **29.0 KB/s**, PASS | not applicable at the declared mix | `i1-20261210-p025-r1..r3` (I1 §8); D1 `d1-20261209-r2-p025` 29.7 KiB/s. Owner decision 2026-12-14 (Gates G2 "Owner decision") | same; the declared mix |
 | **G2** beyond the declared mix | same threshold | 50 players: 38.5 KiB/s = 39.4 KB/s (numeric PASS, **outside the declared mix, not committed**) | **100**: 56.9 KiB/s = **58.3 KB/s** FAIL; 125: 68.4; 150: 77.1; 200: 91.3 KB/s | `i1-20261210-p050-r1..r3`, `i1-20261210-p100-r1..r3`, `p125`, `p150`, `p200` (I1 §8); D1 `d1-20261209-r2-p100` 57.6 KiB/s, `d1-20261209-r2-p200` 93.5 KiB/s | 300 enemies in every AOI |
 | **G3** snapshot delivery gap | `snapshot_cadence` max gap 250 ms; `snapshot_update_gap` 200 ms (policy, unvalidated) | **NOT SETTLED.** Server side only: no gap above 250 ms at 10 sealed bots for 3600 s (bot interval max 85.4 ms) | — | `soak-i3-cloudsoak-20261209T042551Z`, control `soak-i3-cloudctrl-20261209T041457Z` (I3 §5.1; §6). Rendered-client soak `20261023T071851Z-S09-i9fl` FAILED (4695 ms freeze, Gates G3). #473 not reproduced | G3 is **open**: it needs a rendered-client S09 on a quiet host. The I3 path was in-VPC only, **not a WAN or internet path** (I3 §3.4, §7). No players-per-container number from G3 |
 | **G5** reconnect inside the hold | 100% of attempts resume entity, position, hp | **Partly met.** 999/999 rejoins resumed the same entity at 25 Go bots; 0 leaks; hp/position continuity read 147-166 of 199-200 per cell (FAIL, harness issue) | — | I4 run ids: `churn-i4-c1-abrupt-20261209T125233Z`, `churn-i4-c2-graceful-20261209T130605Z`, `churn-i4-c3-abrupt-long-20261209T131939Z`, `churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z`, control `churn-i4-c0-ctrl-20261209T123944Z` (Gates G5 "Status") | AWS stack, develop `eea53a7`, TLS, sealed; 25 bots only. Open: #544, #545, #546 |
-| **G6** gateway auth p99 `< 100 ms` | `< 100 ms` for `result="ok"` | **100** (the highest level run): p99 3.67-4.91 ms in all twelve valid ramp and churn cells at 25, 50 and 100 | none reached | `g6-ramp-p{25,50,100}-r{1,2}-*`, `g6-churn-p{25,50,100}-r{1,2}-*` (G6 record §5.1, §7; first run ids `g6-ramp-p25-r1-20261215T214045Z`, last `g6-churn-p100-r2-20261215T223405Z`). Not a players-per-container limit: a gateway latency on this stack | gateway hop, TLS on, pre-signed JWTs, one source address, connection limiter disabled for the cells; 0.5 CPU / 128 MiB gateway. Nakama login, a WAN path and more than 100 players not measured |
+| **G6** gateway auth p99 `< 100 ms` | `< 100 ms` for `result="ok"` | **100** (the highest level run): p99 3.67-4.91 ms in all twelve valid ramp and churn cells at 25, 50 and 100 | none reached | `g6-ramp-p{25,50,100}-r{1,2}-*`, `g6-churn-p{25,50,100}-r{1,2}-*` (G6 record §5.1, §7; first run ids `g6-ramp-p25-r1-20261215T214045Z`, last `g6-churn-p100-r2-20261215T223405Z`). Not a players-per-container limit: a gateway latency on this stack | gateway hop, TLS on, pre-signed JWTs, one source address, connection limiter disabled for the cells; 0.5 CPU / 128 MiB gateway. Nakama login, a WAN path and more than 100 players not measured in this first run (Nakama login: see the next row) |
+| **G6** gateway auth p99 `< 100 ms` with Nakama-minted tokens (G6 Nakama login round 2) | `< 100 ms` for `result="ok"` | **100** (the highest level run): **PASS in 11 of 11 valid `nak-*` cells** at 25, 50 and 100; 1233 of 1233 `ok` observations in `le=0.1`, 0 non-`ok`, 0 auth failures; p99 4.50-9.27 ms; record outcome **RESULT** | none reached | `g6n2-*` (G6 Nakama login r2 record §5.2, §8). First valid 100-player pair: `g6n2-pre-ramp-p100-r1-20261224T190716Z` (control) and `g6n2-nak-ramp-p100-r1-20261224T190932Z`; churn rejoins 558 of 558. Pre-registered `f37323c4`, run on 2026-12-24 UTC | `-auth nakama` against a pre-signed control on a throwaway tenant. Host us+sy 62-87% in valid cells, 7 cells INVALID at 90-96%. **Not measured:** a WAN path, more than 100 players, returning-user login, many source addresses with the limiter on. The round-2 100-player control is INVALID (`pre-ramp-p100-r2`, host 90.0 and 92.5) |
 | **G7** memory `< 256 MiB` per pod | container limit 256 MiB | 200 players: working set 162 MiB, `docker stats` max 140 MiB, never OOM-killed | not reached | `i1-20261210-p200-r1..r3` (I1 §5.2; Gates G7) | 1 vCPU / 256 MiB, sealed, AI on |
 
 G4 (client frame time) is a client gate and does not depend on the server container.
@@ -478,8 +482,10 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
 - **Shared, burstable host (I1).** Co-tenants were idle background, measured and not controlled
   (I1 §5.3, §9). The dedicated host of 2026-12-16 removed them for one container (G1 A/B). Another day can differ; the `load1` drift flag in I1 §5.1 shows how little
   moves a host figure.
-- **One container shape.** Only 1 vCPU / 256 MiB was swept (I1 §3.8). Other CPU quotas are
-  UNKNOWN. Closing run: the I1 sweep repeated at another `GAMESERVER_CPU_LIMIT`.
+- **Few container shapes.** I1 swept 1 vCPU / 256 MiB (I1 §3.8). 2 vCPU / 512 MiB is bracketed
+  100 / 125 at 8.33 ms by the third attempt below and 0.5 vCPU / 256 MiB only under a post-hoc
+  amendment; CPU quotas above 2 vCPU are UNKNOWN. Closing run: the I1 sweep repeated at another
+  `GAMESERVER_CPU_LIMIT`.
   **Attempt 2026-12-23 (G1 CPU shapes record, sections 5-6): INCONCLUSIVE, host busy; no cell
   ran.** It was pre-registered for 0.5 vCPU / 256 MiB and 2 vCPU / 512 MiB with a 1-vCPU anchor
   at 100 players on the shared test VM, separate-host generator. The pre-run host gate (`us + sy`
@@ -511,7 +517,7 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
   Each is one dedicated 2-vCPU host, synthetic bots that never attack, no combat. 4, 8 and 16 vCPU
   stay **UNKNOWN**; 0.5 vCPU is UNKNOWN as a registered bracket.
 - **No sealing or GC share.** Neither has an arm that turns it off (I1 §9).
-- **Gateway and TLS hop not in the path of the I1 cells.** `-join direct` (I1 §8). The G6 leg (section 2.1, G6 row) covers the gateway with TLS on, separately and without Nakama login.
+- **Gateway and TLS hop not in the path of the I1 cells.** `-join direct` (I1 §8). The G6 leg (section 2.1, G6 row) covers the gateway with TLS on, separately, with pre-signed JWTs; the G6 Nakama login round 2 rows cover Nakama-minted tokens at 25-100 players.
 - **Max tick is a bucket bound** (I1 §9).
 - **The 8.33 ms threshold is an ASSUMPTION** (Gates G1 "Source").
 
@@ -543,7 +549,12 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
   2026-12-14T11:43Z, 09:39Z and 09:19Z). A WAN path, dungeon holds, map transfer, graceful
   churn under downlink faults and the Unity client's reconnect policy remain uncovered
   (Gates G5 "Gap").
-- **G6 auth gate: PASS on this stack** (section 2.1); Nakama login under load, the limiter-on path with many source addresses, a WAN path and more than 100 players remain unmeasured.
+- **G6 auth gate: PASS on this stack** (section 2.1). Nakama login under load is now read at 25-100
+  players ([g6-nakama-login-r2](measurements/2026-12-25-g6-nakama-login-r2.md), `g6n2-*`, RESULT,
+  gateway auth PASS in 11 of 11 valid cells). **Still open:** the round-2 100-player control
+  (INVALID, host 90.0 and 92.5), run-to-run spread at 25 and 100 players, a quiet host (22 of 23
+  unheld cells ran beside a `Runner.Worker`), returning-user login, many source addresses with the
+  limiter on, a WAN path, more than 100 players, and the Unity client's login path.
 
 ---
 
