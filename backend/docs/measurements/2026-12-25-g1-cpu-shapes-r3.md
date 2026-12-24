@@ -387,6 +387,281 @@ given a whole dedicated 2-vCPU host". In addition:
   is `FREE` and `ACTIVE` and both flags are true. No amount of money or credit is recorded anywhere.
 - The separate host is stopped at cleanup and verified `stopped`, never terminated.
 
+### 3.13 Amendment A1 (written during the pause at 21:15Z, after 17 runs, before any later run)
+
+**Post hoc, and stated as such.** Sections 3.1-3.12 above are unchanged. This amendment was decided by the task
+lead during a pause, **after** one run had been seen INVALID under stop rule 3.9 (h) at a level where the rule was
+not meant to bind. What had happened by then: 17 runs were done (16 valid); `g1cs3-20261225-cpu050-p025-r3` was
+INVALID only on the shared-VM idle rule (idle median 4.0%, below 5%) while the loadtest process used about 5% of the
+generator host. The generator was therefore not the cause: co-tenants on the shared VM were. Rule (h) was
+pre-registered for generator load at `cpu200` 150 and above (3.3 prediction), but as written it fired at 25 players
+and stops `cpu050` above 25.
+
+1. **Co-tenant-starved.** A run INVALID **only** on the shared-VM idle rule (no loadtest-CPU or steal reason, no
+   other invalid reason) **and** with the loadtest process CPU median at most **10% of the generator host** is
+   *co-tenant-starved*, not generator-bound. Under A1 it gets **one repeat** (the next free ordinal, for example
+   `r4`) and does **not** stop the shape's higher levels.
+2. **(h) proper is unchanged.** A run with loadtest CPU above 10%, or a steal reason, keeps 3.9 (h) exactly: not
+   repeated, higher levels not run.
+3. **Two readings, side by side.** `analyze.py` reports both in `summary.json` and in section 5:
+   - **As registered** (3.1-3.12 read literally; every run that rule (h) would not have started is excluded and
+     listed in `as_registered_excluded_runs`). **This is the primary outcome and is stated first.**
+   - **A1** (all runs, co-tenant-starved runs not counted as generator-bound), under `a1`.
+   Where both readings give the same bracket or verdict, the record says so; where they differ, both are stated
+   and the as-registered one is the one a reader should rely on.
+4. **Opt-in flag.** `driver.py a1-enable` switches the scheduling (`next`, `run`) to A1 and stores the switch and the
+   backfilled flag in `session-state.json`; the analyzer always computes both readings. The scheduling change takes
+   effect only from the next cell on.
+5. **What A1 cannot fix.** It is chosen after one INVALID was seen, so it could favour a reading that completes
+   `cpu050`. It does not remove the INVALID run or change its reasons, does not make the run valid, does not
+   relax any threshold or validity rule, and does not change the expected values or the predicted brackets. It
+   cannot show that a co-tenant-starved run would have read the same as a clean one, and its extra runs cost slot
+   time that the as-registered order would have spent on bracket extras and the closing anchor. Runs started after
+   this section are the only ones that A1 influenced.
+
 ## 4. Session facts
 
-*(added after the session)*
+All times UTC, 2026-12-24 (the record's date label, 2026-12-25, is the local date of the run ids). Raw evidence:
+`backend/loadtest/results/2026-12-25-g1-cpu-shapes-r3/f0c1849/` (`summary.json`, `session-state.json`,
+`slot.json`, `separate/<run id>/`, `shared/<run id>/`, `shared/runners/`, `cleanup/`).
+
+### 4.1 Order of commits and VM actions
+
+| UTC | Event |
+|---|---|
+| (before the session) | Pre-registration commit `f0c18490` (sections 1-3 and the helpers). `driver.py build` reuse check passed locally at 20:14:51Z (no host reached). |
+| 20:25:35 | Slot passed to the driver (the run lead moved it earlier, history entry 2). |
+| 20:26:41 | First VM action: SSH `/32` rule on each host, then `inspect` (read-only). |
+| 20:27:03 | `prepare` started (free plan `FREE` / `ACTIVE`, both instance types free-tier eligible); separate host started from `stopped` at 20:27:07. |
+| 20:31:23 | First run start (`g1cs3-20261225-c0-idle-r1`). |
+| 21:15:00 - 21:37:00 | Pause 1 (run lead, S01 slot), 22 min. The pause was used to write and commit Amendment A1 (3.13), commit `1f36dadf` at 21:19:46Z, before any later cell. |
+| 21:50:31 - 22:07:00 | Pause 2, 16.5 min. |
+| 22:18:30 - 22:24:00 | Pause 3, 5.5 min. Total paused 44 min. |
+| 22:34:30 | Last run end (series complete, no cell left). |
+| 22:35:30 | Separate host stopped and verified `stopped`; never terminated. Host running time 2 h 08 min 23 s. |
+| 22:35:39 | Temporary UDP and SSH rules revoked by id, zero read back (`cleanup/verify.txt`). Shared VM `running`, untouched except our session directory, env file and loadtest process. |
+
+Slot history (`slot.json`): 21:05-23:35 (set 20:14:50), 20:26-22:56 (20:25:35), 20:26-23:18 (21:37:06), 20:26-23:34
+(22:07:01), **20:26-23:39 (22:24:00, final)**. The last-cell bound and cleanup bound followed the slot end. Every
+cell ended well before them.
+
+### 4.2 Build, image, hosts
+
+- Binary `loadtest` sha256 `a901d5dc…8a6c2`, source `fb5e8011`, go1.27.0, **reused, not rebuilt**; the source-identity
+  diff against HEAD (`dbb43d03`) was empty (`build-metadata.txt`).
+- Image `sha256:eb10a707…fc7b4`, revision `763e2c15` (ancestor of `origin/develop`), read at `prepare` from the shared
+  VM's stack; copied by `docker save | docker load`, id identical on both hosts, tagged `g1cs3/gameserver:pinned`,
+  tag removed at cleanup (proved absent).
+- Free-plan check at 20:26:50Z: `allowed: true` (no amount recorded).
+- Server host: `c7i-flex.large`, nothing else running; generator: shared VM `m7i-flex.large`. No clock offset above
+  1.4e-5 s on any run (`chrony_ok` true on all 30).
+
+### 4.3 Runner and hold per cell (3.9 (j))
+
+Of 30 runs, **21 ran with the per-cell hold set** (longest 154 s, cleared right after the cell, 0 failures to clear)
+and **9 ran with the runner as it was** because a `Runner.Worker` job was running (`not set: runner-worker-running`):
+`cpu050-p025-r2`, `-p025-r3`, `-p050-r2`, `-p100-r2`, `cpu100-p100-r2`, `cpu200-p100-r2`, `-p100-r3`, `-p150-r2`,
+`-p200-r2`. Seven are the second-round cells (about 20:50-21:10Z), and `cpu050-p025-r3` and `cpu200-p100-r3` are the first
+cells of the third round (about 21:11-21:14Z). No deploy hold of another task appeared (`hold-polls.ndjson`: 32 polls, none). The runner units active at
+`prepare` were active again at cleanup. This is recorded, not a validity rule (3.2).
+
+### 4.4 Departures from sections 2-3, and why
+
+1. **Slot** moved earlier by the run lead and extended after three pauses (4.1); handled by `slot` history entries.
+2. **Amendment A1** (3.13), written during pause 1 after 17 runs, **post hoc**. `driver.py a1-enable` ran at
+   21:37:06Z, before the first later cell. From then on the scheduling is the A1 scheduling: `cpu050-p025-r4`
+   was the repeat, and the `cpu050` levels 50 and 100 got their third run and the bracket extra (75) ran. Every
+   result is therefore reported under **both readings** (section 5.4); the as-registered reading is primary.
+3. **Several cells per call:** a small wrapper script outside the repository ran `next` then `run` for up to
+   12 cells per invocation, stopping on any failure, on a pause file (used for the three PAUSE requests) or when
+   `next` named no cell. The driver's own order, stop rules and `run <cell>` refusal of any cell but the next were
+   not bypassed. One accidental extra invocation was cut off by a closed pipe before it acted: no run directory,
+   no state change (the next cell afterwards was the one `next` had named).
+4. No arm gate and no hold for the whole window (by design, 3.10). No `resume` was needed (no stop rule (b) event).
+
+## 5. Results: validity before value
+
+### 5.1 Every slot (30 runs, 28 valid, 2 INVALID, 0 NOT RUN)
+
+| Run (`g1cs3-20261225-` omitted) | Valid | Why not valid |
+|---|---|---|
+| `cpu050-p025-r3` | **INVALID** | shared-VM idle median 4.0% (< 5%), loadtest process 5.0% of the host, a `Runner.Worker` running: **co-tenant-starved** under A1, generator-bound under 3.9 (h) |
+| `cpu200-p200-r2` | **INVALID** | shared-VM idle median 1.0% (< 5%), loadtest process 45.4% of the host, a `Runner.Worker` running: generator-bound under both readings |
+
+No co-tenant event on either host in any run (`cotenants-unchanged`; no restart or health change; the shared VM
+showed no container churn). No OOM kill, no restart of `g1cs-gs`, no failed join, receive ratio 0.983-1.011 in every run
+(the validity rule is a ratio above 1.05; the 0.985-1.0 prediction for throttled levels is not compared run by run). Every other run was valid. Nothing was NOT RUN: the series ended with no cell left.
+
+### 5.2 Per-run readings (60 s window)
+
+Columns: base-tick p99 ms, overruns in the window (seconds with an overrun; **S** = sustained, 3 or more
+seconds), container CPU median % of its quota, CFS throttled share %, downstream KiB/s per client, working
+set MiB, server host busy %, shared-VM idle %, loadtest process CPU % of the generator host, G1 8.33 / 16.67.
+
+| Run | p99 | Overruns | CPU | Throttled | KiB/s | WS | Srv busy | Gen idle | LT CPU | 8.33 / 16.67 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `c0-idle-r1` | 0.49 | 0 | 1.0 | 0 | - | - | 2 | 87 | - | pass / pass |
+| `c0-idle-r2` | 0.49 | 0 | 1.0 | 0 | - | - | 2 | 85 | - | pass / pass |
+| `cpu100-p100-r1` | 4.85 | 0 | 33.3 | 0 | 57.4 | 101 | 19 | 63.5 | 17.7 | pass / pass |
+| `cpu100-p100-r2` | 4.63 | 0 | 32.2 | 0 | 56.8 | 101 | 19 | 26.0 | 17.9 | pass / pass |
+| `cpu100-p100-r3` | 4.87 | 0 | 31.8 | 0 | 57.5 | 101 | 19 | 64.0 | 17.8 | pass / pass |
+| `cpu050-p025-r1` | 0.99 | 0 | 14.3 | 0 | 30.4 | 71 | 6 | 81.5 | 4.0 | pass / pass |
+| `cpu050-p025-r2` | 0.95 | 0 | 15.5 | 0 | 29.6 | 70 | 6 | 13.5 | 5.0 | pass / pass |
+| `cpu050-p025-r3` | 0.94 | 0 | 15.1 | 0 | 29.2 | 72 | 6 | 4.0 | 5.0 | INVALID |
+| `cpu050-p025-r4` | 0.96 | 0 | 15.4 | 0 | 29.7 | 72 | 6 | 82.0 | 4.5 | pass / pass |
+| `cpu050-p050-r1` | 2.25 | 0 | 28.4 | 0.3 | 37.3 | 80 | 10 | 74.0 | 8.5 | pass / pass |
+| `cpu050-p050-r2` | 2.23 | 0 | 27.2 | 0 | 37.6 | 80 | 9 | 14.0 | 8.9 | pass / pass |
+| `cpu050-p050-r3` | 2.18 | 0 | 28.5 | 0 | 37.2 | 81 | 9 | 72.0 | 8.5 | pass / pass |
+| `cpu050-p075-r1` | 2.72 | 1 (1 s) | 43.3 | 4.3 | 47.2 | 89 | 14 | 73.0 | 12.5 | pass / pass |
+| `cpu050-p075-r2` | 3.68 | 3 (2 s) | 44.7 | 5.3 | 48.1 | 93 | 14 | 69.5 | 12.4 | pass / pass |
+| `cpu050-p075-r3` | 2.95 | 2 (2 s) | 44.0 | 5.8 | 46.6 | 93 | 14 | 73.5 | 12.4 | pass / pass |
+| `cpu050-p100-r1` | 5.30 | 10 (5 s, **S**) | 64.6 | 11.5 | 54.4 | 101 | 19 | 67.0 | 17.4 | **fail / fail** |
+| `cpu050-p100-r2` | 6.04 | 10 (5 s, **S**) | 65.3 | 14.5 | 54.6 | 102 | 19 | 10.0 | 17.9 | **fail / fail** |
+| `cpu050-p100-r3` | 7.35 | 11 (5 s, **S**) | 64.4 | 11.5 | 54.2 | 101 | 19 | 67.0 | 17.8 | **fail / fail** |
+| `cpu200-p100-r1` | 6.43 | 0 | 19.4 | 0 | 57.0 | 94 | 22 | 61.5 | 17.4 | pass / pass |
+| `cpu200-p100-r2` | 7.52 | 0 | 19.6 | 0 | 57.3 | 103 | 22 | 42.5 | 18.3 | pass / pass |
+| `cpu200-p100-r3` | 6.36 | 0 | 19.4 | 0 | 56.1 | 118 | 22 | 62.0 | 17.4 | pass / pass |
+| `cpu200-p125-r1` | 9.09 | 1 (1 s) | 26.5 | 0 | 66.8 | 129 | 29 | 58.0 | 22.9 | **fail** / pass |
+| `cpu200-p125-r2` | 9.22 | 2 (1 s) | 26.5 | 0 | 67.7 | 132 | 29 | 59.5 | 22.9 | **fail** / pass |
+| `cpu200-p125-r3` | 9.08 | 4 (3 s, **S**) | 26.3 | 0 | 66.9 | 140 | 29 | 59.0 | 23.4 | **fail / fail** |
+| `cpu200-p150-r1` | 9.79 | 1 (1 s) | 34.8 | 0 | 77.4 | 191 | 38 | 50.0 | 30.3 | **fail** / pass |
+| `cpu200-p150-r2` | 9.91 | 3 (2 s) | 35.2 | 0 | 76.7 | 280 | 38 | 7.5 | 31.9 | **fail** / pass |
+| `cpu200-p150-r3` | 9.77 | 5 (2 s) | 35.0 | 0 | 76.8 | 170 | 38 | 49.5 | 31.2 | **fail** / pass |
+| `cpu200-p200-r1` | 20.53 | 15 (11 s, **S**) | 53.5 | 0 | 96.7 | 322 | 57 | 30.5 | 48.2 | **fail / fail** |
+| `cpu200-p200-r2` | 20.74 | 11 (11 s, **S**) | 53.6 | 0 | 93.1 | 210 | 57 | 1.0 | 45.4 | INVALID |
+| `cpu200-p200-r3` | 21.19 | 10 (9 s, **S**) | 54.6 | 0 | 96.9 | 282 | 57.5 | 34.0 | 47.8 | **fail / fail** |
+
+The overrun counter is live (non-zero in 14 of 28 valid runs). `cpu200` is the whole host, so its CFS throttling reads
+0 in every run and is not headroom (2.3). The `cpu050` 100-player runs are throttled in 11.5-14.5% of periods.
+
+### 5.3 Controls, drift check, anchor tie
+
+- **Controls** `c0-idle-r1` (first) and `c0-idle-r2` (last): `players_online 0`, every tick in the first bucket
+  (<= 0.5 ms), container CPU 1.0% of its quota, server host busy 2.0%.
+- **Drift check: passes** (host busy 0.0 points, container CPU -0.01, same tick bucket, steal 0.0, `load1` -0.18).
+- **Anchor tie: evaluated and tied.** Three valid anchor runs `cpu100-p100-r1..r3`, p99 4.85, 4.63, 4.87 ms, median
+  **4.85 ms**, inside 3.4-5.8 ms (expected 4.8, 3.3), all PASS / PASS with 0 overruns. The numbers on this host are
+  comparable with the G1 A/B (4.59-4.61 ms) within the registered band; never with I1.
+
+### 5.4 Brackets, per shape and threshold, both readings
+
+**Primary: as registered (3.1-3.12 read literally, rule (h) as written).** After `cpu050-p025-r3` fired rule (h) at 25
+players, `cpu050` runs that the rule would not have started (the A1 repeat `cpu050-p025-r4`, `cpu050-p050-r3`,
+`-p075-r1..r3`, `-p100-r3`) and `cpu200-p200-r3` (after the generator-bound `cpu200-p200-r2`) are excluded; they are
+listed in `summary.json` `as_registered_excluded_runs`.
+
+| Shape | 8.33 ms | 16.67 ms |
+|---|---|---|
+| `cpu050` 0.5 vCPU / 256 MiB | **INCONCLUSIVE.** Levels 25 and 50 have 2 valid runs each, 25 generator-bound by rule (h) (`cpu050-p025-r3`); first failing level at most 100 (`cpu050-p100-r1`, `-r2`, both fail, sustained overruns) | **INCONCLUSIVE**, same reason; first failing level at most 100 |
+| `cpu200` 2 vCPU / 512 MiB | **BRACKETED: last pass 100, first fail 125** (3 of 3 runs over 8.33 at 125: 9.08-9.22 ms; `cpu200-p100-r1..r3`, `-p125-r1..r3`). 150 fails (9.77-9.91 ms), 200 fails (20.5 ms, 1 valid run) | **BRACKETED: last pass 100, first fail 125, labelled mixed** (`-p125-r1`, `-r2` pass, `-r3` fails on 3 s of overruns; p99 9.08-9.22 ms is below 16.67). **Not monotone:** 150 passes (p99 9.77-9.91 ms, overruns isolated, 3 of 3), 200 fails (p99 20.5 ms, sustained overruns). The reading "p99 under 16.67 ms and overruns isolated up to 150, over at 200, 175 not run" is the same data |
+
+**Second: Amendment A1 (post hoc, 3.13).** All 30 runs; the co-tenant-starved run is a repeat case, not a stop.
+
+| Shape | 8.33 ms | 16.67 ms |
+|---|---|---|
+| `cpu050` | **BRACKETED: last pass 75, first fail 100.** 25, 50, 75 pass with 3 valid runs each (p99 0.95-0.99, 2.18-2.25, 2.72-3.68 ms), 100 fails in 3 of 3 (p99 5.30-7.35 ms, which is **below** 8.33: the fail is the sustained overruns, 5 s in each run) | **BRACKETED: last pass 75, first fail 100**, same runs; fails via overruns. The container is quota-bound there (CFS-throttled in 11.5-14.5% of periods) |
+| `cpu200` | same as the primary reading (no run was affected) | same as the primary reading, except level 200 has 2 valid runs, both fail |
+
+**What the two readings agree on:** `cpu200` is the same under both. Both readings agree that `cpu050` at 100 fails
+both thresholds (through overruns, not p99) and that 25-75 passes in every valid run. They differ on `cpu050`
+only on whether the bracket is *established* (A1) or *incomplete* (as registered): the as-registered reading has two
+valid runs at 25 and 50 where the bracket rule asks for three.
+
+**Not reached:** `cpu200` 250 (the rule runs it only if 200 passes 8.33; it failed), `cpu050` 125 and 150 (100 fails
+8.33). The generator did not bind at 150 (0 of 3 INVALID) and bound once at 200 (1 of 3).
+
+### 5.5 Per-game-server player ceiling, with run ids (inventory row `server-capacity-ceiling`)
+
+This is a bracket for one container shape on one dedicated 2-vCPU `c7i-flex.large`, **not a number to quote as "players
+per server"** (ADR-7, 3.11). With the generator on the shared VM:
+
+- **0.5 vCPU / 256 MiB:** 75 players is the last level that passed both thresholds in every valid run
+  (`cpu050-p075-r1..r3`, p99 2.72-3.68 ms, overruns isolated); 100 fails both thresholds in 3 of 3 runs on
+  sustained overruns (`cpu050-p100-r1..r3`, p99 5.30-7.35 ms). Primary reading: INCONCLUSIVE (2 valid runs at 25
+  and 50); A1 reading: bracketed 75 / 100.
+- **2 vCPU / 512 MiB:** 100 players passes both (`cpu200-p100-r1..r3`, p99 6.36-7.52 ms); 125 fails 8.33 ms in 3 of 3
+  (`cpu200-p125-r1..r3`, 9.08-9.22 ms); 150 passes 16.67 ms (`cpu200-p150-r1..r3`); 200 fails 16.67 ms
+  (`cpu200-p200-r1`, `-r3`, 20.5 and 21.2 ms, sustained overruns).
+- **1 vCPU / 256 MiB anchor:** 100 players passes both in 3 of 3 (`cpu100-p100-r1..r3`, 4.63-4.87 ms); no higher level run
+  on this host. The measured range for 1 vCPU on the shared server VM is I1's (100 pass / 125 fail at 8.33 ms), a
+  different host.
+
+## 6. Expected versus measured (section 3.3, marks for what was wrong)
+
+Sections 1-3 are not edited. Reading each pre-registered quantity against the table of 5.2:
+
+| Quantity | Expected | Measured | Mark |
+|---|---|---|---|
+| Anchor p99 at 100 | 4.8 (3.8-5.8) | 4.63-4.87, median 4.85 | right |
+| `cpu050` p99 25 / 50 | 1.0 (0.7-1.6) / 2.3 (1.7-3.5) | 0.94-0.99 / 2.18-2.25 | right |
+| `cpu050` p99 75 | 4.8 (3.0-9) | 2.72-3.68 | **WRONG (too high)**; 2 of 3 runs below the range |
+| `cpu050` p99 100 | 8.6 (6.5-14) | 5.30-7.35 | **WRONG (too high)**; the prediction of FAIL on sustained overruns was right (3 of 3, 5 s each; expected "at least 2 of 3") |
+| `cpu050` 75 overruns | 0 (0-6, isolated) | 1-3, isolated | right |
+| `cpu050` throttled share 75 / 100 | 1-8% / 10-25% | 4.3-5.8% / 11.5-14.5% | right |
+| `cpu050` 125 / 150 | FAIL, quota-bound | not run (100 failed 8.33 and rule asks for 75) | n/a |
+| `cpu200` p99 100 / 125 / 150 | 7.0 (5.0-9.5) / 8.5 (5.5-13) / 10 (6.5-16) | 6.36-7.52 / 9.08-9.22 / 9.77-9.91 | right |
+| `cpu200` p99 200 | 16 (9-30), FAIL / at the threshold | 20.5-21.2, FAIL / FAIL | right (in range), 16.67 fails |
+| `cpu200` 8.33 / 16.67 verdicts | 100 pass (uncertain), 125 FAIL (uncertain), 150 FAIL / PASS (uncertain) | pass, FAIL, FAIL / PASS | right |
+| `cpu200` bracket | 8.33: last pass 100 or 125, first fail 150 or 125; 16.67: last pass 150, not reached | 8.33: 100 / 125; 16.67: 100 / 125 **mixed** on one run's overruns, p99 pass to 150 | 8.33 right; 16.67 first fail earlier than predicted (one overrun run at 125), 200 fails as predicted |
+| `cpu200` overruns 100-150 | 0 (0-3, isolated) | 0 / 1-4 (one run sustained at 125) / 1-5 isolated | mostly right; one sustained at 125 |
+| Container CPU, % of quota | `cpu050` 100: 65; `cpu200` 100: 20; 200: 42 | 64.4-65.3; 19.4-19.6; 53.5-54.6 | 53.5-54.6 at `cpu200` 200 is inside the predicted range (32-58) but well above the point estimate 42: **WRONG (point too low)**; the other points right |
+| Downstream KiB/s | 57 at 100, 91 at 200 | 54-57 at 100; 93-97 at 200 | right |
+| Working set, MiB | `cpu200` 100: 111; 150: 135 (115-160); 200: 162 (135-195) | 94-118; **170-280**; **210-322** | **WRONG (too low) at 150 and 200**; 125 right (129-140); never near the 512 MiB limit |
+| Generator process CPU, % of host | 18 at 100, 36 at 200 | 17.4-18.3, 45.4-48.2 | 200 **WRONG (too low)** |
+| Shared-VM idle median | 14 at 100, 5 at 150, 0-3 at 200 | 42.5-62 at 100, 7.5-50 at 150, 30.5-34 at 200 (two dips 1.0, 4.0 with a job) | **WRONG (too low)**: the VM was much quieter than in the retry, except while a `Runner.Worker` job ran |
+| Generator-bound prediction | `cpu200` 150: ~50% INVALID; 200: ~85% | 150: 0 of 3; 200: 1 of 3 | **WRONG**: the generator bound far less often; the two INVALID runs coincide with a runner job |
+| Anchor, controls, drift | tie, 2% host busy, passes | tie, 2.0%, passes | right |
+| Number of runs | 23 base + 0-12 extras | 30 (23 base, 1 A1 repeat, 6 extras: `cpu050-p075-r1..r3`, `cpu200-p125-r1..r3`) | right |
+
+## 7. Attribution
+
+- **INVALID runs.** Both INVALID runs have a `Runner.Worker` running on the shared VM before and after the run
+  (`runner.workers_before` 1, hold not set) and a shared-VM idle median of 4.0% and 1.0%. The other seven runs in
+  that state read idle 7.5-62.0% (`cpu200-p100-r3` read 62.0% and its job had ended by the end of the run). The record **observes the coincidence**; it does not prove the job caused the dip
+  (the VM's other stacks are not instrumented). `cpu200-p200-r2` also had the loadtest process at 45% of the host,
+  so it is generator-bound by any reading; `cpu050-p025-r3` had it at 5%, so it is the A1 case.
+- **`cpu200` 16.67 mixed at 125.** One run (`-r3`) had overruns in 3 distinct seconds at a p99 of 9.08 ms while the other
+  two had isolated ones. Such overrun counts at 125-150 are close to the sustained rule, which is why the 16.67
+  bracket sits at 125 though its p99 passes to 150. Not attributed further.
+- **`cpu050` 100.** The failure is the quota: container CPU median 64-65% of 0.5 vCPU, CFS-throttled in 11.5-14.5% of
+  periods, 5 s of overruns in each run, p99 below 8.33 ms in all three. It is the container's descheduled time
+  (2.3), not the code's p99.
+- **Working set at 150-200 `cpu200`.** Higher and noisier than predicted (170-280 at 150, one run 280 against 191 and
+  170). Not attributed (no allocation profile); never near the limit; no OOM.
+
+## 8. What this record cannot conclude
+
+All of 3.11, plus: it is one dedicated `c7i-flex.large` and one generator host whose idle varied with a CI job; the A1
+reading is post hoc; 175 players at `cpu200` and 125 at `cpu050` were not run; the generator-bound outcome at `cpu200`
+200 rests on one INVALID run and is not a capacity limit of the server; G2 is reported, not judged.
+
+## 9. Gate and sizing rows
+
+### `READINESS-GATES.md`, G1 (proposed text)
+
+G1 CPU shapes, third attempt (2026-12-24 UTC, task `g1-run`, pre-registered in
+`docs/measurements/2026-12-25-g1-cpu-shapes-r3.md` (commit `f0c18490`), Amendment A1 commit `1f36dadf`, raw evidence
+`backend/loadtest/results/2026-12-25-g1-cpu-shapes-r3/f0c1849/`): 30 runs, 28 valid, 2 INVALID, 0 NOT RUN, run ids
+`g1cs3-20261225-*`, server on the separate `c7i-flex.large`, generator on the shared test VM, controls and
+1-vCPU anchor tied (median 4.85 ms, tie evaluated). **2 vCPU / 512 MiB: BRACKETED at 8.33 ms, last pass 100 / first fail
+125** (`cpu200-p100-r1..r3` 6.36-7.52 ms; `cpu200-p125-r1..r3` 9.08-9.22 ms) **and at 16.67 ms, last pass 100 / first fail 125
+(mixed: one run with sustained overruns)**, the p99 passing to 150 (9.77-9.91 ms) and failing at 200 (20.5-21.2 ms,
+sustained overruns). **0.5 vCPU / 256 MiB: INCONCLUSIVE as registered** (2 valid runs at 25 and 50 after rule (h) fired
+on a co-tenant-starved run); **bracketed 75 / 100 at both thresholds under the post-hoc A1 reading**
+(`cpu050-p075-r1..r3` pass, `cpu050-p100-r1..r3` fail on sustained overruns, p99 5.30-7.35 ms, CFS-throttled 11.5-14.5%).
+Not a players-per-server ceiling (ADR-7).
+
+### `TIER-SIZING.md` (proposed text)
+
+G1 at 0.5 and 2 vCPU on a dedicated server host: 0.5 vCPU / 256 MiB last pass 75 / first fail 100 under the A1 reading,
+INCONCLUSIVE as registered; 2 vCPU / 512 MiB last pass 100 / first fail 125 at 8.33 ms (p99 passes 16.67 ms to 150,
+fails at 200); 1 vCPU anchor 100 passes (4.85 ms median). Run ids and caveats as above. One dedicated host, synthetic
+bots that do not attack: a bracket, not a ceiling.
+
+## 10. Clean-up evidence
+
+`cleanup/verify.txt`, `verify-shared.txt`, `rules.json`, `separate-stop.json`, `runners-restored.txt`: container, env
+files and session directory absent on both hosts; image tag absent on the separate host; UDP rule (1 created, 0
+remaining) and both SSH rules (1 created each, 0 remaining) revoked by id and read back; separate host `stopped`
+(never terminated), shared VM `running`; runner units active again; no deploy hold left. `driver.py audit`: 1 685
+files, 0 hits (before and after this section was written).

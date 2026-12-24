@@ -1,0 +1,18 @@
+{
+  "final_instances": {
+    "server": "running",
+    "generator": "stopped"
+  },
+  "server": "tenant-containers=0\ntenant-volumes=0\nsession-dir=absent\nidentity=absent\n",
+  "errors": [
+    "ssh-server rule remains"
+  ],
+  "window": {
+    "tenant_up_utc": "2026-12-24T19:02:22Z",
+    "generator_start_utc": "2026-12-24T18:53:32Z",
+    "first_run_start_utc": "2026-12-24T19:03:20Z",
+    "last_run_end_utc": "2026-12-24T20:05:41Z",
+    "hold_cleared_utc": "2026-12-24T20:06:39Z",
+    "generator_stopped_utc": "2026-12-24T20:07:21Z"
+  }
+}

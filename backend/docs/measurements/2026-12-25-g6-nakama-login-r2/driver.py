@@ -406,7 +406,8 @@ def cmd_prepare():
     if not (SLOT['slot_start'] <= now < SLOT['last_cell']):
         raise RuntimeError(f'BLOCKED: now {now:%H:%MZ} is outside the slot')
     d = state()
-    if d.get('prepare_utc'):
+    resume = '--resume' in sys.argv
+    if d.get('prepare_utc') and not (resume and not d.get('prepared')):
         raise RuntimeError('BLOCKED: already prepared')
     check_binary()
     busy = ci_busy('prepare')
@@ -415,6 +416,10 @@ def cmd_prepare():
     rows = hold_status()
     if rows:
         raise RuntimeError('BLOCKED: a deploy hold exists (another lane); wait')
+    if resume:  # deviation D7 (record section 4): resume after the generator SSH rule was missing
+        print('resuming prepare from session-state.json', flush=True)
+        prepare_rest(d)
+        return
     d = {'hold_acquired': False, 'hold_file': hold_path(), 'cell_holds': [], 'runs': [], 'prepare_utc': utc(), 'slot': slot_json(),
          'runner_rule': 'no runner pause for the window; a per-cell hold only while no Runner.Worker runs, cleared right after the cell'}
     save_state(d)
@@ -427,12 +432,17 @@ def cmd_prepare():
 
 def prepare_rest(d):
     # Throwaway tenant first (it decides the port block), then the generator and the rule.
-    if not d.get('deploy_archive_sent'):
+    resumed = bool(d.get('tenant_up_utc'))
+    if not resumed and not d.get('deploy_archive_sent'):
         tar = deploy_archive()
         scp('server', tar, f'{REMOTE}.deploy.tar')
-    scp('server', HERE / 'server-arm.sh', '/tmp/g6nl-server-arm.sh')
+    if not resumed:
+        scp('server', HERE / 'server-arm.sh', '/tmp/g6nl-server-arm.sh')
     remember(private_addr('server'), addr('server'))
-    out = ssh('server', f'''set -e
+    if resumed:
+        out = 'ports from the saved state\n'
+    else:
+      out = ssh('server', f'''set -e
 if test -d {REMOTE}/state/env; then bash /tmp/g6nl-server-arm.sh finish; else bash /tmp/g6nl-server-arm.sh setup {private_addr('server')}; fi
 mv /tmp/g6nl-server-arm.sh {REMOTE}/server-arm.sh; chmod 700 {REMOTE}/server-arm.sh
 ''', timeout=900)
@@ -443,15 +453,16 @@ mv /tmp/g6nl-server-arm.sh {REMOTE}/server-arm.sh; chmod 700 {REMOTE}/server-arm
     d['ports'] = dict(zip(('gateway', 'gateway_metrics', 'game', 'game_metrics', 'nakama_http', 'nakama_metrics'), map(int, m.groups())))
     d['tenant_up_utc'] = utc()
     save_state(d)
-    gstate = aws('ec2', 'describe-instances', '--instance-ids', iid('generator'), '--query', 'Reservations[].Instances[].State.Name')
-    if gstate != ['stopped']:
-        raise RuntimeError('BLOCKED: generator is not stopped')
-    res = aws('ec2', 'start-instances', '--instance-ids', iid('generator'),
-              '--query', 'StartingInstances[].{previous:PreviousState.Name,current:CurrentState.Name}')
-    d['generator_started'] = True
-    d['generator_start_utc'] = utc()
-    save_state(d)
-    save('generator-start.json', json.dumps(res, indent=2) + '\n')
+    if not d.get('generator_started'):  # deviation D7: resume after the generator SSH rule was missing
+        gstate = aws('ec2', 'describe-instances', '--instance-ids', iid('generator'), '--query', 'Reservations[].Instances[].State.Name')
+        if gstate != ['stopped']:
+            raise RuntimeError('BLOCKED: generator is not stopped')
+        res = aws('ec2', 'start-instances', '--instance-ids', iid('generator'),
+                  '--query', 'StartingInstances[].{previous:PreviousState.Name,current:CurrentState.Name}')
+        d['generator_started'] = True
+        d['generator_start_utc'] = utc()
+        save_state(d)
+        save('generator-start.json', json.dumps(res, indent=2) + '\n')
     for _ in range(60):
         inst = instances(refresh=True)['generator']
         if inst['State']['Name'] == 'running' and inst.get('PublicIpAddress'):
@@ -465,11 +476,14 @@ mv /tmp/g6nl-server-arm.sh {REMOTE}/server-arm.sh; chmod 700 {REMOTE}/server-arm
     P = d['ports']
     perms = [{'IpProtocol': proto, 'FromPort': P[k], 'ToPort': P[k], 'IpRanges': [{'CidrIp': src, 'Description': RULE_DESC}]}
              for proto, k in (('tcp', 'gateway'), ('tcp', 'nakama_http'), ('udp', 'game'))]
-    res = aws('ec2', 'authorize-security-group-ingress', '--group-id', group, '--ip-permissions', json.dumps(perms))
     p = private_state()
-    p['tenant_rule'] = {'group_id': group, 'rule_ids': [r['SecurityGroupRuleId'] for r in res['SecurityGroupRules']]}
-    save_private(p)
-    save('tenant-rule.json', json.dumps({'ports': ['tcp gateway', 'tcp nakama_http', 'udp game'], 'source': '<generator-private>/32',
+    if p.get('tenant_rule'):  # deviation D7: resumed after the generator SSH rule was missing; the tenant rule already exists
+        perms = []
+    if perms:
+        res = aws('ec2', 'authorize-security-group-ingress', '--group-id', group, '--ip-permissions', json.dumps(perms))
+        p['tenant_rule'] = {'group_id': group, 'rule_ids': [r['SecurityGroupRuleId'] for r in res['SecurityGroupRules']]}
+        save_private(p)
+    if perms: save('tenant-rule.json', json.dumps({'ports': ['tcp gateway', 'tcp nakama_http', 'udp game'], 'source': '<generator-private>/32',
                                          'description': RULE_DESC, 'rules_created': len(p['tenant_rule']['rule_ids']),
                                          'created_utc': utc()}, indent=2) + '\n')
     time.sleep(20)

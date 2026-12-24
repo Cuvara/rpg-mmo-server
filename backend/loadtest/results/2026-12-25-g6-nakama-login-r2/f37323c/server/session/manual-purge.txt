@@ -1,0 +1,10 @@
+## manual purge after tenant.sh purge failed
+containers of project rpg-t-g6nl-02 (any state): 0
+no user of volume rpg-t-g6nl-02_postgres-data
+rpg-t-g6nl-02_postgres-data
+no user of volume rpg-t-g6nl-02_postgres-game-data
+rpg-t-g6nl-02_postgres-game-data
+no user of volume rpg-t-g6nl-02_redis-data
+rpg-t-g6nl-02_redis-data
+no backup of this tenant exists under /var/backups/rpg-mmo-tenants (the tenant never had one)
+2026-12-24T20:06:18Z

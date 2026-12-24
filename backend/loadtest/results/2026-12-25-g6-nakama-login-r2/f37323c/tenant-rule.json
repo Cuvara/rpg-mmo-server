@@ -1,0 +1,11 @@
+{
+  "ports": [
+    "tcp gateway",
+    "tcp nakama_http",
+    "udp game"
+  ],
+  "source": "<generator-private>/32",
+  "description": "temp g6-nakama-login-r2 2026-12-25",
+  "rules_created": 3,
+  "created_utc": "2026-12-24T18:53:39Z"
+}

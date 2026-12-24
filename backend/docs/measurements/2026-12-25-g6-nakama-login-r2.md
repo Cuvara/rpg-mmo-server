@@ -255,3 +255,246 @@ Every fetched file passes a mask (dotted IPv4 to `<addr>`, every secret value to
 step greps the results directory, the helpers and this record for IPv4 addresses, instance, security
 group, subnet and VPC ids, internal host names and the key path, and must print zero hits before the
 commit. No price is written.
+
+## 4. Session facts
+
+**Status after the run: RESULT** (3.5): at least one valid `nak-ramp` / `pre-ramp` pair exists at each of 25, 50 and 100 players,
+the first valid 100-player pair. Sections 1-3 above are unchanged; wrong expectations are marked in section 7. Results
+directory: `backend/loadtest/results/2026-12-25-g6-nakama-login-r2/f37323c/` (the record's own pre-registration commit is `f37323c4`).
+Times are UTC on **2026-12-24** (the slot date); the record file keeps the 2026-12-25 name given by the task.
+
+### 4.1 Order of actions
+
+| When | What |
+|---|---|
+| before 18:50Z | Pre-registration `f37323c4` (sections 1-3 and the helpers), before any VM or AWS action |
+| 18:50Z | Slot opened (granted by the run lead: 18:50Z to 20:35Z, last cell 20:05Z) |
+| 18:50-18:52Z | `authorize-ssh server`; `inspect`: instances `server` running and `generator` stopped, no CI job, no deploy hold, tools and images present, session directory absent |
+| 18:52:43Z | `build`: binary reused (sha256 `041433cf...1dc482`, source `f555ef72`, `git diff` identical at HEAD) |
+| 18:53:24Z | Tenant `g6nl-02` containers started (port block 20100-20117); limiter env `GATEWAY_CONN_RATE_PER_MIN=0`, `GATEWAY_CONN_BURST=10` |
+| 18:53:32Z | Generator started from `stopped`; `prepare` then failed on SSH to it (D7) |
+| 18:59Z - 19:03:09Z | `authorize-ssh generator`, `prepare-resume`; prepared at 19:03:09Z |
+| 19:03:20Z - 20:05:41Z | 23 cells (5.1). One driver exit mid-cell at about 19:05:50Z (D8) |
+| **19:18:06Z - 19:20:05Z** | **The only per-cell deploy hold** (`nak-ramp-p50-r1`, expiry 19:33:04Z), cleared 19:20:05Z |
+| 20:05:41Z | Last cell ended; `cleanup` started at once |
+| 20:06:18Z | Tenant containers, volumes and networks gone (11) |
+| 20:06:39Z | No deploy hold of this task; `deploy-hold-absent` |
+| 20:07:21Z | Generator verified `stopped` (running 18:53:32Z to 20:07:21Z, 73 min 49 s; never terminated) |
+| 20:08:05Z - 20:08:10Z | All temporary security-group rules revoked by rule id, 0 remaining (`cleanup/rules.json`) |
+
+### 4.2 Object as read at the session
+
+- Tenant images (`server/session/images.txt`): game server `sha256:eb10a707f6bf75b1a34c63bcdc8f78dd0702927ef5b367d8c3539bf8249fc7b4` and gateway
+  `sha256:b28ed57cd4c3dda247416b06a7915c121fcb34be90301f6d6a3980d6db28c6f3`, both revision `763e2c1570eaf72fa09b071926dd7a23c5882339`
+  (the manual stack's `:dev` tags on the VM); the first record ran revision `2a109c4f`, so the server builds differ between the
+  two records. `heroiclabs/nakama:3.40.0` is the same image id (`sha256:92fb184e...c78cd`), `postgres:16.4-alpine` and
+  `redis:7.4-alpine` as listed in `images.txt`.
+- Every tenant container kept its id and `StartedAt`, `restarts=0`, `oom=false` in every valid cell (`containers-diff.txt` = `same`).
+- `gateway_rate_limited_total{reason="connection"}` moved 0 in every cell (limiter override applied).
+- Nakama accounts in the tenant: 1 before the first cell (Nakama's system user), 751 after the last cell: 750 bot accounts,
+  all removed with the volumes (11).
+- CD: `ci_busy` was empty before and after **every** cell: no `cd.yml` run was in progress, nothing was deployed to the VM,
+  and no other lane held the deploy lock. Rule 3.6 item 5 was never hit.
+- Runner state: **one `Runner.Worker` process was running before every cell except `nak-ramp-p50-r1`** (count 1; count 0 only at
+  19:18:02Z), so the per-cell hold was set once and 22 cells ran `unheld` (valid, flagged, 2.1). Runner unit `cuvara-vm-2` was
+  `inactive` at the first read (19:03:26Z, before our first cell) and at every read after; it carries no `.paused` marker and is
+  not ours. Unit `cuvara-vm-1` was `active` after every cell. `restored_ok=false` in `runner/g6n2-nak-ramp-p50-r1-*.json`
+  is only that pre-existing `cuvara-vm-2` state.
+- Workstation (driver process): free memory 5.4-14.5 GB and memory load 55-83 % at every cell; no reaper kill (D8 is a different exit).
+- Generator CPU median 5-27.5 % in every valid cell (rule 3.6 item 4 not hit).
+
+### 4.3 Departures from sections 2-3, and why
+
+| # | Planned | Done | Why |
+|---|---|---|---|
+| D7 | `authorize-ssh server` and `authorize-ssh generator` both before `prepare` (the helper README lists both) | Only the server rule was created before `prepare` (operator omission). `prepare` failed at the first SSH call to the generator, shortly after 18:53:32Z, with "Connection timed out" (tenant up, generator running, tenant rule created, no cell run). After `authorize-ssh generator` (temporary `/32` rule with the record's description), `prepare-resume` finished the setup at 19:03:09Z. `driver.py` was changed before the first cell so that `prepare_rest` skips the generator start and the tenant rule when the saved state shows them done (a re-run of either would have failed with "generator is not stopped" or a duplicate rule). No figure definition changed | the generator's SSH rule is created by a separate command that I skipped; cost about 10 min of the slot |
+| D8 | one driver process runs the cell to its after-scrape | The foreground-started background driver exited silently with exit code 0 at about 19:05:50Z inside `pre-ramp-p100-r1-20261224T190458Z`, after the load had finished (`DONE` on the generator) and **before** `server-arm.sh stop` took the after-scrape. That cell is **INVALID** (rule 3.6 item 7; analysis also reads `tenant container changed` and `loadtest verdict invalid` because no after-state exists). The evidence stays in the results directory, nothing was patched by hand. The sampler processes it left on the VM were stopped by the pids in its `samplers.pid`; the cell was re-run as `pre-ramp-p100-r1-20261224T190716Z`. Later `cells` calls ran in the foreground in batches of 1-4 cells (`G6NL_MAX_CELLS`); one 4-cell call exceeded the tool's 600 s limit, moved to the background and finished without loss | cause of the exit is unknown (no error text); the first record's D4 was a memory reaper, here workstation memory was normal |
+| D9 | an INVALID 100-player cell is re-run at once | `pre-ramp-p100-r2-20261224T193247Z` was INVALID (host us+sy 90.0) and was **not** re-run at once: the `G6NL_MAX_CELLS` budget of that call ended right after it and the driver's immediate-redo check needs budget left. It was re-run in the final redo pass as `pre-ramp-p100-r2-20261224T195631Z`, 23 min later, and was INVALID again (92.5). The control of the round-2 100-player pair was therefore never valid | driver budget logic; a larger budget for that call would have re-run it at once |
+| D10 | `verify-cleanup` after the rules are revoked | It needs SSH to the VM, which `cleanup` had just revoked (timeout). A second temporary SSH `/32` rule was created, `verify-cleanup` ran (server: 0 tenant containers, 0 volumes, session directory and identity absent; its only error was "ssh-server rule remains", as in the first record), then `revoke-rule` revoked it: 0 remaining. Rules created in total: 3 tenant ingress rules, 3 SSH rules (2 server, 1 generator) | same ordering gap as the first record |
+| D11 | `purge` | `tenant.sh purge` failed again and the planned manual removal ran after the no-user check (2.1, `cleanup/hosts.txt`) | planned path, not a deviation |
+
+`driver.py` differs from the pre-registration commit by the D7 guards only; the diff is uncommitted when this section is written.
+`analyze.py` and the shell helpers are unchanged.
+
+## 5. Results: validity before value
+
+### 5.1 Every cell
+
+Host us+sy is the VM's `vmstat` median over the cell (max in brackets). Plan: 19 cells; run: **23 starts** (19 planned, 3
+re-runs, 1 INVALID start before a re-run of a planned cell). 7 cells INVALID.
+
+| Run id (`g6n2-` prefix) | Validity | Host us+sy | Hold |
+|---|---|---|---|
+| `idle-p0-r1-20261224T190320Z` | valid (footprint baseline) | 80.0 (100) | unheld |
+| `pre-ramp-p100-r1-20261224T190458Z` | **INVALID** (D8, item 7; host 91) | 91 (101) | unheld |
+| `pre-ramp-p100-r1-20261224T190716Z` | valid | 69.5 (101) | unheld |
+| `nak-ramp-p100-r1-20261224T190932Z` | valid | 86 (101) | unheld |
+| `nak-churn-p100-r1-20261224T191237Z` | valid | 87 (101) | unheld |
+| `pre-ramp-p50-r1-20261224T191544Z` | valid | 80 (100) | unheld |
+| `nak-ramp-p50-r1-20261224T191756Z` | valid, **held** | 32 (70) | **19:18:06Z-19:20:05Z** |
+| `nak-churn-p50-r1-20261224T192118Z` | **INVALID** (host 92 >= 90) | 92 (101) | unheld |
+| `pre-ramp-p25-r1-20261224T192425Z` | **INVALID** (host 95.0) | 95.0 (100) | unheld |
+| `nak-ramp-p25-r1-20261224T192642Z` | **INVALID** (host 94) | 94 (100) | unheld |
+| `nak-churn-p25-r1-20261224T192939Z` | valid | 69 (98) | unheld |
+| `pre-ramp-p100-r2-20261224T193247Z` | **INVALID** (host 90.0) | 90.0 (100) | unheld |
+| `nak-ramp-p100-r2-20261224T193503Z` | valid | 77 (100) | unheld |
+| `nak-churn-p100-r2-20261224T193712Z` | valid | 84 (100) | unheld |
+| `pre-ramp-p50-r2-20261224T194022Z` | valid | 82.0 (100) | unheld |
+| `nak-ramp-p50-r2-20261224T194241Z` | valid | 85 (99) | unheld |
+| `nak-churn-p50-r2-20261224T194452Z` | valid | 85 (100) | unheld |
+| `pre-ramp-p25-r2-20261224T194805Z` | valid | 83.0 (99) | unheld |
+| `nak-ramp-p25-r2-20261224T195020Z` | valid | 62 (99) | unheld |
+| `nak-churn-p25-r2-20261224T195307Z` | valid | 85.0 (100) | unheld |
+| `pre-ramp-p100-r2-20261224T195631Z` | **INVALID** (re-run of the INVALID control, host 92.5; D9) | 92.5 (101) | unheld |
+| `nak-churn-p50-r1-20261224T195847Z` | valid (re-run of the INVALID cell above) | 87.0 (101) | unheld |
+| `pre-ramp-p25-r1-20261224T200253Z` | **INVALID** (re-run, host 96.0) | 96.0 (101) | unheld |
+
+**NOT_RUN:** a second attempt of `nak-ramp-p25-r1` (the 20:05Z cutoff and the end of the session's cell budget); a third attempt
+of `pre-ramp-p100-r2` and of `pre-ramp-p25-r1` (the rule allows one extra attempt). No planned cell is missing.
+
+Every valid cell joined all its bots (25/25, 50/50, 100/100), `failures_by_phase` empty, 0 non-`ok` gateway auth,
+0 Nakama `gateway_token` RPC errors, 0 `rate limited` lines (both zeros are still **not proven able to move**: no cell forced a
+refused call). The INVALID cell of D8 shows 2 failed `join` attempts and no auth reading (no after-scrape).
+
+**Pairs.** Valid pair: 25 round 2; 50 rounds 1 (flagged `host-unpaired`: host us+sy 80.0 vs 32) and 2; 100 round 1. No pair: 25
+round 1 (both cells INVALID, twice for the control) and 100 round 2 (control INVALID twice).
+
+### 5.2 Gateway auth (server, `result="ok"`, bucket deltas, valid `nak-*` cells)
+
+| Run id (`g6n2-` prefix) | `ok` | in `le=0.1` | p50 / p95 / p99, ms |
+|---|---|---|---|
+| `nak-ramp-p100-r1-20261224T190932Z` | 100 | 100 | 0.63 / 4.20 / 5.00 |
+| `nak-churn-p100-r1-20261224T191237Z` | 259 | 259 | 0.81 / 4.52 / 4.94 |
+| `nak-ramp-p50-r1-20261224T191756Z` | 50 | 50 | 0.54 / 2.50 / 4.50 |
+| `nak-churn-p50-r1-20261224T195847Z` | 130 | 130 | 0.87 / 4.73 / 7.83 |
+| `nak-churn-p25-r1-20261224T192939Z` | 65 | 65 | 0.96 / 4.70 / 6.75 |
+| `nak-ramp-p100-r2-20261224T193503Z` | 100 | 100 | 0.60 / 3.82 / 4.76 |
+| `nak-churn-p100-r2-20261224T193712Z` | 260 | 260 | 0.87 / 4.73 / 8.40 |
+| `nak-ramp-p50-r2-20261224T194241Z` | 50 | 50 | 0.74 / 4.38 / 4.88 |
+| `nak-churn-p50-r2-20261224T194452Z` | 129 | 129 | 1.33 / 4.79 / 9.27 |
+| `nak-ramp-p25-r2-20261224T195020Z` | 25 | 25 | 0.60 / 3.75 / 4.75 |
+| `nak-churn-p25-r2-20261224T195307Z` | 65 | 65 | 1.68 / 4.76 / 6.75 |
+
+Total in the 11 valid `nak-*` cells: **1233 of 1233 `ok` observations in `le=0.1`, 1217 at or under 5 ms, 0 non-`ok`.** Valid
+`pre-ramp` controls (p99): 4.76 (`pre-ramp-p100-r1-20261224T190716Z`), 4.89 (`pre-ramp-p50-r1-20261224T191544Z`), 4.88
+(`pre-ramp-p50-r2-20261224T194022Z`), 4.92 (`pre-ramp-p25-r2-20261224T194805Z`). The INVALID cells also read 100 % in `le=0.1`
+(their p99 reaches 17.5 ms in `pre-ramp-p100-r2-20261224T195631Z` at host 92.5 %); they are excluded from the verdict.
+Ramp-pair p99 ratios `nak-ramp` / `pre-ramp`: 0.97 (25 r2), 0.92 (50 r1), 1.00 (50 r2), 1.05 (100 r1). The first record's churn
+ratio of 3.13 did not repeat: the highest valid churn p99 is 9.27 ms (`nak-churn-p50-r2-20261224T194452Z`), under the 25 ms bound.
+
+### 5.3 Nakama, server side (Nakama's Prometheus summaries; values are seconds despite `_ms`)
+
+Means per cell, valid `nak-*` cells: device authenticate with account creation **4.93-9.66 ms** (4.93 `nak-ramp-p50-r1`
+held, 5.14 `nak-churn-p25-r1`, 5.84-7.12 at 100, 7.04-7.95 at 50, 5.95 `nak-ramp-p25-r2`, 9.66 `nak-churn-p25-r2`);
+`gateway_token` RPC **0.44-0.92 ms**; `nakama_Rpc_errors{rpc_id="gateway_token"}` delta 0 in every cell; `rate limited` log
+lines 0. Window quantiles are Nakama's sliding window at the after-scrape, not bounded to a cell, and are in `summary.json`.
+
+### 5.4 Nakama share of `login_total` (client, initial logins, record 3.2)
+
+`login_total` p50 / p95 / p99 in ms (initial attempts), valid pairs only:
+
+| Level, round | `pre-ramp` | `nak-ramp` | (a) difference p50 / p95 / p99 | (b) `mean_diff` / `nakama_server` / `remainder` | Flag |
+|---|---|---|---|---|---|
+| 25, r2 | 55.81 / 89.42 / 90.03 | 55.27 / 72.59 / 73.15 | -0.54 / -16.83 / -16.88 | +0.66 / 6.44 / -5.78 | |
+| 50, r1 | 60.23 / 91.26 / 104.86 | 47.07 / 79.23 / 85.04 | -13.16 / -12.03 / -19.82 | -8.55 / 5.37 / -13.92 | `host-unpaired` (host 80.0 vs **32**, the held cell) |
+| 50, r2 | 61.52 / 97.11 / 101.34 | 58.62 / 110.27 / 118.26 | -2.90 / +13.16 / +16.92 | +6.05 / 7.78 / -1.73 | |
+| 100, r1 | 66.12 / 192.78 / 394.27 | 64.19 / 229.27 / 395.40 | -1.93 / +36.49 / +1.13 | +7.44 / 6.76 / +0.68 | |
+
+Diagnostic only, **excluded** (control INVALID): 100, r2: `nak-ramp-p100-r2-20261224T193503Z` 54.76 / 340.46 / 702.70 against
+the two INVALID controls 48.22 / 91.53 / 105.61 (host 90.0) and 69.95 / 374.78 / 1159.55 (host 92.5). The two controls of one
+level differ by 21.7 ms at p50 and by 1054 ms at p99, which is the size of the noise the host puts on a 100-player reading.
+
+**Spread.** Only 50 players has two valid pairs: p50 difference -13.16 vs -2.90 (gap 10.3 ms; the first is host-unpaired),
+`mean_diff` -8.55 vs +6.05 (gap 14.6 ms). That gap is larger than Nakama's own server time (5.4-7.8 ms). 25 and 100
+have one valid pair each: **no spread stated there**.
+
+## 6. Attribution
+
+- **Nakama's own cost is small and stable.** Server-side handler time per first login (device auth plus `gateway_token`) is 5.4-7.8
+  ms in the pairs; the client-side `mean_diff` in the three host-paired pairs (+0.66 at 25, +6.05 at 50 r2, +7.44 at 100) is at or
+  below that server time, and the `remainder` is -5.8 to +0.7 ms. At the median the Nakama leg is not separable from the control
+  drift (1.3 ms between the two `pre-ramp-p50` controls, 22 ms between the two INVALID `pre-ramp-p100-r2` controls).
+- **The tail is the host, not Nakama.** Initial p99 at 100 players is 394 ms (control) and 395 ms (Nakama) in the valid round-1 pair:
+  equal, so the tail is not attributable to the Nakama leg. In round 2 the tail is 703 ms (Nakama) against 105-1160 ms for
+  two INVALID controls.
+- **Host load comes from the CI runner, consistent with but not proven by:** the one held cell (runners paused, 0 workers) read
+  host us+sy 32 (max 70) and a `login_total` p50 of 47 ms, against 62-96 % in the 21 unheld load cells where one `Runner.Worker` was
+  running. Seven cells crossed the 90 % bound, three of them at the smallest level (25 players: 94, 95.0, 96.0), where the generator's
+  own load is smallest; that pattern fits a co-tenant job, not the test. No cell can separate the two causes: there is no unheld
+  cell with the worker absent and no held cell at another level.
+- **Gateway side:** valid Nakama-token cells read the same auth p99 as their controls (ratios 0.92-1.05); Nakama tokens add nothing
+  at the gateway.
+
+## 7. Expected versus measured
+
+Same table as 3.3, valid cells only. **[WRONG: ...]** marks an expectation the results contradict (cell ids in 5.1-5.4).
+
+| Quantity | Expected (25 / 50 / 100) | Measured | Verdict |
+|---|---|---|---|
+| `pre-ramp` p50, ms | 40-65 / 40-65 / 40-70 | 55.81 (25 r2); 60.23, 61.52 (50); 66.12 (100 r1) | met |
+| `pre-ramp` p95 / p99, ms | 70-110 / 75-130; same; 75-130 / 85-170 | 89.42 / 90.03; 91.26 / 104.86 and 97.11 / 101.34; **192.78 / 394.27** (100 r1) | met at 25 and 50; **[WRONG at 100: p95 192.78 and p99 394.27 are above 130 and 170; the control itself carries the tail, `pre-ramp-p100-r1-20261224T190716Z`]** |
+| p50 difference nak - pre, ms | -8 to +15 / -8 to +15 / -8 to +20 | -0.54; -13.16 (host-unpaired) and -2.90; -1.93 | met except 50 r1: **[WRONG at 50 r1: -13.16 is below -8; that pair is host-unpaired (80.0 vs 32 %), so the cause is the host, not Nakama]** |
+| p99 difference, ms | -30 to +120 / -30 to +300 / 0 to +450 | -16.88; -19.82 and +16.92; +1.13 | met |
+| device auth mean, ms | 4-8 / 4-8 / 5-10 | 5.95 (r2), 5.14 (churn r1) and 9.66 (churn r2); 4.93, 7.04; 6.04, 5.84 | met in ramp cells; **[WRONG for `nak-churn-p25-r2-20261224T195307Z`: 9.66 above 8]** |
+| `gateway_token` mean, ms | 0.3-0.9 / 0.3-0.9 / 0.4-1.2 | 0.44-0.92 | met except **[WRONG: 0.92 in `nak-churn-p25-r2-20261224T195307Z`, above 0.9]** |
+| `mean_diff` / remainder, ms | 0-25 / 0-20; 0-30 / 0-25; 0-50 / 0-45 | `mean_diff` +0.66, -8.55 and +6.05, +7.44; remainder -5.78, -13.92 and -1.73, +0.68 | **[WRONG: `mean_diff` is negative in the host-unpaired pair (-8.55); the remainder is negative in three of four pairs; the expectation that the remainder is the larger part of `mean_diff` at 50 and 100 is not supported: at 100 the remainder is +0.68 of +7.44]** |
+| gateway auth `ok` p99, ramp cells, ms | <= 10 | 4.50-5.00 | met |
+| gateway auth `ok` p99, churn cells, ms | <= 25 | 4.94-9.27 | met |
+| `ok` in `le=0.1` | 100 % / 100 % / >= 99 % | 1233 of 1233 (100 %) | met |
+| `nak-ramp` / `pre-ramp` auth p99 ratio | <= 2 | 0.92-1.05 | met |
+| login failures | 0 | 0 in every valid cell | met |
+| churn rejoins OK | all | 558 of 558 in the 6 valid churn cells (79 of 79 more in the INVALID one) | met |
+| rejoin `login_total` p50 | 55-72 | 58.81-62.52 | met |
+| non-`ok` auth | 0 | 0 | met |
+| host us+sy median, load cells, % | 65-90 / 65-90 / 75-95 | valid cells 62-87, held cell **32**; 7 cells 90-96 (INVALID) | **[WRONG: the range assumed a host that stays below 90; 7 of 22 load cells did not, three at 25 players, and the held cell read 32]**. Two valid cells are also below their band (`nak-ramp-p25-r2` 62 vs 65, `pre-ramp-p100-r1` 69.5 vs 75) |
+| Nakama RPC errors / `rate limited` lines | 0 / 0 | 0 / 0 | met (zeros not proven able to move) |
+| valid pair at 100 in at least one round | expected | one (round 1) | met; round 2 has none after two controls |
+| coverage | about 11 cells; round 1 complete, rest partial; falsifier fewer than nine | **23 starts**, all 19 planned cells plus re-runs | **[WRONG: a cell took 2-3.5 min, not about 5, because the per-cell hold and its runner wait were skipped in 22 of 23 cells (a Worker was always running)]** |
+| hypothesis: "Nakama adds about 5-10 ms at the median" | p50 difference within -8 to +20 in a valid pair | valid, host-paired pairs: -0.54, -2.90, -1.93 at p50 (means +0.66, +6.05, +7.44) | not falsified in host-paired pairs; the p50 difference is smaller than 5-10 ms because the control is not stable to that precision. "Grows with level" is not supported (p99 differences +1.13 at 100) |
+
+## 8. Gate readings
+
+- **G6 gateway auth `< 100 ms` with Nakama-minted tokens: PASS** in 11 of 11 valid `nak-*` cells (5.2): 1233 of 1233 `ok` observations in
+  `le=0.1`, 1217 at or under 5 ms, 0 non-`ok`, 0 auth failures; p99 4.50-9.27 ms across 3 levels and 2 rounds.
+- **Record outcome: RESULT** (3.5): a valid pair at 25 (r2), 50 (r1, r2) and 100 (r1). The first record's INCONCLUSIVE at 100
+  is closed by `g6n2-pre-ramp-p100-r1-20261224T190716Z` / `g6n2-nak-ramp-p100-r1-20261224T190932Z`.
+- **Nakama login latency (no target):** Nakama server time per first login 4.93-9.66 ms (device auth with create) plus 0.44-0.92 ms
+  (`gateway_token`); client `login_total` p50 difference against the same-session control -0.54 (25), -2.90 (50 r2; -13.16 in
+  the host-unpaired r1) and -1.93 ms (100); p99 difference -16.88, +16.92 and +1.13 ms. Spread only at 50 players (10.3 ms at
+  p50). **100-player round 2 has no valid control** (two INVALID `pre-ramp-p100-r2`, host 90.0 and 92.5).
+
+**Filled gate row (for `READINESS-GATES.md` G6, "Nakama login reading"; the run lead integrates it):** 2026-12-24 round 2 (record
+`docs/measurements/2026-12-25-g6-nakama-login-r2.md`, pre-registered `f37323c4`, results
+`backend/loadtest/results/2026-12-25-g6-nakama-login-r2/f37323c/`): **RESULT**; gateway auth with Nakama-minted tokens **PASS** in 11 of 11 valid
+Nakama cells (1233 of 1233 `ok` in `le=0.1`, 0 non-`ok`, p99 4.50-9.27 ms, ratio against control 0.92-1.05); first valid
+100-player pair (`g6n2-pre-ramp-p100-r1-20261224T190716Z`, `g6n2-nak-ramp-p100-r1-20261224T190932Z`): p50 -1.93 ms, p99 +1.13 ms,
+`mean_diff` +7.44 ms against 6.76 ms Nakama server time; churn rejoins 558 of 558. Host us+sy 62-87 % in valid cells, 7 cells INVALID at 90-96 %,
+runners unpaused (one `Runner.Worker` ran in 22 of 23 cells), single held cell 32 %. **Not covered:** round-2 100-player control, run-to-run spread at 25 and 100,
+returning-user login, WAN, many source addresses with the limiter on, the Unity client's login path.
+
+## 9. What this record still cannot conclude
+
+Everything in 3.7 stands. In addition: run-to-run spread exists only at 50 players, and its first pair is host-unpaired; the
+100-player round-2 pair is missing; a quiet-host reading never happened (every unheld cell ran with a `Runner.Worker` process on
+the VM, 22 of 23); the cause of the host saturation is inferred from one held cell, not isolated; the Nakama tail cannot be separated from the control tail
+at 100 players because the control already carries it.
+
+## 10. Follow-ups (not done here)
+
+- The per-cell hold policy ("only when no Runner.Worker runs") never held in 22 of 23 cells. A reading on a quiet host needs a
+  slot with the runners drained by the parent, or a dedicated host; ask whether the runner can be paused for the window.
+- `driver.py`: create the generator SSH rule inside `prepare` before the generator is used (D7); run the final `verify-cleanup`
+  before the SSH rule is revoked or have it create its own rule (D10); let the immediate-redo rule ignore the per-call cell budget (D9).
+- The driver's silent exit in D8 has no cause; a log of the driver's own stderr per cell would make the next one attributable.
+- `tenant.sh purge` still fails without read access to `/var/backups/rpg-mmo-tenants` (first record D6, owner server-ops).
+- Loadtest client-side Nakama phase timing (first record, 10), and a returning-user login.
+
+## 11. Clean-up evidence
+
+`cleanup/hosts.txt`, `cleanup/hold.txt`, `cleanup/runners.txt`, `cleanup/rules.json`, `cleanup/generator-stop.json`,
+`cleanup/verify.txt`. Tenant containers 0, volumes 0, networks 0 (20:06:18Z, via the documented manual purge after
+`tenant.sh purge` failed); session directories on both hosts and the `/dev/shm` identity absent; no deploy hold of this task at
+20:06:39Z (the only hold, 19:18:06Z-19:20:05Z, was cleared in its cell); generator verified `stopped` at 20:07:21Z (never
+terminated); temporary rules: 3 tenant ingress rules and 3 operator SSH rules created, revoked by rule id, **0 remaining** at
+20:08:10Z. `audit` over the results directory, the helpers and this record: 921 files, **0 hits** (run before this section; re-run
+by the verify step after the final edit).

@@ -1,0 +1,5 @@
+observed_utc=2026-12-24T22:27:09Z
+unit=actions.runner.Cuvara.cuvara-vm-1.service active=deactivating paused_marker=no
+unit=actions.runner.Cuvara.cuvara-vm-2.service active=inactive paused_marker=no
+runner_worker_processes=0
+load=0.22 0.61 0.90

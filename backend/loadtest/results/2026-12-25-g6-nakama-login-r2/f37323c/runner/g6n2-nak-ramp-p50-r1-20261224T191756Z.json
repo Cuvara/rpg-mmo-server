@@ -1,0 +1,38 @@
+{
+  "run": "g6n2-nak-ramp-p50-r1-20261224T191756Z",
+  "start_utc": "2026-12-24T19:17:56Z",
+  "end_utc": "2026-12-24T19:21:09Z",
+  "runner": {
+    "before": "observed_utc=2026-12-24T19:18:02Z\nunit=actions.runner.Cuvara.cuvara-vm-1.service active=active paused_marker=no\nunit=actions.runner.Cuvara.cuvara-vm-2.service active=inactive paused_marker=no\nrunner_worker_processes=0\nload=4.53 5.39 5.50\n",
+    "hold_set": true,
+    "hold_set_utc": "2026-12-24T19:18:06Z",
+    "hold_expires": "2026-12-24T19:33:04Z",
+    "held": "observed_utc=2026-12-24T19:18:13Z\nunit=actions.runner.Cuvara.cuvara-vm-1.service active=inactive paused_marker=yes\nunit=actions.runner.Cuvara.cuvara-vm-2.service active=inactive paused_marker=no\nrunner_worker_processes=0\nload=4.28 5.31 5.47\n",
+    "workers_while_held": 0,
+    "hold_cleared_utc": "2026-12-24T19:20:05Z",
+    "restored": "observed_utc=2026-12-24T19:21:09Z\nunit=actions.runner.Cuvara.cuvara-vm-1.service active=active paused_marker=no\nunit=actions.runner.Cuvara.cuvara-vm-2.service active=inactive paused_marker=no\nrunner_worker_processes=1\nload=2.35 3.58 4.75\n",
+    "restored_ok": false
+  },
+  "workstation": {
+    "pid": 9864,
+    "python": "3.14.4",
+    "platform": "win32",
+    "max_cells_budget": "3",
+    "sampled_utc": "2026-12-24T19:17:56Z",
+    "memory_load_percent": 61,
+    "free_mb": 12605,
+    "total_mb": 32546
+  },
+  "workstation_after": {
+    "pid": 9864,
+    "python": "3.14.4",
+    "platform": "win32",
+    "max_cells_budget": "3",
+    "sampled_utc": "2026-12-24T19:21:11Z",
+    "memory_load_percent": 61,
+    "free_mb": 12688,
+    "total_mb": 32546
+  },
+  "ci_busy": [],
+  "ci_busy_after": []
+}

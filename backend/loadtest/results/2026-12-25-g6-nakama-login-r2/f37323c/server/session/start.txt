@@ -1,0 +1,86 @@
+Run from backend/deploy:
+export TENANT_ID=g6nl-02
+export TENANT_RUNTIME_SECRETS_DIR=/dev/shm/rpg-mmo-tenants/g6nl-02/secrets
+docker compose -p rpg-t-g6nl-02 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/compose.logs.yml -f /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/compose.runtime-secrets.yml --env-file ../state/env/g6nl-02.env --profile realtime up -d
+isolation preflight: environment='tenant-g6nl-02'
+    deploy dir      : /opt/rpg-mmo-tenants/g6nl-02
+    compose project : rpg-t-g6nl-02
+    name prefix     : rpgt-g6nl-02
+::warning::environment 'tenant-g6nl-02' has no row in /home/ubuntu/g6-nakama-login-r2-20261225/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/g6nl-02/deploy/.env — first deploy into this directory
+    port 20100 (gateway): free
+    port 20101 (gateway-metrics): free
+    port 20102 (gameserver): free
+    port 20103 (gameserver-metrics): free
+    port 20104 (postgres): free
+    port 20105 (postgres-game): free
+    port 20106 (redis): free
+    port 20107 (nakama-grpc): free
+    port 20108 (nakama-http): free
+    port 20109 (nakama-console): free
+    port 20110 (nakama-metrics): free
+    port 20111 (grafana): free
+    port 20112 (prometheus): free
+    port 20113 (otlp-grpc): free
+    port 20114 (otlp-http): free
+    port 20115 (loki): free
+    port 20116 (minio): free
+    port 20117 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+ Network rpg-t-g6nl-02_default Creating 
+ Network rpg-t-g6nl-02_gameserver-data Creating 
+ Network rpg-t-g6nl-02_gameserver-edge Creating 
+ Volume rpg-t-g6nl-02_postgres-data Creating 
+ Volume rpg-t-g6nl-02_postgres-game-data Creating 
+ Volume rpg-t-g6nl-02_redis-data Creating 
+ Volume rpg-t-g6nl-02_postgres-data Created 
+ Volume rpg-t-g6nl-02_postgres-game-data Created 
+ Volume rpg-t-g6nl-02_redis-data Created 
+ Network rpg-t-g6nl-02_default Created 
+ Container rpgt-g6nl-02-postgres Creating 
+ Network rpg-t-g6nl-02_gameserver-edge Created 
+ Network rpg-t-g6nl-02_gameserver-data Created 
+ Container rpgt-g6nl-02-redis Creating 
+ Container rpgt-g6nl-02-postgres-game Creating 
+ Container rpgt-g6nl-02-postgres-game Created 
+ Container rpg-t-g6nl-02-postgres-game-roles-1 Creating 
+ Container rpgt-g6nl-02-postgres Created 
+ Container rpgt-g6nl-02-nakama Creating 
+ Container rpgt-g6nl-02-redis Created 
+ Container rpgt-g6nl-02-gateway Creating 
+ Container rpgt-g6nl-02-nakama Created 
+ Container rpg-t-g6nl-02-postgres-game-roles-1 Created 
+ Container rpgt-g6nl-02-gameserver Creating 
+ Container rpgt-g6nl-02-gateway Created 
+ Container rpgt-g6nl-02-gameserver Created 
+ Container rpgt-g6nl-02-postgres Starting 
+ Container rpgt-g6nl-02-postgres-game Starting 
+ Container rpgt-g6nl-02-redis Starting 
+ Container rpgt-g6nl-02-postgres Started 
+ Container rpgt-g6nl-02-postgres Waiting 
+ Container rpgt-g6nl-02-postgres-game Started 
+ Container rpgt-g6nl-02-postgres-game Waiting 
+ Container rpgt-g6nl-02-redis Started 
+ Container rpgt-g6nl-02-redis Waiting 
+ Container rpgt-g6nl-02-postgres Healthy 
+ Container rpgt-g6nl-02-nakama Starting 
+ Container rpgt-g6nl-02-postgres-game Healthy 
+ Container rpg-t-g6nl-02-postgres-game-roles-1 Starting 
+ Container rpgt-g6nl-02-nakama Started 
+ Container rpgt-g6nl-02-redis Healthy 
+ Container rpgt-g6nl-02-gateway Starting 
+ Container rpg-t-g6nl-02-postgres-game-roles-1 Started 
+ Container rpg-t-g6nl-02-postgres-game-roles-1 Waiting 
+ Container rpgt-g6nl-02-gateway Started 
+ Container rpg-t-g6nl-02-postgres-game-roles-1 Exited 
+ Container rpgt-g6nl-02-gameserver Starting 
+ Container rpgt-g6nl-02-gameserver Started 
+Watch target file: /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/watch/g6nl-02.targets
+Watch file_sd file: /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/watch/g6nl-02.json
+gameserver 20103 /status
+gateway 20101 /metrics
+nakama 20110 /metrics
+APPLIED: started rpg-t-g6nl-02

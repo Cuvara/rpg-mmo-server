@@ -1,0 +1,17 @@
+{
+  "tenant": {
+    "rules_created": 3,
+    "remaining": 0,
+    "checked_utc": "2026-12-24T20:08:05Z"
+  },
+  "ssh-server": {
+    "rules_created": 1,
+    "remaining": 0,
+    "checked_utc": "2026-12-24T20:08:08Z"
+  },
+  "ssh-generator": {
+    "rules_created": 1,
+    "remaining": 0,
+    "checked_utc": "2026-12-24T20:08:10Z"
+  }
+}

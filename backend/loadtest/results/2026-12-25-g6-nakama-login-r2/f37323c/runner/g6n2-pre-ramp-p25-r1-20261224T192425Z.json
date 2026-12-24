@@ -1,0 +1,32 @@
+{
+  "run": "g6n2-pre-ramp-p25-r1-20261224T192425Z",
+  "start_utc": "2026-12-24T19:24:25Z",
+  "end_utc": "2026-12-24T19:26:11Z",
+  "runner": {
+    "before": "observed_utc=2026-12-24T19:24:30Z\nunit=actions.runner.Cuvara.cuvara-vm-1.service active=active paused_marker=no\nunit=actions.runner.Cuvara.cuvara-vm-2.service active=inactive paused_marker=no\nrunner_worker_processes=1\nload=4.08 3.78 4.60\n",
+    "hold_set": false,
+    "note": "Runner.Worker count 1: no marker set, cell runs without our hold"
+  },
+  "workstation": {
+    "pid": 9864,
+    "python": "3.14.4",
+    "platform": "win32",
+    "max_cells_budget": "3",
+    "sampled_utc": "2026-12-24T19:24:25Z",
+    "memory_load_percent": 56,
+    "free_mb": 14268,
+    "total_mb": 32546
+  },
+  "workstation_after": {
+    "pid": 9864,
+    "python": "3.14.4",
+    "platform": "win32",
+    "max_cells_budget": "3",
+    "sampled_utc": "2026-12-24T19:26:13Z",
+    "memory_load_percent": 56,
+    "free_mb": 14232,
+    "total_mb": 32546
+  },
+  "ci_busy": [],
+  "ci_busy_after": []
+}

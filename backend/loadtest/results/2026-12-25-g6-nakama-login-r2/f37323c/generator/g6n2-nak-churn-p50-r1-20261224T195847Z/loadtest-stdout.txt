@@ -1,0 +1,49 @@
+loadtest: could not read server rates (no metrics URL); judging against ASSUMED (no metrics URL configured)
+[loadtest] run g6n2-nak-churn-p50-r1-20261224T195847Z: ramping 50 players at 10.0/s (movement=cluster auth=nakama)
+[loadtest] churn: graceful drop every 1.5s fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 4.919s; settling for 10s
+[loadtest] measuring for 2m0s
+
+--- loadtest results (tick budget 66.67ms @ 15Hz critical, snapshot period 66.67ms @ 15Hz world, rates from ASSUMED (no metrics URL configured), encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%  kcp retx  kcp lost  fail  verdict
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+50       50      cluster  0.00ms    0.00ms    0.00ms     0%           0.00     66.7ms    89.0ms    44.0ms   90.9ms   23378     587       0%     0.01%     0.01%     0     ok     
+
+  players=50 graceful leaves (whole run, including teardown) 130   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=50 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial     50     2.63     6.18     8.30     8.30
+    initial  auth             50     0.63     2.36     2.94     2.94
+    initial  enter_world      50     1.24     4.01     8.79     8.79
+    initial  join             50     5.56    25.56    44.22    44.22
+    initial  in_world         50    48.75    79.39   103.50   103.50
+    initial  login_total      50    56.59    97.67   109.08   109.08
+    rejoin   gateway_dial     80     3.78    11.64    17.26    17.26
+    rejoin   auth             80     1.60     5.98    14.37    14.37
+    rejoin   enter_world      80     2.23    11.23    32.28    32.28
+    rejoin   join             80     2.77    14.92   139.22   139.22
+    rejoin   in_world         80    53.25    68.92   220.85   220.85
+    rejoin   login_total      80    61.77    83.31   252.68   252.68
+
+HIGHEST PASSING LEVEL: 50 players on one game server
+
+--- churn (run g6n2-nak-churn-p50-r1-20261224T195847Z, mode=graceful, drop every 1.5s fleet-wide, offline 5s, hold window 30s) ---
+  drops 80   rejoins attempted 80   succeeded 80   after hold 0   aborted 0   skipped (no idle bot) 0   no baseline 0
+  continuity: pending hold-state judgement (churnjudge)   samples 80   quiesce_timeout 0   self_damaged 1
+  vs_record (informational, not the G5 verdict): 79/80 match   entity 80/80   position 80/80 (tolerance 2.012 units derived, max seen 1.167)   hp 79/80
+  received ratio: verdict 0%   raw 0% (validity reads raw)   per session 0% (84057/0 over 126 live sessions, 5610.1 session-seconds)   achieved world rate unknown: the server's rates were not read from /status   snapshots_server_remainder unknown (server not scraped)   per-session ratio: not applied (server rates not read from /status (no metrics URL), so the configured sim_world_hz is unknown)
+  tick-span diagnostic (not in the verdict): 84057 received / 336298 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5016.5/5201.6/5201.6   attempt->join OK 13.0/199.3/199.3   drop->first keyframe 5065.8/5255.0/5255.0
+  server /status   not read (start: no metrics URL configured, so no /status)
+  server /metrics   not scraped
+  vs_record mismatch (informational): 81fe238c-f71b-4958-b2fd-b35be4c6c3a0: hp_changed: entity 81fe238c-f71b-4958-b2fd-b35be4c6c3a0 -> 81fe238c-f71b-4958-b2fd-b35be4c6c3a0, distance 0.000 (tolerance 2.012), hp 64 -> 61
+  CHURN FAIL: snapshots_received_ratio is unproven in churn mode: the per-session ratio was not applied (server rates not read from /status (no metrics URL), so the configured sim_world_hz is unknown)
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+50       1/1    0        0.0ms       0.0..0.0ms             0.0..0.0ms             22.8
+
+CEILING: at least 50 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/g6-nakama-login-r2-20261225/evidence/g6n2-nak-churn-p50-r1-20261224T195847Z/result.json

@@ -57,6 +57,9 @@ ANCHOR_TIE = {"reversal": (3.4, 5.8, "G1 A/B g1ab-20261216-b-p100-r1..r3 dedicat
 # Reversal generator validity: loadtest process CPU median <= 70% of the host's vCPUs,
 # shared-VM steal median <= 10%, shared-VM idle median >= 5%.
 RV_LOADTEST_CPU_MAX, RV_STEAL_MAX, RV_IDLE_MIN = 70.0, 10.0, 5.0
+# Amendment A1 (record 3.13): a run INVALID only on the shared-VM idle rule while the loadtest process median CPU
+# is at most this share of the generator host is co-tenant-starved, not generator-bound (second reading only).
+A1_LOADTEST_CPU_MAX = 10.0
 
 # shape -> (docker --cpus, docker --memory, NanoCpus, memory bytes)
 SHAPES = {
@@ -539,6 +542,10 @@ def load_run(root, rid, image=None):
     why += gen_why
     # Stop rule (h): INVALID for generator reasons alone is generator-bound (not repeated, higher levels not run).
     out["generator_bound"] = bool(gen_why) and not [w for w in why if w not in gen_why]
+    # Amendment A1 (record 3.13), second reading only: INVALID on the idle rule alone with a light loadtest process.
+    out["cotenant_starved"] = bool(out["generator_bound"] and len(gen_why) == 1 and "idle < 5%" in gen_why[0]
+                                   and lp is not None and lp["cpu_med_pct_host"] is not None
+                                   and lp["cpu_med_pct_host"] <= A1_LOADTEST_CPU_MAX)
     sh = out["server_host"]
     if sh["busy_med"] is None:
         why.append("no server vmstat")
@@ -591,7 +598,7 @@ def load_all(root):
 
 # ---------------------------------------------------------------- levels and brackets
 
-def level_verdict(runs):
+def level_verdict(runs, a1=False):
     """runs: the runs of one shape at one level. Returns per-threshold pass|fail|mixed|incomplete|memory.
 
     A level passes a threshold only if at least three valid runs all pass it. One failing valid run already
@@ -603,7 +610,7 @@ def level_verdict(runs):
                 "note": "OOM kill: memory-bound at this level"}
     valid = [r for r in runs if r.get("valid")]
     out = {"valid_runs": len(valid), "runs": [r["run"] for r in runs]}
-    gb = [r["run"] for r in runs if r.get("generator_bound")]
+    gb = [r["run"] for r in runs if r.get("generator_bound") and not (a1 and r.get("cotenant_starved"))]
     if gb:
         out["generator_bound_runs"] = gb
     for key, field in (("833", "pass_833"), ("1667", "pass_1667")):
@@ -628,13 +635,13 @@ def fails(v):
     return v in ("fail", "mixed", "memory")
 
 
-def levels(runs):
+def levels(runs, a1=False):
     by = {}
     for r in runs:
         if r.get("kind") != "cell":
             continue
         by.setdefault(r["shape"], {}).setdefault(r["players"], []).append(r)
-    return {shape: {lvl: level_verdict(rs) for lvl, rs in sorted(d.items())} for shape, d in by.items()}
+    return {shape: {lvl: level_verdict(rs, a1) for lvl, rs in sorted(d.items())} for shape, d in by.items()}
 
 
 def bracket(shape_levels, key, top):
@@ -670,13 +677,47 @@ def bracket(shape_levels, key, top):
 TOP = {"cpu050": 150, "cpu100": 100, "cpu200": 250}
 
 
-def arm_summary(runs, arm="reversal"):
-    lv = levels(runs)
+def as_registered(runs):
+    """Reading 1 (primary, record 3.9 (h) as pre-registered): drop every run that stop rule (h) would not have
+    started. After a generator-bound run of a shape at level L (any cause under the pre-registered rule), the
+    shape's runs at levels >= L that start after that run's window ends are not run (no repeat, no higher level).
+    Returns (kept runs, excluded run ids)."""
+    kept, excluded = [], []
+    cells = [r for r in runs if r.get("kind") == "cell" and r.get("window")]
+    for r in runs:
+        if r not in cells:
+            kept.append(r)
+    for shape in sorted({r["shape"] for r in cells}):
+        rs = sorted((r for r in cells if r["shape"] == shape), key=lambda r: r["window"][0])
+        bound = None   # (level, window end)
+        for r in rs:
+            if shape != "cpu100" and bound and r["players"] >= bound[0] and r["window"][0] > bound[1]:
+                excluded.append(r["run"])
+                continue
+            kept.append(r)
+            if r.get("generator_bound") and bound is None:
+                bound = (r["players"], r["window"][1])
+    return kept, sorted(excluded)
+
+
+def reading(runs, a1):
+    lv = levels(runs, a1)
     out = {"levels": {s: {str(k): v for k, v in d.items()} for s, d in lv.items()}, "brackets": {}}
     for shape, d in lv.items():
         if shape == "cpu100":
             continue
         out["brackets"][shape] = {"8.33": bracket(d, "833", TOP[shape]), "16.67": bracket(d, "1667", TOP[shape])}
+    return out
+
+
+def arm_summary(runs, arm="reversal"):
+    # Two readings side by side (record 3.13): the as-registered one is the primary outcome; A1 is the post-hoc one.
+    ar_runs, excluded = as_registered(runs)
+    primary = reading(ar_runs, False)
+    out = {"levels": primary["levels"], "brackets": primary["brackets"], "reading": "as registered (3.9 (h))",
+           "as_registered_excluded_runs": excluded,
+           "a1": dict(reading(runs, True), reading="Amendment A1 (3.13, post hoc)",
+                      cotenant_starved_runs=sorted(r["run"] for r in runs if r.get("cotenant_starved")))}
     out["overrun_counter_demonstrated"] = any((r.get("hist") or {}).get("overruns_window", 0) > 0 for r in runs)
     lo, hi, ref = ANCHOR_TIE[arm]
     anchor = [r for r in runs if r.get("shape") == "cpu100" and r.get("kind") == "cell" and r.get("valid")]

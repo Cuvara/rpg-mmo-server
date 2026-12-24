@@ -1,0 +1,12 @@
+    PID USER     %CPU ELAPSED COMMAND
+  22240 65532    21.3     120 GameServer
+    876 root      0.1    1857 dockerd
+    633 root      0.1    1858 containerd
+  22217 root      0.0     120 containerd-shim
+      1 root      0.0    1864 systemd
+  22293 root      0.0     120 docker-proxy
+     34 root      0.0    1864 pr/ttyS0
+   1106 root      0.0    1856 ssm-agent-worke
+  22038 ubuntu    0.0     125 systemd
+    580 root      0.0    1858 amazon-ssm-agen
+    229 root      0.0    1862 systemd-udevd

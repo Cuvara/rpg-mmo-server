@@ -1,0 +1,36 @@
+loadtest: could not read server rates (no metrics URL); judging against ASSUMED (no metrics URL configured)
+[loadtest] run g6n2-pre-ramp-p100-r1-20261224T190716Z: ramping 100 players at 10.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 9.943s; settling for 10s
+[loadtest] measuring for 1m0s
+
+--- loadtest results (tick budget 66.67ms @ 15Hz critical, snapshot period 66.67ms @ 15Hz world, rates from ASSUMED (no metrics URL configured), encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%  kcp retx  kcp lost  fail  verdict
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+100      100     cluster  0.00ms    0.00ms    0.00ms     0%           0.00     66.7ms    121.5ms   43.5ms   159.0ms  50547     630       0%     0.00%     0.00%     0     ok     
+
+  players=100 graceful leaves (whole run, including teardown) 100   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=100 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial    100     3.41     8.60    10.94    11.53
+    initial  auth            100     0.74     3.67     4.30     4.84
+    initial  enter_world     100     1.47     5.68     7.32    10.43
+    initial  join            100     7.43   150.96   322.99   356.72
+    initial  in_world        100    54.57   180.77   378.60   436.20
+    initial  login_total     100    66.12   192.78   394.27   455.95
+    rejoin   gateway_dial      0     0.00     0.00     0.00     0.00
+    rejoin   auth              0     0.00     0.00     0.00     0.00
+    rejoin   enter_world       0     0.00     0.00     0.00     0.00
+    rejoin   join              0     0.00     0.00     0.00     0.00
+    rejoin   in_world          0     0.00     0.00     0.00     0.00
+    rejoin   login_total       0     0.00     0.00     0.00     0.00
+
+HIGHEST PASSING LEVEL: 100 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+100      1/1    0        0.0ms       0.0..0.0ms             0.0..0.0ms             49.4
+
+CEILING: at least 100 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/g6-nakama-login-r2-20261225/evidence/g6n2-pre-ramp-p100-r1-20261224T190716Z/result.json
