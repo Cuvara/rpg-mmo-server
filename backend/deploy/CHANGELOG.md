@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- S13 platform gaps: root-owned tenant backup wrapper `/usr/local/sbin/rpg-tenant-backup` with a single sudoers rule
+  (`templates/sudoers-tenant-backup`: the deploy account may run only `--apply --tenant <id>` as root), a
+  `tenant-backup` bootstrap phase and a root-only env-file loader. The backup root stays root 0700 and the offsite
+  config root-only 0600. Covered by `tests/test_sudoers_backup.py` and `tests/tenant/backup_test.sh`; live apply
+  recorded in `docs/drills/2026-12-23-backup-sudo.md`.
+- S13 platform gaps: `host/sync-tenant-tree.sh` brings the operator tenant tree and the platform tenant tree onto one
+  registry, so the allocator and preflight see the same port slots (`tests/tenant/sync_tree_test.sh`, runbook section
+  in `docs/RUNBOOK-CLOUD-VM.md`, drill `docs/drills/2026-12-23-tenant-preflight.md`).
 - Tenant monitoring now uses the P3 `.targets` registry to generate per-tenant
   file_sd JSON and a host-networked Prometheus agent (`tenant-scrape`) that
   filters the gateway, game-server and Nakama allowlist before remote-writing
@@ -18,10 +26,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   validation and lifecycle cleanup. `docs/TENANTS.md` documents the registry.
 
 ### Changed
+- S13 platform gaps: the `rpg-lgtm` healthcheck also requires Prometheus readiness (`/-/ready`) next to the Grafana
+  health check; `docs/RUNBOOK-CLOUD-VM.md` documents the unhealthy-lgtm restart step (`tests/test_monitoring_config.py`).
+- S13 platform gaps: `host/disk-hygiene.sh` keeps the last N images by ID together with the running and rollback
+  images, prunes buildx `docker-container` builder caches on the system and rootless daemons, truncates container
+  json logs above `CONTAINER_LOG_MAX` and ages runner `_diag` separately. `host/install-disk-hygiene.sh` caps journald
+  at 200M and Docker json-file logs (50m x 3, applies to containers created after the next dockerd restart). The
+  timer runs twice daily. Covered by `tests/test_disk_hygiene.py` and `tests/test_disk_hygiene_install.py`; apply
+  recorded in `docs/drills/2026-12-24-vm-disk-retention.md`.
+- S13 platform gaps: root may use the deploy account's 0600 tenant identity; a non-root operator may use only an
+  identity it owns. `tests/tenant/secrets_test.sh` pins both rules and runs with the real `id`/`stat` even under the
+  fake-root shim of `tests/tenant/tenant_test.sh`.
 - Fix round for the tenant scrape: platform alert rules in `monitoring/alerts.yaml` that tenant series could reach (`GatewayTargetDown`, `GameServerTargetDown`, `GameServerMapTargetDown`, `GameServerTickOverrun`, `NakamaRewardsNotLanding`, `NakamaRewardPathSilent`, `GatewayRedisUnreachable`) now select `tenant=""`, so remote-written tenant series cannot mask a dead platform target or feed the platform overrun ratio; `alerts_test.yaml` gains cases (promtool not run locally). `tenant/purge-state.py` also purges `watch/<id>.json`. `tests/tenant/tenant_test.sh` runs `watch_test.sh`. `tests/test_monitoring_config.py` expects the explicit retention flags and covers the retention overrides. `docs/MONITORING.md` and `docs/TENANTS.md` state why the tenant job lives in `prometheus-tenant.yaml`, the `PROMETHEUS_BIND` requirement, the 127.0.0.1:19190 listener and the upgrade/restart behaviour of the watch files.
 - Offsite database dump retention is 35 days (`db_dumps_offsite`, StudioHub `docs/retention.md`): `db/offsite-backup.sh` defaults `OFFSITE_RETENTION_DAYS` to 35 (was 30), and `docs/DISASTER-RECOVERY.md` documents `OFFSITE_PRUNE_MODE=lifecycle` with `OFFSITE_RETENTION_DAYS=35` for Variant B instead of `36500` (still accepted, superseded). `docs/RUNBOOK-CLOUD-VM.md` section 8 points to the new settings. The cloud test VM's `/etc/rpg-mmo/offsite.env` still needs the operator migration steps.
 
 ### Fixed
+- S13 platform gaps: the tenant port allocator skips slots whose ports are held live by another tenant tree, so a
+  platform stack create no longer fails isolation preflight check 3 on a shared host. The non-root provision precheck
+  probes only the chown it needs (`sudo -n -l /usr/bin/chown 65532:65532 -- ...`) instead of `sudo -n true`.
+  Regression cases in `tests/tenant/tenant_test.sh`, `tests/tenant/secrets_test.sh` and
+  `tests/test_tenant_watch_registration.py` (whose sudo double now answers the `-l` precheck and pins its refusal).
+- S13 platform gaps: `monitoring/tenant-watch.sh` retries a failed run instead of exiting, so `rpg-tenant-watch`
+  survives a transient failure such as a full disk (`tests/tenant/watch_test.sh`); the runbook documents its restart.
+  Drill: `docs/drills/2026-12-24-tenant-watch-restart.md`.
+- S13 platform gaps: drill `docs/drills/2026-12-24-node-exporter-textfile.md` records recreating `rpg-node-exporter`
+  from the current compose so its textfile mount and `rpg_tenant_probe_up` reach Prometheus (no compose change needed).
 - The tenant runtime-secret entrypoint (`tenant/tenant-secret-entrypoint.sh`, `nakama` wrapper) now forwards the same four optional matchmaking flags as the shared `docker-compose.yml` (`--runtime.env MATCHMAKING_CONTENT=...`, `--runtime.env MATCHMAKING_TICKET_TTL=...`, `--matchmaker.interval_sec`, `--matchmaker.max_intervals`), each only when its variable is non-empty, keeping the tenant drift check in `tests/tenant/secrets_test.sh` green.
 - CI fix for the tenant scrape (PR 646, job "Test deploy contracts offline"): `.env.example` gains `TENANT_SCRAPE_CPU_LIMIT=0.5` and `TENANT_SCRAPE_MEM_LIMIT=256M` (the `tenant-scrape` Compose fallbacks; `test_resource_limits`), `docs/MONITORING.md` gains the `tenant-scrape` row in "Canonical service values" and names the new limit keys (`test_service_labels`), and `tests/test_tenant_watch_registration.py` expects the new registry output (Nakama line, `gameserver-map02` for the standard tier, mode 644 `<tenant>.json` file_sd file present after start and absent after stop and deprovision) instead of the old two-line `.targets`.
 - Burn-in R4 no longer prints a false FAIL before END: `host/burn-in-analyze.py` used to close the last backup interval at the future analysis end, so the pre-registered window analysed on 2026-12-21 read R4 FAIL (`max_interval_hours` 94.68) with the last completion at 03:21Z on 2026-12-20. Before the analysis end the open tail now ends at the last snapshot, R4 is INCOMPLETE unless an interval already observed exceeds 26 h, and the R3 gap list uses the same horizon; after the end the rule is unchanged. Regression tests in `tests/test_burn_in_analyze.py`; found in phase 2 and recorded in `../docs/measurements/2026-12-17-burn-in.md` section 9.7.
