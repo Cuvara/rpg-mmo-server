@@ -756,6 +756,32 @@ moment, including images you may still need to roll back to. Use the daily
 For gameplay-network failures beyond this list: `../../docs/NETWORKING.md`
 (troubleshooting table).
 
+### `rpg-tenant-watch` exited
+
+**Symptom.** `docker ps -a` shows `rpg-tenant-watch` as `Exited (1)` after the root disk was full, although
+compose sets `restart: unless-stopped`. `docker inspect` shows `RestartCount` 1 and a `State.Error` such as
+`failed to mount : mkdir /var/lib/docker/rootfs/overlayfs/<container id>: no space left on device`.
+
+**Cause.** A full disk made a textfile write fail and the script (under `set -eu`) ended. The daemon tried one
+automatic restart, which failed on the same full disk. `dockerd` does not retry a failed automatic restart, under any
+restart policy, so the container stays exited. Current `tenant-watch.sh` no longer exits on a failed run in loop mode
+(it retries at the normal interval and keeps the previous textfile; a stale `rpg_tenant_watch_last_run_timestamp_seconds`
+is the signal). A container started before that fix still runs the old script.
+
+**Recovery.**
+
+1. Free disk first (see [Disk hygiene (timer)](#disk-hygiene-timer)); confirm with `df -h /`.
+2. Take a short deploy hold (see [Measurement deploy hold](#measurement-deploy-hold)), then
+   `docker start rpg-tenant-watch` (this one container only; no compose, no volume or config change).
+3. Check it runs (`docker inspect -f '{{.State.Status}} {{.RestartCount}}' rpg-tenant-watch`), that the textfile
+   `tenant_watch.prom` in volume `rpg-mmo-meta_tenant-watch-textfile` is rewritten every 15 s, and that
+   `rpg_tenant_probe_up` reaches Prometheus. Clear the hold.
+4. If `docker exec rpg-node-exporter ls /textfile` fails, node-exporter predates the textfile mount: recreate it from the
+   current compose under the `monitoring` profile (`up -d --no-deps node-exporter`, under a short hold).
+5. The script is a single-file bind mount: a checkout update reaches a running container only after a restart.
+
+Record: [drill 2026-12-24](drills/2026-12-24-tenant-watch-restart.md).
+
 ### Disk hygiene (timer)
 
 **Incident, 2026-12-17.** The root filesystem of the cloud test VM (29 GB, at the

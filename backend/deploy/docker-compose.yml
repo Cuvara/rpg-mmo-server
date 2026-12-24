@@ -1216,6 +1216,8 @@ services:
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-tenant-watch
     network_mode: host
     user: "0:0"
+    # No policy recovers a failed automatic restart (dockerd does not retry it),
+    # so tenant-watch.sh itself never exits on a transient error.
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

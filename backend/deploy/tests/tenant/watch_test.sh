@@ -134,6 +134,77 @@ probe_contract() (
     grep -Fq 'http://127.0.0.1:20010/metrics' "$WORK/wget.log" || return 1
 )
 
+# Shared fixture: one target, a wget stub that succeeds, and a mv stub that
+# fails its first $2 calls (counted in a file) then runs the real mv.
+watch_fixture() {
+    local name=$1 failures=$2 real_mv
+    real_mv=$(command -v mv)
+    FX=$WORK/$name
+    mkdir -p "$FX/in" "$FX/bin"
+    printf 'gateway 20001 /metrics\n' > "$FX/in/fx-tenant.targets"
+    printf '#!/bin/sh\nexit 0\n' > "$FX/bin/wget"
+    printf '#!/bin/sh\nn=$(cat "%s/count" 2>/dev/null || echo 0)\nn=$((n+1))\necho "$n" > "%s/count"\n[ "$n" -le %s ] && exit 1\nexec %s "$@"\n' \
+        "$FX" "$FX" "$failures" "$real_mv" > "$FX/bin/mv"
+    chmod +x "$FX/bin/wget" "$FX/bin/mv"
+}
+
+watch_loop_start() {
+    # $1 out dir. Starts the loop in the background; sets WPID.
+    PATH=$FX/bin:$PATH TENANT_WATCH_IN=$FX/in TENANT_WATCH_OUT=$1 TENANT_WATCH_INTERVAL=1 \
+        timeout 30 sh "$DEPLOY/monitoring/tenant-watch.sh" 2> "$FX/err" > /dev/null &
+    WPID=$!
+}
+
+watch_wait_for() {
+    local i
+    for i in $(seq 1 100); do
+        [[ -e $1 ]] && return 0
+        sleep 0.1
+    done
+    return 1
+}
+
+watch_stop() {
+    kill "$WPID" 2>/dev/null
+    wait "$WPID" 2>/dev/null
+    return 0
+}
+
+loop_survives_mv_failure() (
+    watch_fixture loop-mv 2
+    watch_loop_start "$FX/out"
+    watch_wait_for "$FX/out/tenant_watch.prom" || { watch_stop; return 1; }
+    kill -0 "$WPID" 2>/dev/null || return 1
+    watch_stop
+    grep -Fq 'tenant-watch: run failed, retrying in 1s' "$FX/err" || return 1
+    [[ $(grep -c 'run failed' "$FX/err") == 2 ]] || return 1
+    grep -Fxq 'rpg_tenant_probe_up{tenant="fx-tenant",service="gateway"} 1' "$FX/out/tenant_watch.prom" || return 1
+    grep -Fxq 'rpg_tenant_watch_targets 1' "$FX/out/tenant_watch.prom" || return 1
+    [[ -z $(ls -A "$FX/out" | grep '^\.tenant_watch\.prom\.') ]]
+)
+
+once_failure_exits_clean() (
+    watch_fixture once-fail 1000000
+    mkdir -p "$FX/out"
+    printf 'previous\n' > "$FX/out/tenant_watch.prom"
+    local status=0
+    PATH=$FX/bin:$PATH TENANT_WATCH_IN=$FX/in TENANT_WATCH_OUT=$FX/out TENANT_WATCH_ONCE=1 \
+        timeout 20 sh "$DEPLOY/monitoring/tenant-watch.sh" 2> "$FX/err" || status=$?
+    [[ $status == 1 ]] || return 1
+    [[ $(cat "$FX/out/tenant_watch.prom") == previous ]] || return 1
+    [[ -z $(ls -A "$FX/out" | grep '^\.tenant_watch\.prom\.') ]]
+)
+
+loop_survives_unwritable_dir() (
+    watch_fixture loop-dir 0
+    printf 'not a directory\n' > "$FX/afile"
+    watch_loop_start "$FX/afile/sub"
+    sleep 2.5
+    if ! kill -0 "$WPID" 2>/dev/null; then watch_stop; return 1; fi
+    watch_stop
+    [[ $(grep -c 'tenant-watch: run failed, retrying in 1s' "$FX/err") -ge 2 ]]
+)
+
 for tier in starter standard; do
     run_case "$tier registry contents" contents_contract "$tier"
     run_case "$tier file_sd JSON and stable labels" json_contract "$tier"
@@ -151,6 +222,9 @@ run_case 'register mode 644 and unregister both files' register_contract
 run_case 'dry run prints both paths and writes nothing' dry_run_contract
 run_case 'deprovision removes both files' deprovision_contract
 run_case 'watch probes all four services without malformed errors' probe_contract
+run_case 'loop survives failed mv and recovers' loop_survives_mv_failure
+run_case 'once mode failure exits 1 and leaves no partial file' once_failure_exits_clean
+run_case 'loop retries when the out dir cannot be created' loop_survives_unwritable_dir
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
     exit 1
