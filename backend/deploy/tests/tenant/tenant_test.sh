@@ -300,6 +300,7 @@ check_ports() {
     local id csv port i base row ignored
     local -a ports=()
     local -A reserved=() allocated=()
+    # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
     while IFS=$'\t' read -r row ignored ignored ignored csv; do
         case "$row" in ''|'#'*|environment) continue ;; esac
         IFS=, read -r -a ports <<< "${csv%$'\r'}"
@@ -431,6 +432,7 @@ docker_calls_read_only() {
     local caller cwd args
     [[ -s $WORK/docker-calls.log ]] || return 1
     # Each script may only run its own guarded read-only project query.
+    # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
     while IFS=$'\t' read -r caller cwd args; do
         case "$caller" in
             "$PROVISION")
@@ -1939,6 +1941,7 @@ anonymous_volumes() (
             if [[ $mode == absent ]]; then
                 [[ ! -e $TENANT_STATE_DIR/volumes/anon.anonymous && ! -s $fixture/removed-volumes.out && ! -s $WORK/stderr ]] || return 1
                 # Already retired; exercise the helper directly for an idempotent retry.
+                # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
                 (source "$DEPLOY/tenant/lib.sh"; STATE_DIR=$TENANT_STATE_DIR APPLY=1; tenant_anon_volumes_remove anon) > "$fixture/retry.out" 2> "$fixture/retry.err"
                 [[ ! -s $fixture/retry.out && ! -s $fixture/retry.err ]]
             else
@@ -1975,6 +1978,7 @@ anonymous_volumes() (
            $(registry_rows anon) == 0 ]] || return 1
         # The helper remains usable after retirement, without a registry row.
         local listed
+        # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
         listed=$(source "$DEPLOY/tenant/lib.sh"; STATE_DIR=$TENANT_STATE_DIR; tenant_anon_volumes_list anon) || return 1
         if [[ $mode == in-use ]]; then [[ $listed == "$own" ]] || return 1; else [[ -z $listed ]] || return 1; fi
     fi

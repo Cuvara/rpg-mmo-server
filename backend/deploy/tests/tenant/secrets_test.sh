@@ -72,8 +72,30 @@ shift
 if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
-export SECRETS_REAL_STAT
-SECRETS_REAL_STAT=$(command -v stat)
+# Resolve the real binaries with `command -p` so a shim a calling harness (for
+# example tenant_test.sh's fake-root `id` and `stat`) left on PATH is never
+# taken for the real one: a nested run must behave like a standalone run.
+export SECRETS_REAL_STAT SECRETS_REAL_ID
+SECRETS_REAL_STAT=$(command -p -v stat)
+SECRETS_REAL_ID=$(command -p -v id)
+# `id -u` reports $SECRETS_FX_UID when a case sets it (a case that needs an
+# explicit uid); otherwise the real uid.
+cat > "$WORK/bin/id" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${1:-} == -u && $# -eq 1 && -n ${SECRETS_FX_UID:-} ]]; then printf '%s\n' "$SECRETS_FX_UID"
+else exec "$SECRETS_REAL_ID" "$@"; fi
+SHIM
+# A non-root uid for the cases that test the owner == effective uid rule.
+SECRETS_NONROOT_UID=$("$SECRETS_REAL_ID" -u)
+[[ $SECRETS_NONROOT_UID != 0 ]] || SECRETS_NONROOT_UID=65531
+# A harness's fake-root `id`, placed behind the shim above on PATH by the
+# control case that proves the leak cannot change the result.
+mkdir -p "$WORK/leak" || exit 1
+cat > "$WORK/leak/id" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${1:-} == -u ]]; then printf '0\n'; else exec "$SECRETS_REAL_ID" "$@"; fi
+SHIM
+chmod +x "$WORK/leak/id" || exit 1
 cat > "$WORK/bin/stat" <<'SHIM'
 #!/usr/bin/env bash
 if [[ ${SECRETS_FX_FOREIGN_IDENTITY:-0} == 1 && ${2:-} == %u && ${!#} == "$TENANT_SECRETS_IDENTITY" ]]; then
@@ -91,8 +113,8 @@ elif [[ ${SECRETS_FX_NOT_TMPFS:-0} == 1 && ${1:-} == -f && ${3:-} == %T ]]; then
 else exec "$SECRETS_REAL_STAT" "$@"; fi
 SHIM
 export SECRETS_REAL_MV SECRETS_REAL_MKDIR
-SECRETS_REAL_MV=$(command -v mv)
-SECRETS_REAL_MKDIR=$(command -v mkdir)
+SECRETS_REAL_MV=$(command -p -v mv)
+SECRETS_REAL_MKDIR=$(command -p -v mkdir)
 cat > "$WORK/bin/mv" <<'SHIM'
 #!/usr/bin/env bash
 if [[ ${SECRETS_FX_PUBLISH_FAIL:-0} == 1 && ${!#} == "$TENANT_STATE_DIR/tls/sample" ]]; then exit 81; fi
@@ -316,6 +338,7 @@ runtime_secret_refresh() {
 
 tls_key_published_before_certificate() {
     expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
     (
         source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample
         tenant_runtime_tls_prepare; TENANT_RUNTIME_KEEP=1
@@ -349,6 +372,7 @@ runtime_secrets_render() {
     local tls=${1:-on}
     if [[ $tls == on ]]; then expect_exit 0 bash "$TENANT" provision sample --apply || return 1
     else expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1; fi
+    # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
     (
         source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample
         tenant_secrets_load; tenant_runtime_secrets_prepare; tenant_runtime_tls_prepare
@@ -384,7 +408,13 @@ identity_refusal() {
         permissions) chmod 644 "$path" ;;
         deploy) cp "$path" "$WORK/deploy/identity"; TENANT_SECRETS_IDENTITY=$WORK/deploy/identity ;;
         state) mkdir -p "$TENANT_STATE_DIR"; cp "$path" "$TENANT_STATE_DIR/identity"; TENANT_SECRETS_IDENTITY=$TENANT_STATE_DIR/identity ;;
-        owner) export SECRETS_FX_FOREIGN_IDENTITY=1 ;;
+        owner) export SECRETS_FX_FOREIGN_IDENTITY=1 SECRETS_FX_UID=$SECRETS_NONROOT_UID ;;
+        owner-leaked-root)
+            # Same rule, with a harness's fake-root `id` behind the shim on
+            # PATH: it must not turn the refusal into an acceptance.
+            export SECRETS_FX_FOREIGN_IDENTITY=1 SECRETS_FX_UID=$SECRETS_NONROOT_UID
+            export PATH=$WORK/bin:$WORK/leak:$PATH
+            [[ $(id -u) == "$SECRETS_NONROOT_UID" && $(PATH=$WORK/leak:$PATH id -u) == 0 ]] || return 1 ;;
     esac
     export TENANT_SECRETS_IDENTITY
     before=$(snapshot)
@@ -637,6 +667,7 @@ run_case 'start refuses a legacy plaintext env with the exact migration hint' le
 run_case 'compose refuses container creation before secrets are loaded' compose_guard
 run_case 'compose receives file paths without exporting secret values' subshell_environment
 for kind in missing permissions deploy state owner; do run_case "identity refuses $kind" identity_refusal "$kind"; done
+run_case 'identity refuses owner even with a fake-root id behind the shim on PATH' identity_refusal owner-leaked-root
 run_case 'root accepts a foreign-owned 0600 identity in place, without a copy' identity_foreign_owner root-0600
 for kind in root-0640 root-0604 root-symlink; do run_case "root refuses a foreign-owned identity: $kind" identity_foreign_owner "$kind"; done
 run_case 'non-root refuses a foreign-owned 0600 identity (direct library call)' identity_foreign_owner non-root
