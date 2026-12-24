@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **`TestLoginDoesNotWaitOnAnalytics` no longer fails on a loaded host.** The 50 ms
+  per-call wall-clock bound measured scheduler and GC noise, not a wait: `Emitter.enqueue`
+  is a bounded non-blocking select loop with no lock and no log on overflow. A probe of
+  4146 logins with `-race` showed a max of 217 ms per call with analytics disabled, and
+  3 GCs with 316-551 ms total stop-the-world pause. The test now runs each login in a
+  goroutine with a 5 s hard cap (a login that waits on a blocked writer never returns),
+  asserts a median of at most 20 ms, proves the writer was blocked when the logins
+  returned, and checks that the overflow case dropped at least 49 events.
+
 ### Added
 - **Analytics events export, Nakama side (hosting-platform ADR 0004, F3).** New package
   `analytics`: an emitter that appends the `login` and `purchase` events to the Redis
