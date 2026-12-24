@@ -635,6 +635,9 @@ All of 3.11, plus: it is one dedicated `c7i-flex.large` and one generator host w
 reading is post hoc; 175 players at `cpu200` and 125 at `cpu050` were not run; the generator-bound outcome at `cpu200`
 200 rests on one INVALID run and is not a capacity limit of the server; G2 is reported, not judged.
 
+Follow-up: the 0.5 vCPU / 256 MiB re-run (fresh VM slot, quiet server host, three valid runs per level, as registered) is
+a follow-up outside plan `s15-mvp-gaps`; until then 0.5 vCPU stays INCONCLUSIVE as registered and A1's 75 / 100 is post hoc.
+
 ## 9. Gate and sizing rows
 
 ### `READINESS-GATES.md`, G1 (proposed text)
