@@ -1,0 +1,13 @@
+# Docker daemon and host state on the cloud test VM, read 2026-12-24T05:38Z over SSH (read only).
+# Host name and addresses removed. Commands: systemctl show, uptime -s, journalctl --list-boots, journalctl -u docker.socket -u docker.service.
+docker.service   ActiveEnterTimestamp=Tue 2026-12-08 04:07:39 UTC   NRestarts=0
+docker.socket    ActiveEnterTimestamp=Tue 2026-12-08 04:07:39 UTC
+containerd       ActiveEnterTimestamp=Wed 2026-12-09 06:53:19 UTC   NRestarts=0
+host up since    2026-12-08 03:59:23 UTC
+journal boots    one boot listed (index 0, boot id equal to the snapshots' boot_id); the journal's first entry is 2026-12-23 03:17:05 UTC (older entries rotated)
+docker.socket    no start or stop line in the journal range read (2026-12-23 03:17Z to END)
+dockerd          one PID for every docker.service journal line read; the last 40 non-info lines are all level=warning "Error decoding log file" (invalid character after object key:value pair), 2026-12-24 02:00:13Z to 02:02:37Z, about one every 5 s: a container json log written while the disk was full
+deploy holds     /home/gha-runner/deploy-hold absent, /var/lib/rpg-deploy-control/deploy-hold absent (at 05:38Z)
+root disk        87% used, 6.4 GB free (at 05:38Z)
+collector timer  rpg-burn-in-collect.timer active (not uninstalled; uninstall is the run lead's step, record section 10 step 8)
+collector log    173 lines, sha256 98e8d09b64bcadbf9e9695f3455794e5344cb9596030f90205a7daaa8369c9bc on the VM and on the copy (copied 2026-12-24T05:38:33Z)

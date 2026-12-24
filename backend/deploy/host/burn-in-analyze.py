@@ -7,6 +7,8 @@ Malformed snapshot lines are counted and excluded, never echoed to the output.
 Malformed container entries are counted and excluded without losing the snapshot.
 Use --cut for an owner-decided shortened window within the pre-registered dates.
 An open window measures backup and coverage gaps only through the latest snapshot.
+A deploy run longer than --max-deploy-run-hours (default 6) gives no R2 planned
+window and is listed in information.rejected_deploy_runs.
 """
 
 import argparse
@@ -21,6 +23,7 @@ import sys
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
+DEFAULT_MAX_DEPLOY_RUN_HOURS = 6.0
 
 
 def timestamp(value):
@@ -127,15 +130,25 @@ def analyze(args, now=None):
                 rejected_planned.append({"start": iso(lo), "end": iso(hi), "reason": "exceeds_2h"})
                 continue
             planned.append((lo, hi))
-    deploy_windows, deploy_info = [], []
+    max_run = getattr(args, "max_deploy_run_hours", DEFAULT_MAX_DEPLOY_RUN_HOURS)
+    if not (math.isfinite(max_run) and max_run > 0):
+        raise ValueError("invalid maximum deploy run length")
+    deploy_windows, deploy_info, rejected_deploys = [], [], []
     for run in deploys:
         lo, hi = timestamp(run["createdAt"]), timestamp(run["updatedAt"])
         if hi < lo:
             raise ValueError("reversed deploy window")
-        hi += timedelta(minutes=args.deploy_grace_min)
-        if lo <= window_end and hi >= start:
-            deploy_windows.append((lo, hi))
-            deploy_info.append({"id": safe(run["databaseId"]), "start": iso(lo), "end_with_grace": iso(hi)})
+        end_with_grace = hi + timedelta(minutes=args.deploy_grace_min)
+        if not (lo <= window_end and end_with_grace >= start):
+            continue
+        # GitHub moves updatedAt when it expires logs or artifacts, so a long
+        # span is not a deploy window; accepting it would plan every event in it.
+        if hi - lo > max_run * HOUR:
+            rejected_deploys.append({"id": safe(run["databaseId"]), "start": iso(lo), "end": iso(hi),
+                                     "reason": "exceeds_max_run"})
+            continue
+        deploy_windows.append((lo, end_with_grace))
+        deploy_info.append({"id": safe(run["databaseId"]), "start": iso(lo), "end_with_grace": iso(end_with_grace)})
 
     rules = []
 
@@ -196,7 +209,9 @@ def analyze(args, now=None):
         current = {c["name"]: c for c in row["containers"]}
         if previous_containers:
             prev_ts, old = previous_containers
-            for name in old.keys() - current.keys():
+            # Sorted: set order follows string hash randomisation, so the
+            # unsorted output differed between runs on the same input.
+            for name in sorted(old.keys() - current.keys()):
                 event("disappeared", name, prev_ts, when, old[name]["project"] in projects)
             for name, container in current.items():
                 scoped = container["project"] in projects
@@ -296,6 +311,7 @@ def analyze(args, now=None):
             "information": {"max_disk_root_pct": max(disk, default=None), "min_mem_avail_pct": min(memory, default=None),
                             "firing_alerts": alerts, "nakama_health_fail_count": health_fail,
                             "collector_error_count": errors["total"], "deploy_runs": deploy_info,
+                            "rejected_deploy_runs": rejected_deploys,
                             "invalid_container_entries": invalid_containers,
                             "rejected_planned_windows": rejected_planned,
                             "missing_container_rows": missing_container_rows,
@@ -328,6 +344,9 @@ def main(argv=None):
     parser.add_argument("--spotcheck")
     parser.add_argument("--cut", help="owner-decided analysis end within START + 24 h and END")
     parser.add_argument("--deploy-grace-min", type=int, default=20)
+    parser.add_argument("--max-deploy-run-hours", type=float, default=DEFAULT_MAX_DEPLOY_RUN_HOURS,
+                        help="deploy runs with updatedAt - createdAt above this give no R2 window "
+                             "and are listed as rejected (default 6; must be > 0)")
     parser.add_argument("--json", action="store_true", help="emit a machine-readable JSON report")
     args = parser.parse_args(argv)
     try:
