@@ -1,0 +1,10 @@
+<redacted>
+---
+stack_image=sha256:a73d8d9817c5e48d3e388d17eeca2d508432fa1a53e71f4114011048947af381 nanocpus=1000000000 memory=268435456
+pinned id=sha256:a73d8d9817c5e48d3e388d17eeca2d508432fa1a53e71f4114011048947af381 revision=fe029dd4cba450170b63102b1afff2760839e8bb repodigests=["rpg-mmo/gameserver-dotnet@sha256:a73d8d9817c5e48d3e388d17eeca2d508432fa1a53e71f4114011048947af381"]
+udp-9600=free
+tcp-9601=free
+g1cs-gs=absent
+session-dir=absent
+ 06:07:02 up 15 days,  2:07,  2 users,  load average: 1.68, 1.54, 1.74
+/dev/root        48G   43G  4.4G  91% /

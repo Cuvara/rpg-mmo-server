@@ -2544,7 +2544,8 @@ public sealed partial class GameServerHost : IAsyncDisposable
 
             // By identity, not by user id: if a reconnect somehow replaced this
             // connection mid-transfer, its registration must not be destroyed here.
-            if (_connections.RemoveIfCurrent(conn))
+            bool removed = _connections.RemoveIfCurrent(conn);
+            if (removed)
             {
                 _world.RemoveEntity(conn.UserId);
                 // The final release of this stay: the player leaves for another server.
@@ -2552,6 +2553,18 @@ public sealed partial class GameServerHost : IAsyncDisposable
             }
             _metrics?.PlayerLeft();
             _registration?.NotifyPlayerCountChanged();
+
+            // A transfer removes the entity outright and schedules no hold, exactly like a
+            // kick, so nothing else would ever notice that this was the last member of the
+            // party: the hold-expiry task never runs, and the join deadline does not apply
+            // once a player has joined. Without this check, the normal ADR-26 return (the
+            // last member sends MsgTransferMap home) left the dungeon pod Allocated forever.
+            // Only when this connection was the registered one: a replacement that took over
+            // mid-transfer is still playing and owns the entity.
+            if (removed)
+            {
+                ShutdownIfInstanceFinished();
+            }
             conn.Close();
         }
         catch (Exception ex)
@@ -2770,8 +2783,9 @@ public sealed partial class GameServerHost : IAsyncDisposable
     /// End the process when this dungeon instance has emptied for good.
     ///
     /// <para>Called from the paths that can leave the world without players: a reconnect
-    /// hold expiring, and a duplicate-login kick (which removes the entity outright and so
-    /// schedules no hold of its own). The pod is the only party that knows both that the
+    /// hold expiring, a duplicate-login kick, and a successful <c>MsgTransferMap</c> (the
+    /// ADR-26 decision 7 return). The last two remove the entity outright and so schedule
+    /// no hold of their own. The pod is the only party that knows both that the
     /// last member left and that their hold lapsed without a reconnect, which is why this
     /// is neither a timer nor an external reaper (ADR-26 decision 6).</para>
     ///
@@ -2788,7 +2802,7 @@ public sealed partial class GameServerHost : IAsyncDisposable
             return;
 
         _logger.LogInformation(
-            "Dungeon instance {ServerId} is empty and the last reconnect hold has expired; shutting down",
+            "Dungeon instance {ServerId} is empty and no reconnect hold is pending; shutting down",
             _options.ServerId);
 
         _ = Task.Run(async () =>

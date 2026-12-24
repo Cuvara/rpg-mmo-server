@@ -106,3 +106,98 @@ report.
 The pre-registered window is analysed once with the addendum command in section 9.9 of the record, on a
 fresh copy of the collector log. Do not replace the files in this directory with that fresh copy: they
 are the evidence of the shortened result.
+
+## Addendum set (168 h, `addendum/`)
+
+The files in `addendum/` are the evidence behind section 9.10 of the record. They were collected on
+2026-12-24 after END (`2026-12-24T02:02:40Z`): the GitHub runs at about 05:25Z and the VM read at 05:38Z.
+The window is the full pre-registered window, START `2026-12-17T02:02:40Z` to END `2026-12-24T02:02:40Z`
+(168 h), with no `--cut`. The result is **FAIL on R2**; R1, R3, R4 and R5 PASS. The phase-2 files above are
+unchanged. The same rule applies: counts, names, run ids and timestamps only, no IPv4
+address, host name, user name, key path or secret.
+
+### Addendum files
+
+| File | What it is | How it was made |
+|---|---|---|
+| `addendum/snapshots.jsonl` | The collector log of the VM, schema `rpg-burn-in/1`. 173 lines, first `ts` `2026-12-17T02:02:40Z`, last `ts` `2026-12-24T05:07:52Z`; 169 lines lie in the window and 4 after END. Its first 98 lines are byte-identical to `snapshots.jsonl` of phase 2 | Copied from the VM, unchanged (command 1 below) |
+| `addendum/smoke-runs.json` | The 16 scheduled runs of `nightly-remote-smoke.yml` that `gh` lists, with jobs and steps. 7 lie inside the window; the run created at `2026-12-24T02:38:18Z` is after END. Input of R1 | `gh run list` and `gh run view` as in record section 10 step 4 (command 2) |
+| `addendum/deploy-runs.json` | The 300 newest runs of `cd.yml` (oldest created 2026-09-07). 89 of them have a stretched `updatedAt` and are rejected by the fixed analyzer. Input of the R2 planned windows | `gh run list` (command 3); the limit is 300, not 200 |
+| `addendum/cd-runs-addendum.tsv` | All 21 `cd.yml` runs created between the cut and END (2026-12-21T03:41Z to 2026-12-23T16:21Z), with the job times and conclusions of `Deploy manual rpg-mmo-meta` and of the test-cloud job. The job-level evidence that record section 4 item 1 and section 9.10.4 name for every PLANNED event | Derived from the job data of those runs (`gh run view <run-id> --json jobs`: names, conclusions, start and finish times); no log text |
+| `addendum/prometheus-crosscheck.tsv` | Result of the section 7.2 queries on 2026-12-24 05:38Z, reduced to job, alert name and value, plus an extra `[3d]` range. Instance labels dropped | Read-only queries on the VM (command 4), reduced by hand |
+| `addendum/vm-docker-daemon.txt` | Docker daemon, `docker.socket`, boot, deploy-hold paths, disk and collector state read on the VM at 05:38Z. Host name and addresses removed | `systemctl show`, `uptime -s`, `journalctl` (command 5), reduced by hand |
+| `addendum/verdict-full.md` | The analyzer output over the 168 h window (verdict table and every event) | Reproduce command below, exit code 1 |
+| `addendum/verdict-full.json` | The same as machine-readable JSON (`--json`), including `information.rejected_deploy_runs` | Reproduce command below, exit code 1 |
+
+The spot-check of R5 is not re-run: the committed `spotcheck.json` of phase 2 is the R5 input.
+
+### How the addendum files were fetched
+
+Read only. Nothing on the VM was changed. The access was one temporary single-address security-group
+rule (description `temp-r8-addendum`) opened at 05:38:24Z and revoked at 05:38:56Z; no such rule remains.
+Placeholders as above.
+
+```bash
+# 1. Collector log, then compare the line count and the hash on both sides.
+ssh <vm-user>@<vm-host> 'sudo cat /var/lib/rpg-burn-in/snapshots.jsonl' > <results-dir>/snapshots.jsonl
+ssh <vm-user>@<vm-host> 'sudo wc -l /var/lib/rpg-burn-in/snapshots.jsonl; sudo sha256sum /var/lib/rpg-burn-in/snapshots.jsonl'
+wc -l <results-dir>/snapshots.jsonl; sha256sum <results-dir>/snapshots.jsonl
+head -98 <results-dir>/snapshots.jsonl | cmp - backend/docs/measurements/2026-12-17-burn-in/snapshots.jsonl
+
+# 2. Scheduled smoke runs (needs gh with read access and jq).
+gh run list --repo Cuvara/rpg-mmo-server --workflow nightly-remote-smoke.yml \
+  --event schedule --limit 100 --json databaseId --jq '.[].databaseId' \
+  | while read -r id; do
+      gh run view "$id" --repo Cuvara/rpg-mmo-server --json databaseId,event,conclusion,createdAt,jobs
+    done | jq -s . > <results-dir>/smoke-runs.json
+
+# 3. CD runs.
+gh run list --repo Cuvara/rpg-mmo-server --workflow cd.yml --limit 300 \
+  --json databaseId,workflowName,event,headBranch,headSha,conclusion,createdAt,updatedAt > <results-dir>/deploy-runs.json
+
+# 4. Prometheus cross-check, on the VM, against its loopback endpoint (section 7.2); add the [3d] range.
+curl -sS --max-time 10 <prometheus-loopback-url>/api/v1/query --data-urlencode 'query=up'
+curl -sS --max-time 10 <prometheus-loopback-url>/api/v1/query --data-urlencode 'query=ALERTS{alertstate="firing"}'
+curl -sS --max-time 10 <prometheus-loopback-url>/api/v1/query --data-urlencode 'query=changes(process_start_time_seconds[7d])'
+curl -sS --max-time 10 <prometheus-loopback-url>/api/v1/query --data-urlencode 'query=changes(process_start_time_seconds[3d])'
+
+# 5. Docker daemon and host state, on the VM.
+systemctl show docker.service docker.socket containerd -p ActiveEnterTimestamp -p NRestarts
+uptime -s
+journalctl --list-boots
+journalctl -u docker.socket -u docker.service
+```
+
+### Addendum integrity
+
+The collector log was copied at `2026-12-24T05:38:33Z`. The VM file had 173 lines and the copy has 173
+lines. sha256 of `addendum/snapshots.jsonl`, equal on both sides:
+
+```text
+98e8d09b64bcadbf9e9695f3455794e5344cb9596030f90205a7daaa8369c9bc
+```
+
+```bash
+sha256sum backend/docs/measurements/2026-12-17-burn-in/addendum/snapshots.jsonl
+```
+
+### Reproduce the 168 h verdict
+
+From the repository root, with Python 3 (standard library only). It needs the fixed analyzer (the
+commit that adds `--max-deploy-run-hours`): the earlier analyzer prints a **false R2 PASS** for this
+input (record section 9.10.7). It prints the verdict of section 9.10.2 and exits 1:
+
+```bash
+A=backend/docs/measurements/2026-12-17-burn-in/addendum
+python3 backend/deploy/host/burn-in-analyze.py \
+  --log $A/snapshots.jsonl \
+  --start 2026-12-17T02:02:40Z --end 2026-12-24T02:02:40Z \
+  --smoke-runs $A/smoke-runs.json \
+  --deploy-runs $A/deploy-runs.json \
+  --spotcheck backend/docs/measurements/2026-12-17-burn-in/spotcheck.json \
+  --projects rpg-mmo-meta > $A/verdict-full.md
+echo "exit=$?"
+```
+
+Add `--json` for `verdict-full.json`. The reviewer reclassification of two events (record section 9.10.4)
+is not in the analyzer output: the analyzer lists 3 UNPLANNED in-scope events, the record counts 5.

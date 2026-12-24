@@ -1,0 +1,10 @@
+verify-cleanup two-stage note (deviation 5, 2026-12-23)
+
+cleanup revoked every temporary rule at 12:35:35Z, and finish-cloud re-revoked them at 12:37:30Z.
+verify-cleanup then had no SSH path to the shared VM ("ssh: connect ... port 22: Connection timed out", 12:38Z),
+because its shared-VM checks need SSH, which the earlier steps had already removed (helper ordering bug).
+Fix, no rule change: authorize-ssh shared again (one temporary /32 rule, same description), verify-cleanup
+(12:39:51Z), then revoke-rule. verify.txt lists one error only, "ssh-shared rule remains": that was the
+rule re-created for this check. Every shared-VM check in it passed (g1cs-gs absent, session dir absent,
+loadtest absent, no g1-retry hold owner). revoke-rule at 12:40:36Z reports zero session rules left
+(udp 0, ssh-shared 0, ssh-separate 0). Final instance states at 12:39:51Z: shared running, separate stopped.

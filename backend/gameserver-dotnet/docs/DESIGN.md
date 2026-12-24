@@ -705,9 +705,25 @@ stop a specific wrong shutdown:
 | no live connections | somebody is still playing |
 | no pending holds | two members leaving together: the first hold to expire would take the pod down while the second is still inside their reconnect window |
 
-It is evaluated after a hold expires and after a duplicate-login kick (which removes an
-entity outright and schedules no hold of its own, so nothing else would notice that the
-last member had gone).
+It is evaluated after a hold expires, after a duplicate-login kick, and after a
+successful `MsgTransferMap` (the decision 7 return). The last two remove the entity
+outright and schedule no hold of their own, so nothing else would notice that the last
+member had gone: a transfer-out of the last member ends the instance exactly as a kick
+does. Before this was wired into the transfer path, the normal return (every member sends
+`MsgTransferMap` home) left the pod `Allocated` forever, because no hold ever expired and
+the join deadline below does not apply once a player has joined.
+
+The transfer-time save that precedes the removal runs at the dungeon's
+`PlayerSaveScope.StatsOnly` (decision 5 above): it writes the HP the run cost and leaves the
+origin row's `map_id`, `x` and `y` alone. Tests: `GameServer.Tests/Server/DungeonInstanceTests.cs`
+(`LastMemberTransferringOut_ShutsTheInstanceDown`,
+`TransferOutWithAMemberStillConnected_DoesNotShutDown`,
+`MapServerLastPlayerTransferringOut_DoesNotShutDown`,
+`RefusedTransfers_LeaveThePlayerInPlaceAndTheInstanceUp`,
+`TransferOutOfADungeon_SavesHpOnly_LeavingTheOriginRowIntact`). The whole lifecycle on real
+processes (map server, dungeon server and gateway on one PostgreSQL) is covered end to end
+by `backend/integration_test/dungeon_return_e2e_test.go`
+`TestDungeonReturn_OriginRestoredThroughInstance`.
 
 ### It releases itself if its party never arrives (the join deadline)
 

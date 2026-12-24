@@ -1,0 +1,62 @@
+Run from backend/deploy:
+export TENANT_ID=g6nl-01
+docker compose -p rpg-t-g6nl-01 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.logs.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.runtime-secrets.yml --env-file ../state/env/g6nl-01.env --profile realtime down
+Remove watch target file: /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/watch/g6nl-01.targets
+Remove watch file_sd file: /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/watch/g6nl-01.json
+ Container rpgt-g6nl-01-gameserver Stopping 
+ Container rpgt-g6nl-01-gateway Stopping 
+ Container rpgt-g6nl-01-nakama Stopping 
+ Container rpgt-g6nl-01-gateway Stopped 
+ Container rpgt-g6nl-01-gateway Removing 
+ Container rpgt-g6nl-01-gateway Removed 
+ Container rpgt-g6nl-01-nakama Stopped 
+ Container rpgt-g6nl-01-nakama Removing 
+ Container rpgt-g6nl-01-nakama Removed 
+ Container rpgt-g6nl-01-postgres Stopping 
+ Container rpgt-g6nl-01-postgres Stopped 
+ Container rpgt-g6nl-01-postgres Removing 
+ Container rpgt-g6nl-01-postgres Removed 
+ Container rpgt-g6nl-01-gameserver Stopped 
+ Container rpgt-g6nl-01-gameserver Removing 
+ Container rpgt-g6nl-01-gameserver Removed 
+ Container rpgt-g6nl-01-redis Stopping 
+ Container rpg-t-g6nl-01-postgres-game-roles-1 Stopping 
+ Container rpg-t-g6nl-01-postgres-game-roles-1 Stopped 
+ Container rpg-t-g6nl-01-postgres-game-roles-1 Removing 
+ Container rpg-t-g6nl-01-postgres-game-roles-1 Removed 
+ Container rpgt-g6nl-01-postgres-game Stopping 
+ Container rpgt-g6nl-01-postgres-game Stopped 
+ Container rpgt-g6nl-01-postgres-game Removing 
+ Container rpgt-g6nl-01-postgres-game Removed 
+ Container rpgt-g6nl-01-redis Stopped 
+ Container rpgt-g6nl-01-redis Removing 
+ Container rpgt-g6nl-01-redis Removed 
+ Network rpg-t-g6nl-01_gameserver-data Removing 
+ Network rpg-t-g6nl-01_default Removing 
+ Network rpg-t-g6nl-01_gameserver-edge Removing 
+ Network rpg-t-g6nl-01_gameserver-data Removed 
+ Network rpg-t-g6nl-01_default Removed 
+ Network rpg-t-g6nl-01_gameserver-edge Removed 
+Remove recorded anonymous volume: 08d993aee9a3663e5bcaae40e63dd5284c563050ff17b6f9c3f99b433c41979a
+08d993aee9a3663e5bcaae40e63dd5284c563050ff17b6f9c3f99b433c41979a
+APPLIED: stopped rpg-t-g6nl-01
+Run from backend/deploy:
+export TENANT_ID=g6nl-01
+docker compose -p rpg-t-g6nl-01 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.logs.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.runtime-secrets.yml --env-file ../state/env/g6nl-01.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+export TENANT_ID=g6nl-01
+docker compose -p rpg-t-g6nl-01 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.logs.yml -f /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/compose.runtime-secrets.yml --env-file ../state/env/g6nl-01.env --profile realtime down --volumes
+gateway_tcp tcp 20100
+game_udp udp 20102
+nakama_http tcp 20108
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20100 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20102 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20108 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/g6nl-01.tls
+Remove watch target file: /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/watch/g6nl-01.targets
+Remove watch file_sd file: /home/ubuntu/g6-nakama-login-20261223/deploy/tenant/watch/g6nl-01.json
+APPLIED: removed tenant registry row; env file retired to state/retired/g6nl-01.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+tenant: [Errno 13] Permission denied: '/var/backups/rpg-mmo-tenants/g6nl-01'
+tenant: Purge verification failed; nothing removed
+teardown step failed rc=1

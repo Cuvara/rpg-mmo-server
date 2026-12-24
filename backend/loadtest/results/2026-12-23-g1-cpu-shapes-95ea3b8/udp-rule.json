@@ -1,0 +1,8 @@
+{
+  "protocol": "udp",
+  "port": 9600,
+  "source": "<generator-private>/32",
+  "description": "temp g1-cpu-shapes 2026-12-23",
+  "rules_created": 1,
+  "created_utc": "2026-12-23T06:31:06Z"
+}
