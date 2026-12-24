@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -194,6 +195,17 @@ class MonitoringConfigTests(unittest.TestCase):
                 expected = [a.replace("retention.time=15d", "retention.time=30d")
                              .replace("retention.size=20GB", "retention.size=50GB") for a in stock]
                 self.assertEqual(args, expected)
+
+    def test_tenant_watch_survives_transient_errors(self):
+        # A failed automatic restart is never retried by dockerd, so the script
+        # must not exit in loop mode: every exit belongs to the ONCE path.
+        compose = load(DEPLOY / "docker-compose.yml")
+        self.assertIn(compose["services"]["tenant-watch"]["restart"], ("unless-stopped", "always"))
+        lines = (DEPLOY / "monitoring/tenant-watch.sh").read_text(encoding="utf-8").splitlines()
+        exits = [l for l in lines if re.search(r"\bexit\b", l) and not l.lstrip().startswith("#")]
+        self.assertTrue(exits)
+        for line in exits:
+            self.assertIn("TENANT_WATCH_ONCE", line, line)
 
 
 if __name__ == "__main__":
