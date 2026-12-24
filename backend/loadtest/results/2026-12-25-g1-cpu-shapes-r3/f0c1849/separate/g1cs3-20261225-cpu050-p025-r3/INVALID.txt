@@ -1,0 +1,1 @@
+generator (shared VM) idle < 5% (generator starved)

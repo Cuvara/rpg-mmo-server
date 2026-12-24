@@ -1,0 +1,45 @@
+observed_utc=2026-12-24T20:26:59Z
+--- docker ps -a
+rpg-nakama Up 2 hours (healthy) 2 hours ago
+rpg-gateway Up 2 hours 2 hours ago
+rpg-gameserver Up 2 hours 2 hours ago
+rpg-gameserver-map02 Up 2 hours 2 hours ago
+rpg-tc-gateway Up 2 hours 2 hours ago
+rpg-tc-gameserver Up 2 hours 2 hours ago
+rpg-tc-nakama Up 2 hours (healthy) 2 hours ago
+rpg-node-exporter Up 7 hours 7 hours ago
+hp-control-plane-control-plane-1 Up 28 hours 28 hours ago
+studio-hub-site-1 Up 39 hours (healthy) 39 hours ago
+studio-hub-console-1 Up 39 hours (healthy) 39 hours ago
+studio-hub-api-1 Up 36 hours (healthy) 39 hours ago
+studio-hub-migrate-1 Exited (0) 39 hours ago 39 hours ago
+rpg-tenant-scrape Up 40 hours 40 hours ago
+rpgt-bklaunch-gameserver Up 2 days 2 days ago
+rpg-t-bklaunch-postgres-game-roles-1 Exited (0) 2 days ago 2 days ago
+rpgt-bklaunch-gateway Up 2 days 2 days ago
+rpgt-bklaunch-nakama Up 2 days (healthy) 2 days ago
+rpgt-bklaunch-postgres Up 2 days (healthy) 2 days ago
+rpgt-bklaunch-postgres-game Up 2 days (healthy) 2 days ago
+rpgt-bklaunch-redis Up 2 days (healthy) 2 days ago
+rpg-tenant-watch Up 13 hours 2 days ago
+hp-control-plane-db-1 Up 4 days (healthy) 4 days ago
+rpg-status-page Up 7 days (healthy) 7 days ago
+rpg-lgtm Up 20 hours (healthy) 9 days ago
+rpg-postgres-game Up 10 days (healthy) 10 days ago
+rpg-postgres Up 10 days (healthy) 10 days ago
+rpg-redis Up 10 days (healthy) 10 days ago
+rpg-tc-postgres-game Up 10 days (healthy) 10 days ago
+rpg-tc-postgres Up 10 days (healthy) 10 days ago
+rpg-tc-redis Up 10 days (healthy) 10 days ago
+rpg-alertmanager Up 2 weeks 2 weeks ago
+rpg-mmo-test-cloud-postgres-game-roles-1 Exited (0) 2 hours ago 2 weeks ago
+rpg-alloy Up 2 weeks 2 weeks ago
+rpg-docker-proxy Up 2 weeks 2 weeks ago
+rpg-postgres-exporter-meta Up 2 weeks 2 weeks ago
+rpg-postgres-exporter-game Up 10 days 2 weeks ago
+rpg-redis-exporter Up 2 weeks 2 weeks ago
+studio-hub-proxy-1 Up 2 weeks 2 weeks ago
+studio-hub-db-1 Up 2 weeks (healthy) 2 weeks ago
+rpg-mmo-meta-postgres-game-roles-1 Exited (0) 2 hours ago 2 weeks ago
+--- load
+1.37 3.10 4.11 1/1761 3247848

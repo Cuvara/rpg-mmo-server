@@ -1,0 +1,1475 @@
+{
+  "ssh_rules": {
+    "shared": [
+      {
+        "rules_created": 1,
+        "created_utc": "2026-12-24T20:26:26Z",
+        "description": "temp g1-r3 2026-12-25"
+      }
+    ],
+    "separate": [
+      {
+        "rules_created": 1,
+        "created_utc": "2026-12-24T20:26:32Z",
+        "description": "temp g1-r3 2026-12-25"
+      }
+    ]
+  },
+  "runs": [
+    {
+      "run": "g1cs3-20261225-c0-idle-r1",
+      "slot": "c0-r1",
+      "shape": "cpu100",
+      "players": 0,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "control",
+      "cell": "c0-idle",
+      "k": 1,
+      "start_utc": "2026-12-24T20:31:23Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:31:27Z",
+        "hold_expires": "2026-12-24T20:46:27Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:33:41Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:33:41Z",
+        "workers_after": 0,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.29,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:33:43Z",
+      "duration_s": 140,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.495,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu100-p100-r1",
+      "slot": "anchor-1",
+      "shape": "cpu100",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu100-p100",
+      "k": 1,
+      "start_utc": "2026-12-24T20:33:58Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:34:02Z",
+        "hold_expires": "2026-12-24T20:49:02Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:36:13Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:36:13Z",
+        "workers_after": 0,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.04,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:36:15Z",
+      "duration_s": 137,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 4.8495867768595,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p025-r1",
+      "slot": "cpu050-base-0",
+      "shape": "cpu050",
+      "players": 25,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p025",
+      "k": 1,
+      "start_utc": "2026-12-24T20:36:31Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:36:35Z",
+        "hold_expires": "2026-12-24T20:51:35Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:38:49Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:38:49Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.04,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:38:51Z",
+      "duration_s": 140,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.9898596491228068,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p050-r1",
+      "slot": "cpu050-base-1",
+      "shape": "cpu050",
+      "players": 50,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p050",
+      "k": 1,
+      "start_utc": "2026-12-24T20:39:13Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:39:17Z",
+        "hold_expires": "2026-12-24T20:54:17Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:41:50Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:41:50Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.01,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:41:52Z",
+      "duration_s": 159,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 2.2480555555555553,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p100-r1",
+      "slot": "cpu050-base-2",
+      "shape": "cpu050",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p100",
+      "k": 1,
+      "start_utc": "2026-12-24T20:42:38Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:42:42Z",
+        "hold_expires": "2026-12-24T20:57:42Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:45:03Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:45:03Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.13,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:45:05Z",
+      "duration_s": 147,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 5.29999999999998,
+        "overruns_window": 10.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p100-r1",
+      "slot": "cpu200-base-0",
+      "shape": "cpu200",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p100",
+      "k": 1,
+      "start_utc": "2026-12-24T20:45:20Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:45:24Z",
+        "hold_expires": "2026-12-24T21:00:24Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:47:58Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:47:58Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.16,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:48:00Z",
+      "duration_s": 160,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 6.429166666666646,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p150-r1",
+      "slot": "cpu200-base-1",
+      "shape": "cpu200",
+      "players": 150,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p150",
+      "k": 1,
+      "start_utc": "2026-12-24T20:48:16Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:48:20Z",
+        "hold_expires": "2026-12-24T21:03:20Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:50:41Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:50:41Z",
+        "workers_after": 0,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.38,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:50:43Z",
+      "duration_s": 147,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": false,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 9.786995515695068,
+        "overruns_window": 1.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p200-r1",
+      "slot": "cpu200-base-2",
+      "shape": "cpu200",
+      "players": 200,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p200",
+      "k": 1,
+      "start_utc": "2026-12-24T20:50:58Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T20:51:02Z",
+        "hold_expires": "2026-12-24T21:06:02Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T20:53:12Z",
+        "hold_release": "hold-cleared utc=2026-12-24T20:53:12Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.41,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:53:14Z",
+      "duration_s": 136,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 20.532327586206875,
+        "overruns_window": 15.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu100-p100-r2",
+      "slot": "anchor-2",
+      "shape": "cpu100",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu100-p100",
+      "k": 2,
+      "start_utc": "2026-12-24T20:53:35Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.27,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:55:49Z",
+      "duration_s": 135,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 4.632207207207209,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p100-r2",
+      "slot": "cpu050-base-3",
+      "shape": "cpu050",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p100",
+      "k": 2,
+      "start_utc": "2026-12-24T20:56:05Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.08,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T20:58:19Z",
+      "duration_s": 135,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 6.035185185185212,
+        "overruns_window": 10.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p050-r2",
+      "slot": "cpu050-base-4",
+      "shape": "cpu050",
+      "players": 50,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p050",
+      "k": 2,
+      "start_utc": "2026-12-24T20:58:36Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.93,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:00:50Z",
+      "duration_s": 134,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 2.2277639751552774,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p025-r2",
+      "slot": "cpu050-base-5",
+      "shape": "cpu050",
+      "players": 25,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p025",
+      "k": 2,
+      "start_utc": "2026-12-24T21:01:06Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.25,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:03:04Z",
+      "duration_s": 117,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.9545219123505977,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p200-r2",
+      "slot": "cpu200-base-3",
+      "shape": "cpu200",
+      "players": 200,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p200",
+      "k": 2,
+      "start_utc": "2026-12-24T21:03:20Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.12,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:05:34Z",
+      "duration_s": 135,
+      "valid": false,
+      "invalid_reasons": [
+        "generator (shared VM) idle < 5% (generator starved)"
+      ],
+      "oomkilled": false,
+      "generator_bound": true,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 20.738524590163955,
+        "overruns_window": 11.0
+      },
+      "cotenant_starved": false
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p150-r2",
+      "slot": "cpu200-base-4",
+      "shape": "cpu200",
+      "players": 150,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p150",
+      "k": 2,
+      "start_utc": "2026-12-24T21:05:50Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.14,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:08:05Z",
+      "duration_s": 135,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": false,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 9.912820512820511,
+        "overruns_window": 3.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p100-r2",
+      "slot": "cpu200-base-5",
+      "shape": "cpu200",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p100",
+      "k": 2,
+      "start_utc": "2026-12-24T21:08:22Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.72,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:10:36Z",
+      "duration_s": 134,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 7.519298245614018,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p025-r3",
+      "slot": "cpu050-base-6",
+      "shape": "cpu050",
+      "players": 25,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p025",
+      "k": 3,
+      "start_utc": "2026-12-24T21:10:53Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 1,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.17,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:12:50Z",
+      "duration_s": 118,
+      "valid": false,
+      "invalid_reasons": [
+        "generator (shared VM) idle < 5% (generator starved)"
+      ],
+      "oomkilled": false,
+      "generator_bound": true,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.9417148760330578,
+        "overruns_window": 0.0
+      },
+      "cotenant_starved": true
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p100-r3",
+      "slot": "cpu200-base-6",
+      "shape": "cpu200",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p100",
+      "k": 3,
+      "start_utc": "2026-12-24T21:13:23Z",
+      "runner": {
+        "workers_before": 1,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "not set: runner-worker-running",
+        "hold_cleared_utc": null,
+        "hold_release": "hold-absent",
+        "workers_after": 0,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.35,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:15:37Z",
+      "duration_s": 135,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 6.358139534883702,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p025-r4",
+      "slot": "cpu050-base-6",
+      "shape": "cpu050",
+      "players": 25,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p025",
+      "k": 4,
+      "start_utc": "2026-12-24T21:37:17Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T21:37:21Z",
+        "hold_expires": "2026-12-24T21:52:21Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T21:39:14Z",
+        "hold_release": "hold-cleared utc=2026-12-24T21:39:14Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.08,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:39:16Z",
+      "duration_s": 119,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.9567291666666667,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p050-r3",
+      "slot": "cpu050-base-7",
+      "shape": "cpu050",
+      "players": 50,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p050",
+      "k": 3,
+      "start_utc": "2026-12-24T21:39:33Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T21:39:37Z",
+        "hold_expires": "2026-12-24T21:54:37Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T21:42:07Z",
+        "hold_release": "hold-cleared utc=2026-12-24T21:42:07Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.5,
+        "load1": 0.11,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:42:09Z",
+      "duration_s": 156,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 2.1838851351351347,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p100-r3",
+      "slot": "cpu050-base-8",
+      "shape": "cpu050",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p100",
+      "k": 3,
+      "start_utc": "2026-12-24T21:42:26Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T21:42:30Z",
+        "hold_expires": "2026-12-24T21:57:30Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T21:45:03Z",
+        "hold_release": "hold-cleared utc=2026-12-24T21:45:03Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.03,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:45:05Z",
+      "duration_s": 158,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 7.349999999999984,
+        "overruns_window": 11.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p150-r3",
+      "slot": "cpu200-base-7",
+      "shape": "cpu200",
+      "players": 150,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p150",
+      "k": 3,
+      "start_utc": "2026-12-24T21:45:26Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T21:45:31Z",
+        "hold_expires": "2026-12-24T22:00:31Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T21:47:53Z",
+        "hold_release": "hold-cleared utc=2026-12-24T21:47:53Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.5,
+        "load1": 0.19,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:47:55Z",
+      "duration_s": 149,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": false,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 9.773160173160173,
+        "overruns_window": 5.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p200-r3",
+      "slot": "cpu200-base-8",
+      "shape": "cpu200",
+      "players": 200,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p200",
+      "k": 3,
+      "start_utc": "2026-12-24T21:48:14Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T21:48:19Z",
+        "hold_expires": "2026-12-24T22:03:19Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T21:50:29Z",
+        "hold_release": "hold-cleared utc=2026-12-24T21:50:29Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.31,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T21:50:31Z",
+      "duration_s": 137,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 21.188235294117653,
+        "overruns_window": 10.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p075-r1",
+      "slot": "cpu050-x75-0",
+      "shape": "cpu050",
+      "players": 75,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p075",
+      "k": 1,
+      "start_utc": "2026-12-24T22:07:10Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:07:14Z",
+        "hold_expires": "2026-12-24T22:22:14Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:09:44Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:09:44Z",
+        "workers_after": 0,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.05,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:09:46Z",
+      "duration_s": 156,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 2.718750000000014,
+        "overruns_window": 1.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p075-r2",
+      "slot": "cpu050-x75-1",
+      "shape": "cpu050",
+      "players": 75,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p075",
+      "k": 2,
+      "start_utc": "2026-12-24T22:10:03Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:10:07Z",
+        "hold_expires": "2026-12-24T22:25:07Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:12:38Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:12:38Z",
+        "workers_after": 0,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.01,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:12:40Z",
+      "duration_s": 157,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 3.6750000000000114,
+        "overruns_window": 3.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu050-p075-r3",
+      "slot": "cpu050-x75-2",
+      "shape": "cpu050",
+      "players": 75,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p075",
+      "k": 3,
+      "start_utc": "2026-12-24T22:12:58Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:13:02Z",
+        "hold_expires": "2026-12-24T22:28:02Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:15:34Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:15:34Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.0,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:15:35Z",
+      "duration_s": 157,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 2.95156249999998,
+        "overruns_window": 2.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p125-r1",
+      "slot": "cpu200-x125-0",
+      "shape": "cpu200",
+      "players": 125,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p125",
+      "k": 1,
+      "start_utc": "2026-12-24T22:15:53Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:15:57Z",
+        "hold_expires": "2026-12-24T22:30:57Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:18:28Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:18:28Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.1,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:18:30Z",
+      "duration_s": 157,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": false,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 9.087606837606842,
+        "overruns_window": 1.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p125-r2",
+      "slot": "cpu200-x125-1",
+      "shape": "cpu200",
+      "players": 125,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p125",
+      "k": 2,
+      "start_utc": "2026-12-24T22:24:09Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:24:13Z",
+        "hold_expires": "2026-12-24T22:39:13Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:26:44Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:26:44Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.0,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:26:46Z",
+      "duration_s": 157,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": false,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 9.217741935483867,
+        "overruns_window": 2.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu200-p125-r3",
+      "slot": "cpu200-x125-2",
+      "shape": "cpu200",
+      "players": 125,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p125",
+      "k": 3,
+      "start_utc": "2026-12-24T22:27:03Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:27:07Z",
+        "hold_expires": "2026-12-24T22:42:07Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:29:17Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:29:17Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.13,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:29:19Z",
+      "duration_s": 136,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 9.076190476190472,
+        "overruns_window": 4.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-cpu100-p100-r3",
+      "slot": "anchor-3",
+      "shape": "cpu100",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu100-p100",
+      "k": 3,
+      "start_utc": "2026-12-24T22:29:37Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:29:41Z",
+        "hold_expires": "2026-12-24T22:44:41Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:31:51Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:31:51Z",
+        "workers_after": 0,
+        "active_after": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ]
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.06,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:31:53Z",
+      "duration_s": 136,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 4.86701680672269,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1cs3-20261225-c0-idle-r2",
+      "slot": "c0-r2",
+      "shape": "cpu100",
+      "players": 0,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "control",
+      "cell": "c0-idle",
+      "k": 2,
+      "start_utc": "2026-12-24T22:32:11Z",
+      "runner": {
+        "workers_before": 0,
+        "active_before": [
+          "actions.runner.Cuvara.cuvara-vm-1.service"
+        ],
+        "hold": "set",
+        "hold_set_utc": "2026-12-24T22:32:15Z",
+        "hold_expires": "2026-12-24T22:47:15Z",
+        "active_while_held": [],
+        "workers_while_held": 0,
+        "hold_cleared_utc": "2026-12-24T22:34:28Z",
+        "hold_release": "hold-cleared utc=2026-12-24T22:34:28Z",
+        "workers_after": 0,
+        "active_after": []
+      },
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.06,
+        "pass": true
+      },
+      "end_utc": "2026-12-24T22:34:30Z",
+      "duration_s": 139,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "generator_bound": false,
+      "cotenant_starved": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.495,
+        "overruns_window": 0.0
+      }
+    }
+  ],
+  "skipped": {},
+  "prepare_utc": "2026-12-24T20:27:03Z",
+  "image_id": "sha256:eb10a707f6bf75b1a34c63bcdc8f78dd0702927ef5b367d8c3539bf8249fc7b4",
+  "image_revision": "763e2c1570eaf72fa09b071926dd7a23c5882339",
+  "runner_units_active": [
+    "actions.runner.Cuvara.cuvara-vm-1.service"
+  ],
+  "free_plan": true,
+  "slot": [
+    "2026-12-24T20:26:00+00:00",
+    "2026-12-24T22:56:00+00:00"
+  ],
+  "separate_started": true,
+  "separate_start_utc": "2026-12-24T20:27:07Z",
+  "image_tag_on_separate": true,
+  "udp_rule_created_utc": "2026-12-24T20:30:39Z",
+  "prepared": true,
+  "first_run_start_utc": "2026-12-24T20:31:23Z",
+  "last_run_end_utc": "2026-12-24T22:34:30Z",
+  "a1": {
+    "enabled_utc": "2026-12-24T21:37:06Z",
+    "runs_done": 17,
+    "cotenant_starved_runs": 1
+  },
+  "notes": [
+    "Amendment A1 enabled (2026-12-24T21:37:06Z) after 17 runs; 1 co-tenant-starved run(s)"
+  ],
+  "rules_revoked": {
+    "udp": {
+      "rules_created": 1,
+      "remaining": 0,
+      "checked_utc": "2026-12-24T22:35:30Z"
+    },
+    "ssh-shared": {
+      "rules_created": 1,
+      "remaining": 0,
+      "checked_utc": "2026-12-24T22:35:36Z"
+    },
+    "ssh-separate": {
+      "rules_created": 1,
+      "remaining": 0,
+      "checked_utc": "2026-12-24T22:35:39Z"
+    }
+  },
+  "separate_stopped_utc": "2026-12-24T22:35:30Z",
+  "separate_final_state": "stopped",
+  "final_instances": {
+    "shared": "running",
+    "separate": "stopped"
+  },
+  "cleanup_verified": true,
+  "cleanup_verified_utc": "2026-12-24T22:35:39Z",
+  "rules_zero_utc": "2026-12-24T22:35:39Z",
+  "window": {
+    "arm_decision_utc": null,
+    "first_run_start_utc": "2026-12-24T20:31:23Z",
+    "last_run_end_utc": "2026-12-24T22:34:30Z",
+    "hold_cleared_utc": null,
+    "separate_start_utc": "2026-12-24T20:27:07Z",
+    "separate_stopped_utc": "2026-12-24T22:35:30Z",
+    "rules_zero_utc": "2026-12-24T22:35:39Z"
+  }
+}
