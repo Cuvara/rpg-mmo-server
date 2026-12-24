@@ -12,6 +12,32 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
+  <!-- Test-only customer command hook (plan s15 cmd-roundtrip, ADR-36). The registered customer
+       commands in Commands/TestHook/IntegrationTestCommandHooks.cs exist only when
+       -p:CustomerCommandTestHook=true: the property defines CUSTOMER_COMMAND_TEST_HOOK (which also
+       gates the activation in Program.cs) and compiles the file; every other build removes it. The
+       two targets below refuse to publish with the property set, so no NativeAOT or Docker image can
+       contain the hook. It is only for building a server that integration tests start. -->
+  <PropertyGroup Condition="'$(CustomerCommandTestHook)' == 'true'">
+    <DefineConstants>$(DefineConstants);CUSTOMER_COMMAND_TEST_HOOK</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(CustomerCommandTestHook)' != 'true'">
+    <Compile Remove="Commands\TestHook\**\*.cs" />
+  </ItemGroup>
+
+  <!-- `dotnet publish` sets _IsPublishing before the build starts: refuse before any compile work. -->
+  <Target Name="RefuseCustomerCommandTestHookPublishEarly" BeforeTargets="BeforeBuild"
+          Condition="'$(CustomerCommandTestHook)' == 'true' and '$(_IsPublishing)' == 'true'">
+    <Error Code="GSCMD001" Text="CustomerCommandTestHook=true is for test builds only and cannot be published: it compiles the integration test customer commands (opcodes 1500, 1501) into the server. Publish without -p:CustomerCommandTestHook." />
+  </Target>
+
+  <!-- Same refusal for `msbuild -t:Publish` and any other path into the publish pipeline. -->
+  <Target Name="RefuseCustomerCommandTestHookPublish" BeforeTargets="PrepareForPublish"
+          Condition="'$(CustomerCommandTestHook)' == 'true'">
+    <Error Code="GSCMD001" Text="CustomerCommandTestHook=true is for test builds only and cannot be published: it compiles the integration test customer commands (opcodes 1500, 1501) into the server. Publish without -p:CustomerCommandTestHook." />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="System.Text.Json" Version="10.0.*" />
