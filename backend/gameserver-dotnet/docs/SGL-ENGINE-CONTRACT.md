@@ -268,6 +268,9 @@ The hooks are an additive change: no SGL member was removed or changed signature
   are new; no baseline line is removed or changed. The custom field schema (`CustomField*`
   types, `ContentDatabase.CustomFields`, the additive `ContentDatabase` constructor and
   `ContentHooks.ValidateCustomFields`) ships in the same release and adds no further bump.
+  The custom field loader also stopped calling the 5-argument `ContentDatabase` constructor,
+  so its baseline line is gone. That narrows what the engine needs and breaks no SGL that
+  still has the constructor, so it is not a MAJOR change.
 - **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
   (`SglIdentity.Id`) changes with the new files, so a server built from these sources
   refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.
@@ -276,6 +279,11 @@ The hooks are an additive change: no SGL member was removed or changed signature
   contract version does not change, because the engine does not reference them.
   `SglIdentity.Id` changed with the new files. A server built from this version therefore
   refuses clients pinned to sgl-v0.11.0 with `sgl_version_mismatch` until the client pin moves.
+- `CommandHooks`, the customer opcode ranges, `Gameplay/CustomerCommand/` and
+  `Content/CustomFields/` (ADR-36) ship in sgl-v0.13.0 (`SglIdentity.Version` is 0.13.0), with
+  engine contract 0.3. `SglIdentity.Id` changed with the new files, so a server built from
+  this version refuses clients pinned to sgl-v0.12.0 with `sgl_version_mismatch` until the
+  client pin moves. The tag is the sgl-release human gate.
 - The wire `protocol_version` and `wire.proto` do not change.
 
 Decision record:

@@ -3598,7 +3598,7 @@ engine contract as compile-time constants:
 public static class SglIdentity
 {
     public const string Id = "sgl1-sha256:<64 hex>";
-    public const string Version = "0.12.0";   // equals Shared.GameLogic/package.json
+    public const string Version = "0.13.0";   // equals Shared.GameLogic/package.json
     public const string EngineContract = "0.3"; // tools/sgl-template/engine-contract-version
 }
 ```
