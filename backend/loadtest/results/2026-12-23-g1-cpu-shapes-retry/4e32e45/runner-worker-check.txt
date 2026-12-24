@@ -1,0 +1,7 @@
+Runner.Worker check (12:43Z-12:46Z, after the session, no hold): one runner Worker process on the shared VM held a
+CI job (job sgl-scan, workflow "API contract" of another repository) from 11:39:22Z, 1 s after the hold was set,
+to 12:37:12Z, 2.6 min after the hold was cleared. GitHub reports that run completed with conclusion success. It
+was not orphaned, and nothing was stopped. The runner service unit stayed active during the whole session. The driver's
+runners.txt and gate runner readings queried unit names that do not exist on the host, so their "inactive"
+values carry no information (out-of-scope finding for the helper, recorded here). A newer Worker (job server, started
+12:41:26Z, after the release) is in progress on GitHub and was left alone.

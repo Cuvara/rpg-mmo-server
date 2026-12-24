@@ -1,0 +1,10 @@
+{
+  "checked_utc": "2026-12-23T11:39:00Z",
+  "accountPlanType": "FREE",
+  "accountPlanStatus": "ACTIVE",
+  "FreeTierEligible": {
+    "m7i-flex.large": true,
+    "c7i-flex.large": true
+  },
+  "reversal_allowed": true
+}

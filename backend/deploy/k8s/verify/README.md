@@ -1,5 +1,7 @@
 # Deployment verification suite
 
+> No `verify.sh` run exists at current develop because no k3d cluster exists (checked 2026-12-23). See [K3S.md](../../docs/K3S.md#mvp-deploy-path-recorded-2026-12-23).
+
 One command that answers, for any deployment of this system, **"is it actually
 working?"** — with a pass/fail and, on failure, the observed value, the expected
 value and where to look.
