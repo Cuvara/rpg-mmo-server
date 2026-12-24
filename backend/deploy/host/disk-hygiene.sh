@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Disk hygiene for the single-VM cloud host: prune old build cache, unused SHA-tagged
-# images, stale runner workspaces and oversized journals. Runs as root from systemd.
+# Disk hygiene for the single-VM cloud host: prune old build cache (default builder and
+# buildx docker-container builders), unused SHA-tagged images, oversized container json logs,
+# stale runner workspaces and oversized journals. Runs as root from systemd.
 #
 # Dry run by default; --apply performs the deletions. Safety rules, all enforced here:
 #   - skipped while a deploy hold is in force (hold files are parsed as data, never sourced);
 #   - never removes an image that any container (running or not) uses;
 #   - removes tagged images by image ID, only when every tag of the ID in its repository is a
 #     CD tag (bare 40-hex SHA or <game>-<sha>), and only after the newest IMAGE_KEEP IDs;
+#   - keeps the running image and its rollback image: an ID used by any container (any state)
+#     is never removed, and the next older candidate ID of the same repository (by CreatedAt)
+#     is kept too, because a CD rollback re-runs the previous SHA (images_kept_rollback);
+#   - buildx docker-container builders are pruned (their cache is not reached by the system
+#     build cache prune), never removed: no buildx rm, no builder or builder volume deletion;
+#   - an oversized container json log is truncated in place (dockerd appends with O_APPEND)
+#     only when its driver is json-file and it is a regular file, not a symlink, at exactly
+#     <DOCKER_ROOT>/containers/<id>/<id>-json.log; rotated files and other paths are untouched;
 #   - never uses an all-images prune, a system-wide prune or any volume command;
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
 #   - fences job acceptance while a runner is cleaned: stops the runner's systemd unit (listener
@@ -21,7 +30,11 @@ usage() {
 Usage: rpg-disk-hygiene [--apply | --dry-run] [--help]
 
 Dry run is the default: the script reads state and prints what it would remove.
---apply performs the deletions. Configuration is read from DISK_HYGIENE_* environment
+--apply performs the deletions. It prunes unused CD images (keep-last-N per repository, never
+the image a container uses or its rollback image), the build cache of the system daemon, the
+buildx docker-container builders and the rootless daemons, truncates container json logs over
+DISK_HYGIENE_CONTAINER_LOG_MAX, cleans idle runner _work and _diag and vacuums the journal.
+Configuration is read from DISK_HYGIENE_* environment
 variables (systemd EnvironmentFile /etc/rpg-mmo/disk-hygiene.env); see
 disk-hygiene.env.example. Exit codes: 0 done, or skipped under a deploy hold or because
 another run holds the lock; 1 the system Docker daemon is unreachable or a stopped runner unit
@@ -46,16 +59,20 @@ done
 HOLD_FILES=${DISK_HYGIENE_HOLD_FILES-/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold}
 BUILD_CACHE_AGE=${DISK_HYGIENE_BUILD_CACHE_AGE:-72h}
 BUILD_CACHE_MAX=${DISK_HYGIENE_BUILD_CACHE_MAX:-1gb}
-IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-2}
+IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-1}
 IMAGE_KEEP=${DISK_HYGIENE_IMAGE_KEEP:-3}
 IMAGE_REPOS=${DISK_HYGIENE_IMAGE_REPOS-rpg-mmo/gameserver-dotnet rpg-mmo/gateway}
 ROOTLESS_USERS=${DISK_HYGIENE_ROOTLESS_USERS-ghrunner}
 RUNNER_DIRS=${DISK_HYGIENE_RUNNER_DIRS-/home/gha-runner/actions-runner /home/ghrunner/actions-runner-1 /home/ghrunner/actions-runner-2}
 WORKSPACE_AGE_DAYS=${DISK_HYGIENE_WORKSPACE_AGE_DAYS:-7}
+DIAG_AGE_DAYS=${DISK_HYGIENE_DIAG_AGE_DAYS:-2}
+CONTAINER_LOG_MAX=${DISK_HYGIENE_CONTAINER_LOG_MAX:-200M}
+DOCKER_ROOT=${DISK_HYGIENE_DOCKER_ROOT:-/var/lib/docker}
 JOURNAL_MAX=${DISK_HYGIENE_JOURNAL_MAX:-200M}
 DOCKER=${DISK_HYGIENE_DOCKER:-docker}
 JOURNALCTL=${DISK_HYGIENE_JOURNALCTL:-journalctl}
 PGREP=${DISK_HYGIENE_PGREP:-pgrep}
+GETENT=${DISK_HYGIENE_GETENT:-getent}
 SYSTEMCTL=${DISK_HYGIENE_SYSTEMCTL:-systemctl}
 RUNUSER=${DISK_HYGIENE_RUNUSER:-runuser}
 RUN_USER_DIR=${DISK_HYGIENE_RUN_USER_DIR:-/run/user}
@@ -74,7 +91,21 @@ need_match DISK_HYGIENE_BUILD_CACHE_MAX "$BUILD_CACHE_MAX" '^[0-9]+[A-Za-z]{0,3}
 need_match DISK_HYGIENE_IMAGE_AGE_DAYS "$IMAGE_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_IMAGE_KEEP "$IMAGE_KEEP" '^[0-9]+$'
 need_match DISK_HYGIENE_WORKSPACE_AGE_DAYS "$WORKSPACE_AGE_DAYS" '^[0-9]+$'
+need_match DISK_HYGIENE_DIAG_AGE_DAYS "$DIAG_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_JOURNAL_MAX "$JOURNAL_MAX" '^[0-9]+[KMGT]?$'
+need_match DISK_HYGIENE_CONTAINER_LOG_MAX "$CONTAINER_LOG_MAX" '^[0-9]+[KMG]?$'
+need_match DISK_HYGIENE_DOCKER_ROOT "$DOCKER_ROOT" '^/[A-Za-z0-9._/-]*$'
+
+# Container log cap in bytes (0 = the log step is disabled).
+LOG_CAP_BYTES=0
+if [[ $CONTAINER_LOG_MAX =~ ^([0-9]+)([KMG]?)$ ]]; then
+  LOG_CAP_BYTES=$((10#${BASH_REMATCH[1]}))
+  case ${BASH_REMATCH[2]} in
+    K) LOG_CAP_BYTES=$((LOG_CAP_BYTES * 1024)) ;;
+    M) LOG_CAP_BYTES=$((LOG_CAP_BYTES * 1048576)) ;;
+    G) LOG_CAP_BYTES=$((LOG_CAP_BYTES * 1073741824)) ;;
+  esac
+fi
 
 read -r -a hold_arr <<<"$HOLD_FILES"
 read -r -a repo_arr <<<"$IMAGE_REPOS"
@@ -92,8 +123,12 @@ images_kept_in_use=0
 images_kept_newest=0
 images_kept_young=0
 images_kept_other_tags=0
+images_kept_rollback=0
 images_step_skipped=0
 rootless_daemons=0
+buildx_builders=0
+container_logs_over_cap=0
+container_logs_truncated=0
 runners_idle=0
 runners_busy=0
 runner_entries_removed=0
@@ -125,10 +160,11 @@ read_df() { # sets DF_USE and DF_AVAIL
 }
 
 print_summary() {
-  local removed_key=images_removed entries_key=runner_entries_removed
+  local removed_key=images_removed entries_key=runner_entries_removed truncated_key=container_logs_truncated
   if ! is_apply; then
     removed_key=images_would_remove
     entries_key=runner_entries_would_remove
+    truncated_key=container_logs_would_truncate
   fi
   printf 'disk-hygiene: mode=%s held=%s use_before=%s use_after=%s avail_before=%s avail_after=%s' \
     "$MODE" "$held" "$use_before" "$use_after" "$avail_before" "$avail_after"
@@ -139,8 +175,12 @@ print_summary() {
   printf ' rootless_daemons=%s runners_idle=%s runners_busy=%s %s=%s runner_entries_skipped=%s' \
     "$rootless_daemons" "$runners_idle" "$runners_busy" "$entries_key" "$runner_entries_removed" \
     "$runner_entries_skipped"
-  printf ' runners_fenced=%s runner_restart_failed=%s hold_expired=%s step_failures=%s journal_max=%s\n' \
+  printf ' runners_fenced=%s runner_restart_failed=%s hold_expired=%s step_failures=%s journal_max=%s' \
     "$runners_fenced" "$runner_restart_failed" "$hold_expired" "$step_failures" "$JOURNAL_MAX"
+  # Keys added later go at the end so a parser of the older line keeps working.
+  printf ' images_kept_rollback=%s buildx_builders=%s container_logs_over_cap=%s %s=%s\n' \
+    "$images_kept_rollback" "$buildx_builders" "$container_logs_over_cap" "$truncated_key" \
+    "$container_logs_truncated"
 }
 
 # --- 1. deploy hold ---------------------------------------------------------------------
@@ -302,8 +342,9 @@ image_step() {
     fi
   done <<<"$rows"
 
-  local sorted idx epoch2 id2 tag2 all_removed
-  local -a tags=()
+  local sorted idx epoch2 id2 tag2 all_removed i
+  local -a tags=() sorted_ids=()
+  local -A rollback=()
   for repo in ${repo_arr[@]+"${repo_arr[@]}"}; do
     [[ -n ${repo_ids[$repo]:-} ]] || continue
     cands[$repo]=''
@@ -318,6 +359,18 @@ image_step() {
     done <<<"${repo_ids[$repo]}"
     [[ -n ${cands[$repo]} ]] || continue
     sorted=$(printf '%s' "${cands[$repo]}" | sort -t$'\t' -k1,1nr -k2,2)
+    # Rollback protection: the next older candidate of an in-use ID is the image a CD rollback
+    # would re-run. Candidates are sorted newest first, so it is the next row. Per repository.
+    sorted_ids=()
+    while IFS=$'\t' read -r epoch2 id2; do
+      [[ -n $id2 ]] && sorted_ids+=("$id2")
+    done <<<"$sorted"
+    rollback=()
+    for ((i = 0; i + 1 < ${#sorted_ids[@]}; i++)); do
+      if [[ -n ${protected[${sorted_ids[i]}]:-} ]]; then
+        rollback[${sorted_ids[i + 1]}]=1
+      fi
+    done
     idx=0
     while IFS=$'\t' read -r epoch2 id2; do
       [[ -n $id2 ]] || continue
@@ -328,6 +381,8 @@ image_step() {
         images_kept_young=$((images_kept_young + 1))
       elif [[ -n ${protected[$id2]:-} ]]; then
         images_kept_in_use=$((images_kept_in_use + 1))
+      elif [[ -n ${rollback[$id2]:-} ]]; then
+        images_kept_rollback=$((images_kept_rollback + 1))
       elif is_apply; then
         read -r -a tags <<<"${id_tags[$repo$'\t'$id2]}"
         all_removed=1
@@ -363,12 +418,129 @@ if is_apply; then
   "$DOCKER" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
 fi
 
-# --- 6. rootless daemons: build cache and dangling images only ---------------------------
+# --- 5b. buildx docker-container builders -----------------------------------------------
+# The system build cache prune only reaches the default builder. A docker-container builder
+# keeps its own cache in a volume of its own; `buildx prune --builder` reaches it. A builder is
+# never removed. The listing is `<name>\t<driver>` per row (`{{.DriverEndpoint}}` is the driver
+# on a builder row and an endpoint on a node row, so only a row whose second field is exactly
+# docker-container selects a builder). An empty or malformed listing is not trusted: the step is
+# skipped and counts as a failed step in --apply. Builder names are checked before use.
+BUILDER_NAME_RE='^[A-Za-z0-9._][A-Za-z0-9._-]*$'
+buildx_step() { # docker command prefix...
+  local out line name driver bad=0
+  local -A seen=()
+  local -a names=()
+  if ! out=$("$@" buildx ls --format '{{.Name}}\t{{.DriverEndpoint}}' 2>/dev/null) || [[ -z $out ]]; then
+    is_apply && fail_step
+    return 0
+  fi
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    [[ -n $line ]] || continue
+    if [[ $line != *$'\t'* ]]; then
+      bad=1
+      break
+    fi
+    name=${line%%$'\t'*}
+    driver=${line#*$'\t'}
+    if [[ -z $name || $driver == *$'\t'* ]]; then
+      bad=1
+      break
+    fi
+    [[ $driver == docker-container && -z ${seen[$name]+x} ]] || continue
+    seen[$name]=1
+    names+=("$name")
+  done <<<"$out"
+  if ((bad)); then
+    is_apply && fail_step
+    return 0
+  fi
+  for name in ${names[@]+"${names[@]}"}; do
+    buildx_builders=$((buildx_builders + 1))
+    [[ $name =~ $BUILDER_NAME_RE ]] || continue
+    if is_apply; then
+      "$@" buildx prune --builder "$name" -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
+      "$@" buildx prune --builder "$name" -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
+    fi
+  done
+}
+system_docker() { "$DOCKER" "$@"; }
+buildx_step system_docker
+
+# --- 5c. container json logs over the cap ------------------------------------------------
+# A container created without log-opts (json-file, no max-size) grows its log without bound.
+# Truncate such a log in place, only for the exact docker path of that container. Rotated files
+# (<id>-json.log.1 ...) are never touched. A cap of 0 disables the step. Names and paths are
+# never printed.
+container_log_step() {
+  ((LOG_CAP_BYTES > 0)) || return 0
+  local ids id out line type path real_root expected resolved size rc=0
+  local -a id_arr=()
+  if ! ids=$("$DOCKER" ps -aq --no-trunc 2>/dev/null); then
+    is_apply && fail_step
+    return 0
+  fi
+  while IFS= read -r id; do
+    [[ $id =~ ^[0-9a-f]{64}$ ]] && id_arr+=("$id")
+  done <<<"$ids"
+  ((${#id_arr[@]})) || return 0
+  if ! real_root=$(realpath -e -- "$DOCKER_ROOT" 2>/dev/null); then
+    is_apply && fail_step
+    return 0
+  fi
+  out=$("$DOCKER" inspect --format '{{.Id}}\t{{.HostConfig.LogConfig.Type}}\t{{.LogPath}}' \
+    "${id_arr[@]}" 2>/dev/null) || rc=$?
+  if ((rc != 0)) && [[ -z $out ]]; then
+    is_apply && fail_step
+    return 0
+  fi
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    IFS=$'\t' read -r id type path <<<"$line"
+    [[ ${id:-} =~ ^[0-9a-f]{64}$ && ${type:-} == json-file && -n ${path:-} ]] || continue
+    [[ -f $path && ! -L $path ]] || continue
+    expected=$real_root/containers/$id/$id-json.log
+    resolved=$(realpath -e -- "$path" 2>/dev/null) || continue
+    [[ $resolved == "$expected" ]] || continue
+    size=$(stat -c %s -- "$path" 2>/dev/null) || continue
+    [[ $size =~ ^[0-9]+$ ]] || continue
+    ((size > LOG_CAP_BYTES)) || continue
+    container_logs_over_cap=$((container_logs_over_cap + 1))
+    if is_apply; then
+      if truncate -s 0 -- "$path" 2>/dev/null; then
+        container_logs_truncated=$((container_logs_truncated + 1))
+      else
+        fail_step
+      fi
+    else
+      container_logs_truncated=$((container_logs_truncated + 1))
+    fi
+  done <<<"$out"
+}
+container_log_step
+
+# --- 6. rootless daemons: build cache, buildx builders and dangling images only ----------
+# buildx keeps builder state under $HOME/.docker/buildx and `runuser -u` does not reset HOME, so
+# the rootless user's home (from getent passwd; absolute and existing, else empty) is passed in
+# the env; with no valid home the buildx step of that user is skipped.
+ROOTLESS_HOME=''
 rootless_docker() { # user uid args...
   local user=$1 uid=$2
+  local -a envs
   shift 2
-  "$RUNUSER" -u "$user" -- env "XDG_RUNTIME_DIR=$RUN_USER_DIR/$uid" \
-    "DOCKER_HOST=unix://$RUN_USER_DIR/$uid/docker.sock" "$DOCKER" "$@"
+  envs=("XDG_RUNTIME_DIR=$RUN_USER_DIR/$uid" "DOCKER_HOST=unix://$RUN_USER_DIR/$uid/docker.sock")
+  [[ -z $ROOTLESS_HOME ]] || envs+=("HOME=$ROOTLESS_HOME")
+  "$RUNUSER" -u "$user" -- env "${envs[@]}" "$DOCKER" "$@"
+}
+
+user_home() { # prints the home directory of user $1 when it is an absolute existing directory
+  local entry home=''
+  entry=$("$GETENT" passwd "$1" 2>/dev/null) || return 0
+  IFS=: read -r _ _ _ _ _ home _ <<<"$entry"
+  if [[ $home == /* && -d $home ]]; then
+    printf '%s\n' "$home"
+  fi
+  return 0
 }
 
 for user in ${user_arr[@]+"${user_arr[@]}"}; do
@@ -376,10 +548,14 @@ for user in ${user_arr[@]+"${user_arr[@]}"}; do
   [[ -e $RUN_USER_DIR/$uid/docker.sock ]] || continue
   rootless_daemons=$((rootless_daemons + 1))
   if is_apply; then
+    ROOTLESS_HOME=$(user_home "$user")
     # Dangling images first, then the build cache (same order as the system daemon).
     rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
     rootless_docker "$user" "$uid" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
     rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
+    if [[ -n $ROOTLESS_HOME ]]; then
+      buildx_step rootless_docker "$user" "$uid"
+    fi
   fi
 done
 
@@ -496,7 +672,11 @@ runner_unit() { # real_runner_dir
 # 0 = stale and safe to remove, 1 = fresh (keep), 2 = unsafe or unreadable (keep, counted).
 # Stale only when nothing inside, including the entry itself, changed recently.
 entry_state() { # real_runner_dir entry
-  local real=$1 entry=$2 resolved fresh
+  local real=$1 entry=$2 resolved fresh age_days=$WORKSPACE_AGE_DAYS
+  # _diag files (runner and worker logs) have their own, shorter age than _work.
+  if [[ $entry == "$real"/_diag/* ]]; then
+    age_days=$DIAG_AGE_DAYS
+  fi
   if [[ -L $entry ]]; then
     return 2
   fi
@@ -504,7 +684,7 @@ entry_state() { # real_runner_dir entry
   if [[ $resolved != "$real"/* ]]; then
     return 2
   fi
-  fresh=$(find "$entry" -mmin "-$((WORKSPACE_AGE_DAYS * 1440))" -print -quit 2>/dev/null) || return 2
+  fresh=$(find "$entry" -mmin "-$((age_days * 1440))" -print -quit 2>/dev/null) || return 2
   if [[ -n $fresh ]]; then
     return 1
   fi
