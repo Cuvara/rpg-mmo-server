@@ -12,3 +12,8 @@ A push to `develop` deploys to the cloud test VM automatically (when `TEST_CLOUD
 4. Clear the hold when the run ends.
 
 Commands and details: `backend/deploy/docs/RUNBOOK-CLOUD-VM.md`, section 12, "Measurement deploy hold".
+
+## Recent records
+
+- [`2026-12-25-g1-cpu-shapes-r3.md`](2026-12-25-g1-cpu-shapes-r3.md): G1 container CPU shapes, third attempt, run ids `g1cs3-20261225-*`, 30 runs (28 valid). 2 vCPU / 512 MiB bracketed 100 / 125 at 8.33 ms; 0.5 vCPU / 256 MiB INCONCLUSIVE as registered, 75 / 100 only under the post-hoc Amendment A1. A bracket per container shape, not a players-per-server ceiling (ADR-7). Raw: `backend/loadtest/results/2026-12-25-g1-cpu-shapes-r3/f0c1849/`.
+- [`2026-12-25-g6-nakama-login-r2.md`](2026-12-25-g6-nakama-login-r2.md): G6 Nakama login under load, round 2, run ids `g6n2-*`. RESULT: gateway auth with Nakama-minted tokens PASS in 11 of 11 valid cells, first valid 100-player pair; the round-2 100-player control is INVALID. Raw: `backend/loadtest/results/2026-12-25-g6-nakama-login-r2/f37323c/`.
