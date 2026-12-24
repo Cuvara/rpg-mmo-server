@@ -309,6 +309,18 @@ if (!transportOk)
     return 2;
 }
 
+// Analytics export (ADR 0004): ANALYTICS_PLAYER_KEY / ANALYTICS_STREAM_MAXLEN. Strict like
+// every knob here: a present but malformed value is fatal. Unset or empty key = disabled,
+// which is valid. The error text names the variable and never contains the key value, and
+// nothing here logs the settings beyond their redacted form.
+if (!AnalyticsSettings.TryParse(
+        Env(AnalyticsSettings.PlayerKeyEnv), Env(AnalyticsSettings.StreamMaxLenEnv),
+        out AnalyticsSettings analyticsSettings, out string? analyticsError))
+{
+    logger.LogCritical("invalid analytics configuration: {Error}", analyticsError);
+    return 2;
+}
+
 static bool TryParseOptionalPositive(string? raw, out double? value)
 {
     value = null;
@@ -1160,6 +1172,16 @@ if (!string.IsNullOrWhiteSpace(redisAddr))
     }
 }
 
+// ── Analytics emitter (events:analytics, ADR 0004) ──
+//
+// Same REDIS_ADDR/REDIS_PASSWORD as the event stream above, but its own RedisEventStream
+// instance (own multiplexer, MAXLEN ~ ANALYTICS_STREAM_MAXLEN, queue 4096 drop-oldest), so
+// analytics can never crowd events:game. The gateway never reads this stream. Disabled
+// (every offered event counted no_sink) when the key or Redis is missing, or when the
+// stream cannot be built; never fatal, like the event stream. Disposed after the server.
+AnalyticsEmitter analytics = await AnalyticsEmitter.CreateAsync(
+    analyticsSettings, redisAddr, redisPassword, gameId, loggerFactory, metrics);
+
 // ── Agones SDK ──
 
 // ADR-14 decision 1: the real client speaks the sidecar's HTTP interface, not gRPC, so the
@@ -1245,6 +1267,8 @@ var options = new ServerOptions
     // otherwise, and cross-server events are generated (entity_killed) and then
     // discarded.
     EventStream = (IEventStream?)redisEventStream ?? new NoopEventStream(),
+    // Owned here, disposed after the server (whose dispose ends the open stays).
+    Analytics = analytics,
     LoggerFactory = loggerFactory,
     Metrics = metrics,
     ServerRegistry = serverRegistry,
@@ -1338,6 +1362,49 @@ using var sigTerm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, RequestS
 // ── Run ──
 
 var server = new GameServerHost(options);
+
+// ── Custom analytics events (AnalyticsHooks, ADR 0004 section 4) ──
+//
+// Installed ONCE, after the server exists. Installed even when the emitter is disabled:
+// without a sink AnalyticsHooks.Emit returns NoSink and nothing in the engine sees the call,
+// so the event would go uncounted. With the sink installed a disabled emitter counts every
+// offered custom event (and every Emit-side reject) as no_sink, which is what /status and
+// gameserver_analytics_events_dropped_total promise. An install failure (an invalid game
+// allowlist declaration) does not exit: custom events are telemetry, the declarations
+// belong to the game's SGL build and a restart cannot fix them, so the map keeps serving
+// players and custom events return NoSink (uncounted, because no sink is installed);
+// session_end and level events are unaffected.
+var analyticsInstallErrors = new List<string>();
+bool analyticsSinkInstalled = GameServer.Analytics.AnalyticsHookBinding.Install(
+    analytics.CustomSink, analytics.CustomRejectSink, AnalyticsEmitter.EnvelopeReserveBytes(gameId),
+    analyticsInstallErrors, out int analyticsEventNames, out int analyticsDataKeys);
+if (!analyticsSinkInstalled)
+{
+    foreach (string error in analyticsInstallErrors)
+    {
+        logger.LogError("analytics: custom-event declarations refused: {Error}", error);
+    }
+}
+// The engine enforces its own copy of the allowlists, captured and checked in engine code
+// when the emitter was built (AnalyticsAllowlist). A declaration the engine refuses leaves
+// both lists empty: every custom event is then not_allowed, even if the SGL check passed.
+foreach (string error in analytics.Allowlist.Errors)
+{
+    logger.LogError("analytics: custom-event declarations refused by the engine check: {Error}", error);
+}
+string analyticsCustom = analyticsSinkInstalled
+    ? analytics.Allowlist.Errors.Count == 0
+        ? $"custom names {analyticsEventNames}, keys {analyticsDataKeys}"
+        : $"custom sink installed, every custom event refused ({analytics.Allowlist.Errors.Count} engine declaration error(s))"
+    : $"custom sink NOT installed ({analyticsInstallErrors.Count} declaration error(s))";
+logger.LogInformation("  Analytics: {Analytics}",
+    analytics.Enabled
+        ? $"enabled -> {RedisEventStream.KeyPrefix}{EventStreams.Analytics} maxlen {analyticsSettings.StreamMaxLen}, {analyticsCustom}"
+        : !analyticsSettings.Enabled
+            ? $"disabled ({AnalyticsSettings.PlayerKeyEnv} unset), {analyticsCustom}"
+            : string.IsNullOrWhiteSpace(redisAddr)
+                ? $"disabled (REDIS_ADDR unset), {analyticsCustom}"
+                : $"disabled (the analytics stream could not be built), {analyticsCustom}");
 
 // ── Duplicate-login kick consumer (events:kick, ADR-5) ──
 //
@@ -1444,6 +1511,8 @@ metricsEndpoint?.SetStatusProvider(() =>
         EventStreamConsecutiveFailures = redisEventStream?.ConsecutiveFailures ?? 0,
         EventsDropped = redisEventStream?.Dropped ?? 0,
         EventPublishFailures = redisEventStream?.PublishFailures ?? 0,
+        // The emitter's own counters: the same ones that feed the Prometheus counters.
+        Analytics = AnalyticsStatus.From(analytics.Enabled, analyticsSettings.StreamMaxLen, analytics.Counters()),
         KickConsumer = kickConsumer != null ? "redis" : "disabled",
         PlayersKicked = metrics.PlayersKicked,
         HandshakesPending = server.PendingHandshakes,
@@ -1566,6 +1635,10 @@ finally
     // Order matters: drain the server (final save) before closing the DB pool — and before
     // disposing the Agones client, whose HttpClient the drain's ShutdownAsync still needs.
     await server.DisposeAsync();
+    // After the server, whose dispose ends every open stay (one session_end each): first
+    // stop custom events, then let the emitter drain its queue into its stream.
+    GameServer.Analytics.AnalyticsHookBinding.Uninstall();
+    await analytics.DisposeAsync();
     // After the server: its dispose drains EventPublisher's queue INTO the event
     // stream's queue, and this flushes that queue to Redis (bounded window).
     if (redisEventStream is not null) await redisEventStream.DisposeAsync();

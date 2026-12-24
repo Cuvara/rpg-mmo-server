@@ -86,9 +86,27 @@ public sealed partial class GameServerHost
         }, conn.Encoding));
     }
 
+    // Raised by EconomyCore.LevelChanged from its changeset continuation, a thread-pool
+    // thread after the Nakama and character-store awaits: never the tick thread.
     private void OnLevelChanged(string userId, string characterId, int level)
     {
         if (!_characterSessions.TryGet(userId, out var binding) || binding.CharacterId != characterId) return;
+        ApplyEconomyLevelChange(userId, level);
+    }
+
+    /// <summary>
+    /// The bound character of <paramref name="userId"/> reached <paramref name="level"/>:
+    /// emits one analytics <c>level</c> event (ADR 0004) with the level the world held
+    /// before, or without <c>previous_level</c> when the world has no entity for the player,
+    /// then sets the level stat. A level below 1 sets the stat and emits nothing.
+    /// </summary>
+    internal void ApplyEconomyLevelChange(string userId, int level)
+    {
+        if (level >= 1)
+        {
+            int? previous = _world.TryGetPlayerPersistView(userId, out var view) ? view.Level : null;
+            Analytics.Level(userId, level, previous);
+        }
         SetEconomyLevel(userId, level);
     }
 

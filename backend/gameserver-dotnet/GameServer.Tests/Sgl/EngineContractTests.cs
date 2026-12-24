@@ -23,10 +23,11 @@ public class EngineContractTests
     }
 
     [Theory]
+    [InlineData("0.4", true)]
+    [InlineData("0.3", true)]
     [InlineData("0.2", true)]
     [InlineData("0.1", true)]
-    [InlineData("0.3", true)]
-    [InlineData("0.4", false)]
+    [InlineData("0.5", false)]
     [InlineData("1.0", false)]
     [InlineData("x", false)]
     [InlineData("0", false)]

@@ -13,6 +13,7 @@ Usage: tenant.sh provision <id> [--tier starter|standard] [--apply] [--reuse-sec
        tenant.sh list [--json]
        tenant.sh status <id> [--json]
        tenant.sh logs <id> --since <RFC3339|unix> [--until <RFC3339|unix>] [--service <name>] [--max-lines N] [--max-bytes N] [--json]
+       tenant.sh read-analytics-events <id> <after> <count>
        tenant.sh start <id> [--apply] [--build-plugin]
        tenant.sh stop <id> [--apply]
        tenant.sh deploy <id> --image <ref> [--apply]
@@ -317,6 +318,7 @@ case "$VERB" in
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
     tier) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/tier-tenant.sh" "$@" ;;
     logs) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/logs-tenant.sh" "$@" ;;
+    read-analytics-events) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/analytics-tenant.sh" "$@" ;;
     secrets-migrate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/secrets-migrate.sh" "$@" ;;
     rotate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/rotate-tenant.sh" "$@" ;;
     list|status|start|stop|history|check) ;;

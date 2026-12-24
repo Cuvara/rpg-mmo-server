@@ -1366,6 +1366,54 @@ auth collection `player`. The client may write its own profile, so these two sta
 | `matchmaking.Register(ctx, logger, initializer, Options{Bans, Now})` | Hooks, processor, matched hook, `match_get`, the disabled messages |
 | `chat.Register(initializer, Deps{Filter, Limiter, Parties, Guilds, Moderation, Blocks, Maps, Now, Logger})` | Five hooks; `chat.DefaultWords`, `NewSendLimiter`, `SocialPartyReader`, `WhisperRoomName` |
 
+## Analytics events export (ADR 0004 F3)
+
+Nakama writes two event types, `login` and `purchase`, to the tenant Redis stream
+`events:analytics` (hosting-platform ADR 0004). The package is `analytics`; no RPC is added.
+
+**Entry.** One stream entry per event, appended with
+`XADD events:analytics MAXLEN ~ <maxlen> * type <type> payload <json>`. The entry has two
+fields: `type` (`login` or `purchase`) and `payload` (one JSON object). `<maxlen>` is
+`ANALYTICS_STREAM_MAXLEN` (default 20000).
+
+**Envelope** (every payload):
+
+| Field | Value |
+|-------|-------|
+| `schema` | `cuvara.analytics-event` |
+| `schema_version` | `1` |
+| `event_id` | UUID. `login`: random UUIDv7. `purchase`: deterministic pseudonym (below), so a retry of one purchase has the same id |
+| `type` | `login` or `purchase` |
+| `occurred_at` | RFC 3339, UTC, millisecond precision |
+| `game_id` | The game of the session (`GAMES`, default `cuvara`) |
+| `player_id` | Pseudonym of the Nakama user id (below) |
+
+**`login` fields:** `method` (`device` or `email`) and `created` (`true` when this login
+created the profile).
+
+**`purchase` fields:** `store`, `product_id`, `bundle_id`, `environment` and `purchase_ref`.
+There is no price and no raw transaction id.
+
+**Pseudonyms.** `player_id`, `purchase_ref` and the purchase `event_id` are the first 16 bytes
+of HMAC-SHA256, keyed with `ANALYTICS_PLAYER_KEY`, over a prefixed input: `player:` plus the
+user id; `purchase-ref:` plus `<store>:<transaction id>`; `purchase-event:` plus
+`econ.PurchaseOperationID(store, transaction id)`. The purchase `event_id` is that value with
+the UUID version nibble set to 8 and the RFC 4122 variant bits set. The prefixes differ, so the three values cannot be derived from each other.
+
+**Emission points.**
+- `login`: in `afterAuthenticate`, after the profile is ensured.
+- `purchase`: in the purchase `grant`, only after a new grant. A replayed purchase (the
+  transaction was already granted) emits nothing.
+
+**Delivery guarantees.** Best effort. The emitter never returns an error to the caller and
+never waits on Redis. If Redis is down or slow, the event is retried briefly and then dropped
+and counted. See `DESIGN.md` (2026-12-23) for the bounds.
+
+**Personal data rule (ADR 0004 section 3).** `player_id` is a pseudonym, and it is still
+personal data. These are forbidden in every field: IP address, email address, device id,
+username or display name, chat or any free text, store transaction id, position data and the
+raw Nakama user id.
+
 ## Game identity (ADR-33)
 
 A client selects its game once, at login, through Nakama session variables:

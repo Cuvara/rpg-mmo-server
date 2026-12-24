@@ -1,6 +1,6 @@
 # Authoring guides
 
-Step-by-step guides for the four common changes to your game's shared game logic (SGL) and content. All paths are
+Step-by-step guides for the five common changes to your game's shared game logic (SGL) and content. All paths are
 relative to your Unity project root. Layout and ownership: `SglTools/README.md`.
 
 | Guide | Use it when |
@@ -9,6 +9,7 @@ relative to your Unity project root. Layout and ownership: `SglTools/README.md`.
 | [add-an-item.md](add-an-item.md) | You add a new item to the game content. |
 | [add-an-enemy.md](add-an-enemy.md) | You add a new enemy type. |
 | [add-a-rule-hook.md](add-a-rule-hook.md) | You change what an existing engine hook does (a hook body). |
+| [add-a-custom-event.md](add-a-custom-event.md) | You export a custom analytics event from a rule (engine contract 0.4 or newer). |
 
 Example values in the guides are illustrations. Do not copy them into your game unless you want them.
 

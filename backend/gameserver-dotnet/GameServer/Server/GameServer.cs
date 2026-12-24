@@ -456,6 +456,16 @@ public class ServerOptions
     internal TimeProvider? JoinDeadlineClock { get; set; }
 
     public IEventStream? EventStream { get; set; }
+
+    /// <summary>
+    /// Analytics emitter for the <c>events:analytics</c> stream (ADR 0004 section 1): the
+    /// server reports each stay to it (join, hold, final release) and each level change.
+    /// Owned (and disposed) by the caller, after the server. When null the server creates a
+    /// disabled emitter of its own, which counts every offered event as <c>no_sink</c>, and
+    /// disposes it itself.
+    /// </summary>
+    public AnalyticsEmitter? Analytics { get; set; }
+
     public ILoggerFactory? LoggerFactory { get; set; }
 
     /// <summary>Optional metric instrument set. When null the server runs uninstrumented.</summary>
@@ -597,6 +607,17 @@ public sealed partial class GameServerHost : IAsyncDisposable
     private readonly MapBounds _bounds;
     private readonly IAgonesSdk _agonesSdk;
     private readonly EventPublisher? _publisher;
+
+    /// <summary>True when the server created <see cref="Analytics"/> and must dispose it.</summary>
+    private readonly bool _ownsAnalytics;
+
+    /// <summary>
+    /// The analytics emitter of this server (ADR 0004): <see cref="ServerOptions.Analytics"/>
+    /// or, when that is null, a disabled emitter the server owns. <c>Program.cs</c> installs
+    /// <c>AnalyticsHooks.Sink</c> from it and reads its counters for <c>/status</c>. Every
+    /// call on it is non-blocking, so the tick thread and the join path may call it.
+    /// </summary>
+    public AnalyticsEmitter Analytics { get; }
     private readonly Nakama.NakamaClient _nakamaClient;
     private readonly Nakama.KillRewardBatcher? _killBatcher;
     private readonly GameMetrics? _metrics;
@@ -992,6 +1013,11 @@ public sealed partial class GameServerHost : IAsyncDisposable
 
         var eventStream = options.EventStream ?? new NoopEventStream();
         _publisher = new EventPublisher(eventStream, _loggerFactory.CreateLogger<EventPublisher>(), _metrics, gameId: options.GameId);
+
+        // Analytics (ADR 0004): the caller's emitter, or a disabled one this server owns.
+        _ownsAnalytics = options.Analytics is null;
+        Analytics = options.Analytics ?? new AnalyticsEmitter(null, AnalyticsSettings.Disabled,
+            options.GameId, _loggerFactory.CreateLogger<AnalyticsEmitter>(), _metrics);
 
         SimulationRates rates = options.SimulationRates ?? SimulationRates.Uniform(options.TickRate);
         _rates = rates;
@@ -1478,6 +1504,13 @@ public sealed partial class GameServerHost : IAsyncDisposable
             // rather than waiting for a timeout. The 2s grace period lets KCP deliver
             // (and retransmit) it; clients that have already disconnected will ignore it.
             await DrainClientsAsync();
+
+            // Every stay still open ends here, once (this teardown runs once): the players
+            // connected or held at shutdown get one session_end each. A teardown that
+            // finishes later (a connection closed by CloseAll below, a hold timer) finds no
+            // open stay and emits nothing. The emitter itself is disposed after the server
+            // (by DisposeAsync below, or by its owner), so these events can still drain.
+            Analytics.EndAllSessions(SessionEndReason.Disconnected);
 
             _connections.CloseAll();
 
@@ -2105,6 +2138,10 @@ public sealed partial class GameServerHost : IAsyncDisposable
             // OnPlayerDisconnected which calls PlayerLeft — the counter stays
             // balanced.
             _metrics?.PlayerJoined();
+            // Opens the analytics stay, or keeps it when this join reattaches a held entity:
+            // a reconnect inside the hold window continues the stay that the first join
+            // opened (ADR 0004 session_end). Non-blocking.
+            Analytics.PlayerConnected(userId, _options.MapId);
             // players_online is an independent counter, not derived from _connections,
             // so it must be balanced exactly once and only if it was incremented.
             countedOnline = true;
@@ -2511,6 +2548,8 @@ public sealed partial class GameServerHost : IAsyncDisposable
             if (removed)
             {
                 _world.RemoveEntity(conn.UserId);
+                // The final release of this stay: the player leaves for another server.
+                Analytics.EndSession(conn.UserId, SessionEndReason.Transferred);
             }
             _metrics?.PlayerLeft();
             _registration?.NotifyPlayerCountChanged();
@@ -2632,6 +2671,9 @@ public sealed partial class GameServerHost : IAsyncDisposable
         // jti check and here, its registration (and entity) must not be destroyed.
         if (_connections.RemoveIfCurrent(conn))
         {
+            // Ended first, right after the removal claim: a replacement login that joins
+            // from here on opens a new stay instead of reusing this one.
+            Analytics.EndSession(userId, SessionEndReason.Kicked);
             if (_holds.TryRemove(userId, out var holdCts))
             {
                 holdCts.Cancel();
@@ -2934,6 +2976,9 @@ public sealed partial class GameServerHost : IAsyncDisposable
             return;
         }
 
+        // The stay stays open through the hold; only the final release below ends it.
+        Analytics.PlayerDisconnected(userId);
+
         // One source for the window: ServerOptions.HoldTtl, which the composition root
         // already sets to 60s for a dungeon and 30s for a map. It used to be hardcoded to
         // 60s here as well, so a dungeon host could not be given a shorter window — which
@@ -3027,6 +3072,10 @@ public sealed partial class GameServerHost : IAsyncDisposable
                     _world.RemoveEntity(userId);
                     _logger.LogInformation("Entity hold expired for {UserId}, entity removed", userId);
 
+                    // The final release, after the save: one session_end for the whole stay.
+                    Analytics.EndSession(userId,
+                        graceful ? SessionEndReason.Left : SessionEndReason.Disconnected);
+
                     // Checked AFTER the removal above, so the hold this task owns is
                     // already out of _holds and cannot count itself as a reason to stay.
                     ShutdownIfInstanceFinished();
@@ -3050,6 +3099,8 @@ public sealed partial class GameServerHost : IAsyncDisposable
                 if (_connections.Get(userId) == null)
                 {
                     _world.RemoveEntity(userId);
+                    Analytics.EndSession(userId,
+                        graceful ? SessionEndReason.Left : SessionEndReason.Disconnected);
                 }
             }
             finally
@@ -3271,6 +3322,10 @@ public sealed partial class GameServerHost : IAsyncDisposable
         // source while they are still unwinding.
         _cts?.Dispose();
         _world.Dispose();
+        if (_ownsAnalytics)
+        {
+            await Analytics.DisposeAsync();
+        }
     }
 
     /// <summary>Value-type payload queued from the tick thread to the death-drain task.</summary>

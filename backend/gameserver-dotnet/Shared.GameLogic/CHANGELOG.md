@@ -6,6 +6,49 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-24
+
+### Added
+- Custom-event engine hook (ADR 0004 sections 3 and 4): `EngineHooks/AnalyticsHooks` with
+  `Emit(string entityId, string name, in CustomEventData data)` returning
+  `AnalyticsEmitResult` (`Accepted`, `NoSink`, `Rejected`, `RateLimited`). `CustomEventData` is
+  an allocation-free struct with up to 8 inline slots of key, kind (`CustomEventValueKind`:
+  `Integer`, `Number`, `Boolean`, `Token`) and value. `Sink` (delegate `AnalyticsSink`) and
+  `EventEnvelopeBytes` are set by the engine at startup; with no sink, on the Unity client and
+  in tests, `Emit` returns `NoSink` and does nothing. The customer declares
+  `AllowedEventNames` and `AllowedDataKeys` (at most 32 each; the default bodies return empty
+  lists). `Validate`, `ValidateDeclarations`, `IsValidName`, `IsValidKey`, `IsValidToken`,
+  `IsAllowedName`, `IsAllowedKey` and `DataBytesUpperBound` check the limits (data at most
+  512 bytes serialized, whole event at most 1024 bytes) without allocation, and
+  `AnalyticsRejectReason` names the failed rule. `Emit` changes no simulation state, so golden
+  vectors are unchanged.
+- Engine-set reject hook: delegate `AnalyticsRejectSink(string? entityId, string? name,
+  AnalyticsRejectReason reason)` and property `AnalyticsHooks.RejectSink` (null on the Unity
+  client and in tests). With a sink set, `Emit` calls it once with the reason for each event
+  it rejects itself, so the engine can count `not_allowed` and `too_large` drops; it is not
+  called on `NoSink`, nor when the event reaches `Sink`, whatever `Sink` returns. A null
+  `RejectSink` leaves the result `Rejected`. Allocation-free.
+- `AnalyticsRejectReason.EntityInvalid`, appended as the last value (11): `Emit` reports a
+  null or empty entity id with it. `Validate` never returns it. Existing values keep their
+  numbers.
+- The limits (`CustomEventData.MaxSlots`, `AnalyticsHooks.MaxEventNames`, `MaxDataKeys`,
+  `MaxNameLength`, `MaxKeyLength`, `MaxTokenLength`, `MaxDataBytes`, `MaxEventBytes`,
+  `DefaultEventEnvelopeBytes`) are static get-only properties, not `const`, like every hook
+  value under `EngineHooks/`. Names and values are unchanged.
+
+### Changed
+- Package version 0.13.0 -> 0.14.0, on top of develop's 0.13.0 (s9-extensibility,
+  `CommandHooks`). Before the develop merge the s10 branch used 0.13.0 for this release; that
+  number now belongs to develop's 0.13.0 entry below and was never tagged by s10.
+- Engine contract 0.3 -> 0.4 (`SglIdentity.EngineContract`, from
+  `tools/sgl-template/engine-contract-version`), a MINOR, additive bump: the engine now
+  references `AnalyticsHooks`, `CustomEventData` and the related class (a) members on top of
+  the 0.3 `CommandHooks` surface. The contract baseline gained 62 signatures (598 -> 660
+  against develop's 0.3 baseline), all additions in `Shared.GameLogic.EngineHooks`; no
+  develop line was removed or changed.
+- `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
+- The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.13.0 -> 0.14.0.
+
 ## [0.13.0] - 2026-12-23
 
 ### Added

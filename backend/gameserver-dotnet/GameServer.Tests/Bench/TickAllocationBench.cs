@@ -1,7 +1,13 @@
+using GameServer.Analytics;
+using GameServer.Events;
 using GameServer.Net.Transport;
 using GameServer.Scaffolding;
+using GameServer.Server;
+using GameServer.Tests.Analytics;
+using GameServer.Tests.Events;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 using Xunit.Abstractions;
 
 namespace GameServer.Tests.Bench;
@@ -43,7 +49,12 @@ namespace GameServer.Tests.Bench;
 /// Gated like the other benches so it never runs in CI:
 /// <code>BENCH_TICK=1 dotnet test --filter FullyQualifiedName~TickAllocationBench \
 ///   --logger "console;verbosity=detailed"</code></para>
+///
+/// <para>It joins <see cref="AnalyticsHooksCollection"/> because
+/// <see cref="CustomEventEmitAllocation"/> installs the analytics sink, which is process-wide
+/// static state.</para>
 /// </summary>
+[Collection(AnalyticsHooksCollection.Name)]
 public sealed class TickAllocationBench
 {
     private readonly ITestOutputHelper _out;
@@ -605,6 +616,159 @@ public sealed class TickAllocationBench
                 if (encodeBytes > rig.DeltaEncodeMax) rig.DeltaEncodeMax = encodeBytes;
                 if (frameBytes > rig.DeltaFrameMax) rig.DeltaFrameMax = frameBytes;
             }
+        }
+    }
+
+    /// <summary>
+    /// A simulation phase that emits one custom analytics event per connected player per
+    /// tick through <see cref="AnalyticsHooks.Emit"/>, the way rule code would, and records
+    /// the bytes its emit pass allocated. It also moves the emitter's manual clock by one
+    /// tick, so the buckets refill at the real per-tick rate: some events are accepted
+    /// (queued) every tick and the rest are rate-limited.
+    /// </summary>
+    private sealed class CustomEventPhase : ISimulationPhase
+    {
+        public const string EventName = "quest.completed";
+
+        private readonly string[] _players;
+        private readonly AnalyticsManualTime _time;
+        private readonly TimeSpan _tickDuration;
+
+        public long LastBytes;
+        public long Accepted;
+        public long RateLimited;
+        public long Other;
+
+        public CustomEventPhase(string[] players, AnalyticsManualTime time, int tickRate)
+        {
+            _players = players;
+            _time = time;
+            _tickDuration = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / tickRate);
+        }
+
+        public void Tick(ulong currentTick)
+        {
+            long b0 = GC.GetAllocatedBytesForCurrentThread();
+            _time.Advance(_tickDuration);
+            for (int i = 0; i < _players.Length; i++)
+            {
+                var data = new CustomEventData();
+                data.AddToken("quest_id", "q.forest:01");
+                data.AddInteger("gold", (long)currentTick);
+                data.AddNumber("ratio", 0.75);
+                data.AddBoolean("elite", (i & 1) == 0);
+                switch (AnalyticsHooks.Emit(_players[i], EventName, in data))
+                {
+                    case AnalyticsEmitResult.Accepted: Accepted++; break;
+                    case AnalyticsEmitResult.RateLimited: RateLimited++; break;
+                    default: Other++; break;
+                }
+            }
+            LastBytes = GC.GetAllocatedBytesForCurrentThread() - b0;
+        }
+    }
+
+    /// <summary>
+    /// The custom-event path on the tick thread: a simulation phase calls
+    /// <see cref="AnalyticsHooks.Emit"/> for every connected player every tick, through the
+    /// sink <c>Program.cs</c> installs, into an enabled emitter. Each tick some events are
+    /// accepted and the rest rate-limited (rate_session); both must allocate nothing, so the
+    /// phase's bytes per tick are asserted to be zero on every measured tick. The emitter's
+    /// stream blocks, so its drain parks on one event and the queue (pre-filled to its bound)
+    /// takes every accepted write by dropping its oldest entry: the measured writes never
+    /// wake a reader or grow the channel. Serialization and publish run on the drain task in
+    /// production and are not on this path.
+    /// </summary>
+    [SkippableFact]
+    public async Task CustomEventEmitAllocation()
+    {
+        Skip.If(Environment.GetEnvironmentVariable(EnvVar) != "1",
+            $"Set {EnvVar}=1 to run the tick-allocation benchmark.");
+
+        const int Players = 50;
+        string[] savedNames = AnalyticsHooks.AllowedEventNames.ToArray();
+        string[] savedKeys = AnalyticsHooks.AllowedDataKeys.ToArray();
+        AnalyticsHooks.SetAllowlistsForTests(
+            new[] { CustomEventPhase.EventName }, new[] { "quest_id", "gold", "ratio", "elite" });
+
+        var time = new AnalyticsManualTime(new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero));
+        var stream = new AnalyticsBlockingStream();
+        Assert.True(AnalyticsSettings.TryParse(
+            "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", null,
+            out AnalyticsSettings settings, out string? error), error);
+        var emitter = new AnalyticsEmitter(stream, settings, null, NullLogger.Instance, null, time);
+        try
+        {
+            var errors = new List<string>();
+            Assert.True(AnalyticsHookBinding.Install(emitter.CustomSink, emitter.CustomRejectSink,
+                AnalyticsEmitter.EnvelopeReserveBytes(null), errors, out _, out _), string.Join("; ", errors));
+
+            using var world = new EcsWorld();
+            var connections = new ConnectionManager();
+            var players = new string[Players];
+            for (int i = 0; i < Players; i++)
+            {
+                players[i] = $"p{i}";
+                world.AddEntity(TestHelpers.CreatePlayer(players[i], x: i, y: 0f, speed: 4f));
+                emitter.PlayerConnected(players[i], "map_bench");
+            }
+
+            // Park the drain on its first event, then fill the queue to its bound (one second
+            // per event refills a player token), so no measured write grows the channel.
+            var first = new CustomEventData();
+            first.AddInteger("gold", 1);
+            Assert.Equal(AnalyticsEmitResult.Accepted, AnalyticsHooks.Emit(players[0], CustomEventPhase.EventName, in first));
+            await stream.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            for (int i = 0; i < AnalyticsSettings.QueueCapacity + 100; i++)
+            {
+                time.Advance(TimeSpan.FromSeconds(1));
+                Assert.Equal(AnalyticsEmitResult.Accepted,
+                    AnalyticsHooks.Emit(players[i % Players], CustomEventPhase.EventName, in first));
+            }
+
+            var phase = new CustomEventPhase(players, time, TickRate);
+            var handler = new InputHandler(world, NullLogger.Instance, null, TickRate, MapBounds.Default);
+            var loop = new TickLoop(world, handler, connections, TickRate, AoiRadius,
+                NullLogger.Instance, metrics: null,
+                keyframeInterval: GameConstants.DefaultKeyframeInterval, simulationPhase: phase);
+
+            for (int i = 0; i < WarmupTicks; i++) loop.TickOnce();
+            phase.Accepted = phase.RateLimited = phase.Other = 0;
+
+            var samples = new AllocSamples("Custom events (phase emit)");
+            var whole = new AllocSamples("TickOnce (whole)");
+            for (int i = 0; i < Iterations; i++)
+            {
+                long b0 = GC.GetAllocatedBytesForCurrentThread();
+                loop.TickOnce();
+                whole.Add(GC.GetAllocatedBytesForCurrentThread() - b0);
+                samples.Add(phase.LastBytes);
+            }
+
+            _out.WriteLine($"-- custom events: {Players} connected players, one Emit each per tick, " +
+                           $"{Iterations} ticks: accepted {phase.Accepted}, rate-limited {phase.RateLimited}, " +
+                           $"other {phase.Other}; drops rate_session {emitter.Dropped(AnalyticsDropReason.RateSession)}, " +
+                           $"rate_process {emitter.Dropped(AnalyticsDropReason.RateProcess)}");
+            _out.WriteLine($"{"phase",-30}{"mean B/iter",14}{"max B/iter",14}{"zero iters",14}{"total B",14}");
+            foreach (var s in new[] { samples, whole })
+            {
+                _out.WriteLine($"{s.Name,-30}{s.MeanBytes,14:F1}{s.MaxBytes,14}" +
+                               $"{s.ZeroIterations + "/" + s.Iterations,14}{s.TotalBytes,14}");
+            }
+
+            // Not vacuous: both the accepted and the rate-limited paths ran while measured.
+            Assert.True(phase.Accepted > 0, "no event was accepted during the measured ticks");
+            Assert.True(phase.RateLimited > 0, "no event was rate-limited during the measured ticks");
+            Assert.Equal(0, phase.Other);
+            Assert.Equal(0L, samples.TotalBytes);
+            Assert.Equal(Iterations, samples.ZeroIterations);
+        }
+        finally
+        {
+            AnalyticsHookBinding.Uninstall();
+            AnalyticsHooks.SetAllowlistsForTests(savedNames, savedKeys);
+            stream.Release();
+            await emitter.DisposeAsync();
         }
     }
 
