@@ -133,7 +133,14 @@ func buildDotnetGameServer() {
 
 	projectDir := filepath.Join("..", "gameserver-dotnet", "GameServer")
 
-	build := exec.Command(dotnetPath, "build", projectDir, "-c", "Release", "-v", "q")
+	// -p:CustomerCommandTestHook=true compiles the test-only customer command
+	// handlers (opcodes 1500 and 1501) into this integration binary. The hook is
+	// inert unless GAMESERVER_TEST_CUSTOMER_COMMANDS=1 is set in the server's
+	// environment, so every test that does not set it still sees the default
+	// (empty) table. `dotnet publish` refuses the property, so a published
+	// GAMESERVER_NATIVE_BIN binary never contains the hook.
+	build := exec.Command(dotnetPath, "build", projectDir, "-c", "Release", "-v", "q",
+		"-p:CustomerCommandTestHook=true")
 	build.Env = append(os.Environ(), "DOTNET_CLI_TELEMETRY_OPTOUT=1")
 	if out, err := build.CombinedOutput(); err != nil {
 		gameServerBuildErr = fmt.Errorf("dotnet build failed: %w\n%s", err, string(out))

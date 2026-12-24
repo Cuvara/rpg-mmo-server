@@ -826,6 +826,25 @@ if (sealedMode is not ("off" or "require"))
         "friendly name.", sealedMode);
     return 2;
 }
+#if CUSTOMER_COMMAND_TEST_HOOK
+// Test-only (plan s15 cmd-roundtrip): this block exists only in a build made with
+// -p:CustomerCommandTestHook=true, which no publish accepts. Strict parse like the other knobs.
+bool installTestCustomerCommands;
+switch (Environment.GetEnvironmentVariable("GAMESERVER_TEST_CUSTOMER_COMMANDS"))
+{
+    case null:
+    case "":
+    case "0":
+        installTestCustomerCommands = false;
+        break;
+    case "1":
+        installTestCustomerCommands = true;
+        break;
+    default:
+        logger.LogCritical("invalid GAMESERVER_TEST_CUSTOMER_COMMANDS value (want 1 or 0/unset)");
+        return 2;
+}
+#endif
 var sealedRequirement = sealedMode == "require"
     ? GameServer.Net.Sealed.SealedRequirement.Required
     : GameServer.Net.Sealed.SealedRequirement.Disabled;
@@ -1362,6 +1381,16 @@ using var sigTerm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, RequestS
 // ── Run ──
 
 var server = new GameServerHost(options);
+
+#if CUSTOMER_COMMAND_TEST_HOOK
+if (installTestCustomerCommands)
+{
+    server.CommandRouter.UseCustomerHooks(new GameServer.Commands.TestHook.IntegrationTestCommandHooks());
+    logger.LogWarning(
+        "TEST HOOK ACTIVE: IntegrationTestCommandHooks replaces the customer command hooks " +
+        "(opcodes 1500 EchoCounter and 1501 Refuse, push 2500). This build is for integration tests only.");
+}
+#endif
 
 // ── Custom analytics events (AnalyticsHooks, ADR 0004 section 4) ──
 //
