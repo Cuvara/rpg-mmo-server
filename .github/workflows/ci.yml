@@ -293,7 +293,9 @@ jobs:
       # The suite builds and runs the C# game server, hence needs_dotnet.
       needs_dotnet: true
       vet_flags: '-tags integration'
-      test_flags: '-tags integration -v -race -timeout 300s'
+      # 600s: the suite took 189.7s on develop CI (run 51380524665) before the
+      # dungeon return e2e tests, which add about 95-160s; 300s left no margin.
+      test_flags: '-tags integration -v -race -timeout 600s'
 
   # ----------------------------------------------------------- build binaries
   build-gateway:
