@@ -372,3 +372,32 @@ rules are authorised. If one is missing, nothing starts and this record stays PR
 `READINESS-GATES.md` G5 row and gap (the Unity client moves from "uncovered" to a per-cell result with
 its run ids, or stays open with the reason), `READINESS-REVIEW.md`, `CHANGELOG.md` of the touched
 modules, and this record's results section. Sections 1 to 12 are not edited.
+
+## 14. Readiness check, 2026-12-25: NOT READY, not run
+
+Added after section 13 by task `g5-unity-churn` of plan `s15-mvp-gaps`. Sections 1 to 13 are not
+edited. **No cell started, no run id exists, no VM, workstation or firewall change was made, and
+this record contains no measured value.** The status line at the top stays true: the object is
+pre-registered and not run.
+
+The prerequisites of section 3 were read on 2026-12-25 from freshly fetched refs, before any window
+was requested: rpg-factory `origin/main` at `c706d263`, client `origin/develop` at `ed51679`, server
+branch `feat/mvp/s15-mvp-gaps-g5-unity-churn` at base `f0c18490` (develop).
+
+| # | State | Evidence |
+|---|---|---|
+| R1 | **Not met** | `testlab/` on rpg-factory `c706d263` has no Unity churn family: no `New-NetFirewallRule` anywhere, one `player_exe` only (`testlab/lab/config.py:66`), no per-client executable copies, no U0-U3 or CAL scenario. The only churn scenario is S17, a raw-client drop, which section 3 already rules out |
+| R2 | **Not met** | Client `ed51679`: no `rejoin_state` or `pre_drop_state` event under `Assets/`, and `Assets/TestLab/Runtime/TestLabRunner.cs` still records no hp |
+| R3 | **Not met** | `backend/loadtest` at `f0c18490` has no Unity event adapter: no Go code reads `rejoin_state` or `pre_drop_state`. Rule H itself exists for the Go harness (`load/churnjudge_events.go:91`) |
+| R4 | Partly met | rpg-factory PR #175 (P3 `worker-list --full`) merged 2026-12-20. Item 5 (purge of retained abandoned Orca dispatches) was not verified; P3 is read again in the preflight of any later window |
+| R5 | Not verifiable before a window | The `hold_state` line is on develop (`GameServer/Server/GameServer.cs:3034`, test `GameServer.Tests/Server/HoldStateLogTests.cs`) and the rule-H event source is in the loadtest. The image SHA is recorded only when it is built from the clone on the VM |
+
+**Verdict for this record: NOT READY** (section 3: "If any of R1-R5 is not met, the run is NOT
+READY, not started, and this record stays PRE-REGISTERED"). G5 for the Unity client is **NOT
+DECIDED**; nothing here is a PASS or a FAIL, and the Go-bot G5 results are unchanged.
+
+R1 and R2 are changes in rpg-factory and in the client, and R3 is a change in `backend/loadtest`.
+None is a docs change, and section 11 gate 6 requires each to be reviewed and merged by its owner
+before a go. No prerequisite was replaced by a manual step. The run needs, in this order: R1, R2
+and R3 merged with SHAs, then R4 item 5 and R5 read again, then the human gates 1 to 5 of section 11
+and a window of section 10 (about 75 min after the G3 steps, or at least 100 min alone).
