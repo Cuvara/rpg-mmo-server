@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -50,10 +51,23 @@ func (w *captureWriter) snapshot() []capturedEvent {
 	return append([]capturedEvent(nil), w.events...)
 }
 
-// blockingWriter never returns until release is closed.
-type blockingWriter struct{ release chan struct{} }
+// blockingWriter never returns until release is closed. It signals entered (a
+// buffered channel of 1) the first time XAdd is called, so a test can prove the
+// writer is in fact blocked while the code under test returns.
+type blockingWriter struct {
+	release chan struct{}
+	entered chan struct{}
+}
 
-func (w blockingWriter) XAdd(context.Context, string, int64, string, string) error {
+func newBlockingWriter() *blockingWriter {
+	return &blockingWriter{release: make(chan struct{}), entered: make(chan struct{}, 1)}
+}
+
+func (w *blockingWriter) XAdd(context.Context, string, int64, string, string) error {
+	select {
+	case w.entered <- struct{}{}:
+	default:
+	}
 	<-w.release
 	return nil
 }
@@ -238,52 +252,117 @@ func closedTCPAddr(t *testing.T) string {
 	return addr
 }
 
-// TestLoginDoesNotWaitOnAnalytics: the login hook succeeds and returns within
-// 50 ms whatever the sink does (blocked writer, unreachable Redis, full queue).
+// loginResult is the outcome of one timedLogin call.
+type loginResult struct {
+	elapsed  time.Duration
+	err      error
+	returned bool
+}
+
+// timedLogin runs one login hook in its own goroutine and waits for it for at
+// most hardCap. A login that waits on a writer that never returns does not come
+// back, so the cap catches it deterministically. elapsed is the wall-clock time
+// of the call.
+func timedLogin(ctx context.Context, nk *mockNakama, created bool, hardCap time.Duration) loginResult {
+	done := make(chan error, 1)
+	start := time.Now()
+	go func() { done <- runLoginHook("device", ctx, nk, created, nil) }()
+	timer := time.NewTimer(hardCap)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		return loginResult{elapsed: time.Since(start), err: err, returned: true}
+	case <-timer.C:
+		return loginResult{elapsed: hardCap}
+	}
+}
+
+// TestLoginDoesNotWaitOnAnalytics: the login hook succeeds and does not wait on
+// the analytics sink whatever the sink does (blocked writer, unreachable Redis,
+// full queue).
+//
+// The property is asserted in three parts, none of them a single-call
+// wall-clock bound (one call on a loaded host with -race takes hundreds of
+// milliseconds from scheduler or GC pauses even with analytics disabled):
+//   - hard cap: every login returns within 5 s. A writer that blocks until the
+//     test ends never returns, so a login that waits on it hits the cap.
+//   - median: the median call is <= 20 ms. A synchronous publish (50 ms first
+//     backoff, 100 ms second, or a 500 ms dial) puts every call above it.
+//   - for blocked-writer cases, the writer entered XAdd and is still blocked
+//     when the logins have returned, so the logins returned while it blocked.
 func TestLoginDoesNotWaitOnAnalytics(t *testing.T) {
-	const bound = 50 * time.Millisecond
-	const userID = "3f2b8c1e-0a4d-4e6f-9b7a-1c2d3e4f5a6b"
+	const (
+		hardCap   = 5 * time.Second
+		statBound = 20 * time.Millisecond
+		userID    = "3f2b8c1e-0a4d-4e6f-9b7a-1c2d3e4f5a6b"
+		// medianRuns gives the n=1 cases enough calls for a median to exist.
+		medianRuns = 21
+	)
 
 	tests := []struct {
 		name  string
-		setup func(t *testing.T) (analytics.Config, analytics.Writer)
+		setup func(t *testing.T) (cfg analytics.Config, w analytics.Writer, entered <-chan struct{})
 		n     int
+		// wantDropped is the least number of queue_full drops after the run.
+		wantDropped uint64
 	}{
-		{"writer blocks forever", func(t *testing.T) (analytics.Config, analytics.Writer) {
-			release := make(chan struct{})
+		{"writer blocks forever", func(t *testing.T) (analytics.Config, analytics.Writer, <-chan struct{}) {
+			w := newBlockingWriter()
 			// Registered before installAnalytics, so it runs after the emitter
 			// closes; Close does not need the writer to return.
-			t.Cleanup(func() { close(release) })
-			return testAnalyticsConfig(), blockingWriter{release: release}
-		}, 1},
-		{"redis unreachable", func(t *testing.T) (analytics.Config, analytics.Writer) {
+			t.Cleanup(func() { close(w.release) })
+			return testAnalyticsConfig(), w, w.entered
+		}, medianRuns, 0},
+		{"redis unreachable", func(t *testing.T) (analytics.Config, analytics.Writer, <-chan struct{}) {
 			cfg := testAnalyticsConfig()
 			cfg.RedisAddr = closedTCPAddr(t)
-			return cfg, nil
-		}, 1},
-		{"writer blocks and queue overflows", func(t *testing.T) (analytics.Config, analytics.Writer) {
-			release := make(chan struct{})
-			t.Cleanup(func() { close(release) })
-			return testAnalyticsConfig(), blockingWriter{release: release}
-		}, analytics.QueueCapacity + 50},
+			return cfg, nil, nil
+		}, medianRuns, 0},
+		{"writer blocks and queue overflows", func(t *testing.T) (analytics.Config, analytics.Writer, <-chan struct{}) {
+			w := newBlockingWriter()
+			t.Cleanup(func() { close(w.release) })
+			return testAnalyticsConfig(), w, w.entered
+		}, analytics.QueueCapacity + 50,
+			// n events: QueueCapacity stay queued and one is held by the blocked
+			// writer once the drain goroutine took it, so n - QueueCapacity - 1 = 49
+			// are dropped. It is 50 when the drain goroutine had not taken an item
+			// yet. Assert the lower value; the exact one is a scheduling detail.
+			49},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, w := tt.setup(t)
-			installAnalytics(t, cfg, w)
+			cfg, w, entered := tt.setup(t)
+			e := installAnalytics(t, cfg, w)
 			nk := newMockNakama()
 			ctx := loginContext(userID, "Thrall")
 
+			elapsed := make([]time.Duration, 0, tt.n)
 			for i := 0; i < tt.n; i++ {
-				start := time.Now()
-				err := runLoginHook("device", ctx, nk, i == 0, nil)
-				elapsed := time.Since(start)
-				if err != nil {
-					t.Fatalf("login %d failed: %v", i, err)
+				r := timedLogin(ctx, nk, i == 0, hardCap)
+				if !r.returned {
+					t.Fatalf("login %d did not return within %v: it waits on analytics", i, hardCap)
 				}
-				if elapsed > bound {
-					t.Fatalf("login %d took %v, want <= %v", i, elapsed, bound)
+				if r.err != nil {
+					t.Fatalf("login %d failed: %v", i, r.err)
 				}
+				elapsed = append(elapsed, r.elapsed)
+			}
+
+			sort.Slice(elapsed, func(i, j int) bool { return elapsed[i] < elapsed[j] })
+			if median := elapsed[len(elapsed)/2]; median > statBound {
+				t.Errorf("median login = %v over %d logins (max %v), want <= %v",
+					median, len(elapsed), elapsed[len(elapsed)-1], statBound)
+			}
+
+			if entered != nil {
+				select {
+				case <-entered:
+				case <-time.After(hardCap):
+					t.Fatal("writer never entered XAdd: the logins did not reach a blocked writer")
+				}
+			}
+			if got := e.Dropped()[analytics.DropQueueFull]; got < tt.wantDropped {
+				t.Errorf("queue_full = %d, want >= %d", got, tt.wantDropped)
 			}
 		})
 	}
