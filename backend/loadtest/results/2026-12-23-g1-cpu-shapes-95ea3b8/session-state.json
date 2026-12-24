@@ -1,0 +1,88 @@
+{
+  "hold_file": "/var/lib/rpg-deploy-control/deploy-hold",
+  "hold_acquired": false,
+  "hold_set_utc": "2026-12-23T06:30:51Z",
+  "hold_expires": "2026-12-23T08:30:00Z",
+  "slot": "06:30Z-08:30Z",
+  "generator_started": true,
+  "runs": [
+    {
+      "run": "g1cs-20261223-c0-idle-r1",
+      "slot": "c0-r1",
+      "shape": "cpu100",
+      "players": 0,
+      "kind": "control",
+      "cell": "c0-idle",
+      "k": 1,
+      "start_utc": "2026-12-23T06:39:29Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 48.5,
+        "load1": 1.19,
+        "pass": false
+      },
+      "not_run": "host busy",
+      "valid": false
+    },
+    {
+      "run": "g1cs-20261223-c0-idle-r2",
+      "slot": "c0-r1",
+      "shape": "cpu100",
+      "players": 0,
+      "kind": "control",
+      "cell": "c0-idle",
+      "k": 2,
+      "start_utc": "2026-12-23T06:51:34Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 48.5,
+        "load1": 1.24,
+        "pass": false
+      },
+      "not_run": "host busy",
+      "valid": false
+    }
+  ],
+  "skipped": {},
+  "paused": "g1cs-20261223-c0-idle-r2: host busy at the pre-run gate; manual look required",
+  "prepare_utc": "2026-12-23T06:30:50Z",
+  "generator_start_utc": "2026-12-23T06:30:58Z",
+  "udp_rule_created_utc": "2026-12-23T06:31:06Z",
+  "prepared": true,
+  "deviations": [
+    {
+      "utc": "2026-12-23T06:38:47Z",
+      "what": "prepare stopped at the generator SSH step (no existing SSH rule covered the operator on the generator group; README step 4 authorize-ssh generator); a temporary /32 SSH rule was added with authorize-ssh generator and the remaining prepare steps were re-run unchanged from a private copy of the tail of _prepare_rest",
+      "helper_files_changed": "none"
+    }
+  ],
+  "resumes": [
+    {
+      "utc": "2026-12-23T06:50:39Z",
+      "paused_was": "g1cs-20261223-c0-idle-r1: host busy at the pre-run gate; manual look required",
+      "note": "manual look 06:50Z: our container removed; host still ~50% us+sy with no g1cs load; dockerd alone 0.75-1.1 core (co-tenant docker API activity, no co-tenant restarting/unhealthy); no cause under our control. One retry of the gate; if it fails again the session ends INCONCLUSIVE host busy and the VM is released."
+    }
+  ],
+  "session_end": {
+    "utc": "2026-12-23T07:02:01Z",
+    "outcome": "INCONCLUSIVE: host busy",
+    "reason": "pre-run host gate (median us+sy <= 40% of 2 vCPU over 20 s settle) failed 20 of 20 attempts in two 10-min windows (06:39-06:49Z, 06:51-07:01Z); medians 48.5-65.5%; load1 0.87-2.0 (passed). Manual look: host ~50% busy with no g1cs load, dockerd 0.75-1.1 core (co-tenant docker activity), no co-tenant restarting or unhealthy. Series ended and the VM released rather than holding the deploy hold (pauses CI runners) without a cell that could start."
+  },
+  "hold_cleared_utc": "2026-12-23T07:02:24Z",
+  "generator_stopped_utc": "2026-12-23T07:03:35Z",
+  "generator_final_state": "stopped",
+  "final_instances": {
+    "server": "running",
+    "generator": "stopped"
+  },
+  "cleanup_verified": true,
+  "cleanup_verified_utc": "2026-12-23T07:03:58Z",
+  "window": {
+    "hold_set_utc": "2026-12-23T06:30:51Z",
+    "first_run_start_utc": null,
+    "last_run_end_utc": null,
+    "hold_cleared_utc": "2026-12-23T07:02:24Z",
+    "generator_start_utc": "2026-12-23T06:30:58Z",
+    "generator_stopped_utc": "2026-12-23T07:03:35Z"
+  }
+}

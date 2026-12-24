@@ -1,0 +1,1 @@
+server.env mode=600 lines=20; gen.env mode=600 lines=2; values not recorded

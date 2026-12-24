@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -180,6 +181,73 @@ func startDotnetGameServerSealedDefault(t *testing.T, extraArgs, extraEnv []stri
 // sealed-transport flag is forced off; see both wrappers above.
 func startDotnetGameServerRaw(t *testing.T, extraArgs, extraEnv []string, pinSealedOff bool) (addr string, cleanup func()) {
 	t.Helper()
+	p := startDotnetGameServerProcess(t, extraArgs, extraEnv, pinSealedOff)
+	return p.Addr, p.Stop
+}
+
+// dotnetGameServer is one running C# game server process. Most tests only need
+// its address and a stop function (startDotnetGameServerWith); lifecycle tests
+// also need to see the process END ON ITS OWN, which a stop function cannot
+// show, and to wait for a log line the server writes on a state change.
+type dotnetGameServer struct {
+	// Addr is the listen address parsed from the startup log line.
+	Addr string
+
+	exited  chan struct{}
+	waitErr error
+
+	logMu   sync.Mutex
+	logging bool
+	lines   []string
+
+	stopOnce sync.Once
+	stop     func()
+}
+
+// Exited is closed once the process has ended, whether it exited by itself or
+// was killed by Stop.
+func (p *dotnetGameServer) Exited() <-chan struct{} { return p.exited }
+
+// ExitErr is the process's exit result (nil for exit code 0). Valid only after
+// Exited is closed.
+func (p *dotnetGameServer) ExitErr() error {
+	<-p.exited
+	return p.waitErr
+}
+
+// Stop kills the process if it is still running and waits for it to be reaped.
+// Safe to call more than once and after the process exited by itself.
+func (p *dotnetGameServer) Stop() { p.stopOnce.Do(p.stop) }
+
+// WaitForLog polls the server's output for a line containing substr and returns
+// that line, failing the test with what was searched for when none appears
+// within timeout. Lines already written count, so a caller that asks late still
+// sees an event that happened early.
+func (p *dotnetGameServer) WaitForLog(t *testing.T, substr string, timeout time.Duration) string {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		p.logMu.Lock()
+		for _, line := range p.lines {
+			if strings.Contains(line, substr) {
+				p.logMu.Unlock()
+				return line
+			}
+		}
+		p.logMu.Unlock()
+		if time.Now().After(deadline) {
+			t.Fatalf("game server at %s wrote no line containing %q within %s", p.Addr, substr, timeout)
+			return ""
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// startDotnetGameServerProcess is startDotnetGameServerRaw returning the process
+// handle instead of only its address. The process is stopped by t.Cleanup as
+// well, so a test that fails half-way does not leak it.
+func startDotnetGameServerProcess(t *testing.T, extraArgs, extraEnv []string, pinSealedOff bool) *dotnetGameServer {
+	t.Helper()
 
 	gameServerBuildOnce.Do(buildDotnetGameServer)
 	if gameServerSkip != "" {
@@ -244,6 +312,8 @@ func startDotnetGameServerRaw(t *testing.T, extraArgs, extraEnv []string, pinSea
 		t.Fatalf("start dotnet gameserver: %v", err)
 	}
 
+	p := &dotnetGameServer{exited: make(chan struct{}), logging: true}
+
 	// Parse the actual listen address from stdout.
 	// The .NET console logger uses a multi-line format:
 	//   info: GameServer.Server.GameServerHost[0]
@@ -251,21 +321,23 @@ func startDotnetGameServerRaw(t *testing.T, extraArgs, extraEnv []string, pinSea
 	var (
 		addrCh   = make(chan string, 1)
 		scanDone = make(chan struct{})
-		logMu    sync.Mutex
-		logging  = true
 	)
 	go func() {
 		defer close(scanDone)
 		scanner := bufio.NewScanner(stdout)
+		// One JSON object per line; a long one must not end the scan, because a
+		// pipe nobody reads blocks the child on its next write.
+		scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 		sent := false
 		for scanner.Scan() {
 			line := scanner.Text()
 			// t.Logf after the test returns panics, so stop logging once cleanup starts.
-			logMu.Lock()
-			if logging {
+			p.logMu.Lock()
+			p.lines = append(p.lines, line)
+			if p.logging {
 				t.Logf("[dotnet] %s", line)
 			}
-			logMu.Unlock()
+			p.logMu.Unlock()
 
 			if !sent {
 				if idx := strings.Index(line, "Game server listening on "); idx >= 0 {
@@ -280,38 +352,50 @@ func startDotnetGameServerRaw(t *testing.T, extraArgs, extraEnv []string, pinSea
 				}
 			}
 		}
+		// A scan error (an over-long line) must not leave the child blocked on a
+		// full pipe: discard whatever else it writes.
+		_, _ = io.Copy(io.Discard, stdout)
 	}()
 
-	cleanupFn := func() {
-		logMu.Lock()
-		logging = false
-		logMu.Unlock()
+	// The reaper. Wait is called only after the output has been drained (Wait
+	// closes the pipe), and its result is what Exited/ExitErr report, so a test
+	// can observe a process that ends by itself.
+	go func() {
+		<-scanDone
+		p.waitErr = cmd.Wait()
+		close(p.exited)
+	}()
+
+	p.stop = func() {
+		p.logMu.Lock()
+		p.logging = false
+		p.logMu.Unlock()
 
 		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait() // reaps the process and closes the stdout pipe
+			_ = cmd.Process.Kill() // an error here means it had already exited
 		}
-		// Wait for the scanner to drain, so no goroutine outlives the test.
+		// Wait for the reaper, so no goroutine outlives the test.
 		select {
-		case <-scanDone:
-		case <-time.After(5 * time.Second):
+		case <-p.exited:
+		case <-time.After(10 * time.Second):
 		}
 	}
+	t.Cleanup(p.Stop)
 
 	select {
-	case addr = <-addrCh:
-		t.Logf("dotnet gameserver listening on %s", addr)
+	case p.Addr = <-addrCh:
+		t.Logf("dotnet gameserver listening on %s", p.Addr)
 	case <-scanDone:
 		// stdout closed before the listen line: the server died on startup.
 		// Fail now with whatever it logged instead of stalling for the timeout.
-		cleanupFn()
+		p.Stop()
 		t.Fatal("dotnet gameserver exited during startup (see [dotnet] log lines above)")
 	case <-time.After(60 * time.Second):
-		cleanupFn()
+		p.Stop()
 		t.Fatal("timed out waiting for dotnet gameserver to start")
 	}
 
-	return addr, cleanupFn
+	return p
 }
 
 // startGatewayForDotnet starts the Go gateway in-process, pre-registers the

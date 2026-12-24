@@ -1,0 +1,1178 @@
+{
+  "runs": [
+    {
+      "run": "g1csr-20261223-rv-c0-idle-r1",
+      "kind": "control",
+      "shape": "cpu100",
+      "k": 1,
+      "players": 0,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "started": "2026-12-23T11:56:05.570000+00:00",
+      "window": [
+        "2026-12-23T11:56:05.570000+00:00",
+        "2026-12-23T11:57:05.573000+00:00"
+      ],
+      "hist": {
+        "ticks": 3574.0,
+        "highest_bucket_ms": 0.5,
+        "mean_ms": 0.03144068578623391,
+        "p50_ms": 0.25,
+        "p95_ms": 0.4749999999999999,
+        "p99_ms": 0.495,
+        "overruns_window": 0.0,
+        "overrun_seconds": 0,
+        "overrun_series_present": false,
+        "overruns_sustained": false,
+        "span_s": 59.572
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 0.9994510978043911,
+        "cpu_max_pct_1vcpu": 1.2134231536926148,
+        "cpu_med_pct_quota": 0.9994510978043911,
+        "periods": 578,
+        "throttled": 0,
+        "throttled_share": 0.0,
+        "throttled_ms": 0.0
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 2.0,
+        "busy_max": 4,
+        "st_med": 0.0,
+        "st_max": 0,
+        "id_med": 98.0,
+        "id_min": 97,
+        "load1_max": 0.0,
+        "load1_med": 0.0,
+        "docker_mem_max_mib": 25.84
+      },
+      "gen_host": {
+        "n": 59,
+        "busy_med": 70,
+        "busy_max": 88,
+        "st_med": 0,
+        "st_max": 1,
+        "id_med": 30,
+        "id_min": 12
+      },
+      "loadtest_proc": null,
+      "status": {
+        "hz_med": 59.995419496689706,
+        "hz_min": 59.97854537442684,
+        "players_med": 0.0,
+        "entities_med": 6.0
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 57 -> 118",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.0,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T11:55:31.782271743Z",
+        "started": "2026-12-23T11:55:31.872505731Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "1000000000",
+        "memory": "268435456",
+        "memswap": "536870912",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 1.006e-06,
+      "chrony_ok": true,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": true,
+      "pass_1667": true
+    },
+    {
+      "run": "g1csr-20261223-rv-c0-idle-r2",
+      "kind": "control",
+      "shape": "cpu100",
+      "k": 2,
+      "players": 0,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "started": "2026-12-23T12:31:29.890000+00:00",
+      "window": [
+        "2026-12-23T12:31:29.890000+00:00",
+        "2026-12-23T12:32:29.893000+00:00"
+      ],
+      "hist": {
+        "ticks": 3510.0,
+        "highest_bucket_ms": 0.5,
+        "mean_ms": 0.03276249259259256,
+        "p50_ms": 0.25,
+        "p95_ms": 0.47500000000000003,
+        "p99_ms": 0.495,
+        "overruns_window": 0.0,
+        "overrun_seconds": 0,
+        "overrun_series_present": false,
+        "overruns_sustained": false,
+        "span_s": 58.488
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 1.0326683291770575,
+        "cpu_max_pct_1vcpu": 1.2504990019960078,
+        "cpu_med_pct_quota": 1.0326683291770575,
+        "periods": 580,
+        "throttled": 0,
+        "throttled_share": 0.0,
+        "throttled_ms": 0.0
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 2.0,
+        "busy_max": 4,
+        "st_med": 0.0,
+        "st_max": 0,
+        "id_med": 98.0,
+        "id_min": 97,
+        "load1_max": 0.2,
+        "load1_med": 0.16,
+        "docker_mem_max_mib": 21.27
+      },
+      "gen_host": {
+        "n": 59,
+        "busy_med": 58,
+        "busy_max": 85,
+        "st_med": 0,
+        "st_max": 1,
+        "id_med": 42,
+        "id_min": 16
+      },
+      "loadtest_proc": null,
+      "status": {
+        "hz_med": 59.99735276680254,
+        "hz_min": 59.978372128891365,
+        "players_med": 0,
+        "entities_med": 6
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 61 -> 121",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.14,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T12:30:56.190826405Z",
+        "started": "2026-12-23T12:30:56.257069381Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "1000000000",
+        "memory": "268435456",
+        "memswap": "536870912",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 1.602e-06,
+      "chrony_ok": true,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": true,
+      "pass_1667": true
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu050-p025-r1",
+      "kind": "cell",
+      "shape": "cpu050",
+      "players": 25,
+      "k": 1,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "joined": 25,
+      "failed": 0,
+      "sealed": 25,
+      "binding": 25,
+      "lt_tick_p99_ms": 0.949,
+      "lt_tick_mean_ms": 0.22599999999999998,
+      "lt_tick_count": 3642,
+      "restarted_mid_run": false,
+      "rx_kib": 27.80162109375,
+      "recv_ratio": 1.0066,
+      "ws_mib": 69.984375,
+      "verdict": "ok",
+      "verdict_reason": "",
+      "ramp_s": 1.212,
+      "started": "2026-12-23T12:12:54.509033+00:00",
+      "window": [
+        "2026-12-23T12:13:00.721033+00:00",
+        "2026-12-23T12:14:00.721033+00:00"
+      ],
+      "hist": {
+        "ticks": 3579.0,
+        "highest_bucket_ms": 10.0,
+        "mean_ms": 0.22712601955853584,
+        "p50_ms": 0.26877440672874736,
+        "p95_ms": 0.6505296610169486,
+        "p99_ms": 0.953834745762712,
+        "overruns_window": 0.0,
+        "overrun_seconds": 0,
+        "overrun_series_present": false,
+        "overruns_sustained": false,
+        "span_s": 59.652
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 7.661327345309381,
+        "cpu_max_pct_1vcpu": 16.897755610972567,
+        "cpu_med_pct_quota": 15.322654690618762,
+        "periods": 581,
+        "throttled": 0,
+        "throttled_share": 0.0,
+        "throttled_ms": 0.0
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 6.0,
+        "busy_max": 12,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 94.0,
+        "id_min": 89,
+        "load1_max": 0.05,
+        "load1_med": 0.03,
+        "docker_mem_max_mib": 51.89
+      },
+      "gen_host": {
+        "n": 60,
+        "busy_med": 75.0,
+        "busy_max": 93,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 24.5,
+        "id_min": 8
+      },
+      "loadtest_proc": {
+        "samples": 59,
+        "nproc": 2,
+        "cpu_med_pct_host": 4.9652432969215505,
+        "cpu_max_pct_host": 9.46215139442231
+      },
+      "status": {
+        "hz_med": 59.99633739824552,
+        "hz_min": 59.97037071153514,
+        "players_med": 25.0,
+        "entities_med": 325.0
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 60 -> 121",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.06,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T12:12:20.478179225Z",
+        "started": "2026-12-23T12:12:20.55736604Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "500000000",
+        "memory": "268435456",
+        "memswap": "536870912",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 4.24e-07,
+      "chrony_ok": true,
+      "tick_count_diff": 0.01729818780889621,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": true,
+      "pass_1667": true
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu050-p050-r1",
+      "kind": "cell",
+      "shape": "cpu050",
+      "players": 50,
+      "k": 1,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "joined": 50,
+      "failed": 0,
+      "sealed": 50,
+      "binding": 50,
+      "lt_tick_p99_ms": 2.246,
+      "lt_tick_mean_ms": 0.326,
+      "lt_tick_count": 3644,
+      "restarted_mid_run": false,
+      "rx_kib": 37.59791015625,
+      "recv_ratio": 1.0066,
+      "ws_mib": 80.84765625,
+      "verdict": "ok",
+      "verdict_reason": "",
+      "ramp_s": 2.475,
+      "started": "2026-12-23T12:16:15.536356+00:00",
+      "window": [
+        "2026-12-23T12:16:23.011356+00:00",
+        "2026-12-23T12:17:23.011356+00:00"
+      ],
+      "hist": {
+        "ticks": 3523.0,
+        "highest_bucket_ms": 5.0,
+        "mean_ms": 0.3264405452739142,
+        "p50_ms": 0.3333648750946253,
+        "p95_ms": 0.9949789325842696,
+        "p99_ms": 2.246304347826087,
+        "overruns_window": 0.0,
+        "overrun_seconds": 0,
+        "overrun_series_present": false,
+        "overruns_sustained": false,
+        "span_s": 58.715
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 14.20788029925187,
+        "cpu_max_pct_1vcpu": 38.13273453093812,
+        "cpu_med_pct_quota": 28.41576059850374,
+        "periods": 581,
+        "throttled": 0,
+        "throttled_share": 0.0,
+        "throttled_ms": 0.0
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 10.0,
+        "busy_max": 22,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 91.0,
+        "id_min": 78,
+        "load1_max": 0.14,
+        "load1_med": 0.07,
+        "docker_mem_max_mib": 60.41
+      },
+      "gen_host": {
+        "n": 60,
+        "busy_med": 77.0,
+        "busy_max": 94,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 22.5,
+        "id_min": 7
+      },
+      "loadtest_proc": {
+        "samples": 59,
+        "nproc": 2,
+        "cpu_med_pct_host": 8.933004681515108,
+        "cpu_max_pct_host": 16.36904761904762
+      },
+      "status": {
+        "hz_med": 59.99975031103909,
+        "hz_min": 59.876262269794175,
+        "players_med": 50,
+        "entities_med": 350
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 60 -> 121",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.0,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T12:15:41.977697216Z",
+        "started": "2026-12-23T12:15:42.043193049Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "500000000",
+        "memory": "268435456",
+        "memswap": "536870912",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 5.95e-07,
+      "chrony_ok": true,
+      "tick_count_diff": 0.033205268935236,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": true,
+      "pass_1667": true
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu050-p100-r1",
+      "kind": "cell",
+      "shape": "cpu050",
+      "players": 100,
+      "k": 1,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "joined": 100,
+      "failed": 0,
+      "sealed": 100,
+      "binding": 100,
+      "lt_tick_p99_ms": 8.399000000000001,
+      "lt_tick_mean_ms": 0.9129999999999999,
+      "lt_tick_count": 3649,
+      "restarted_mid_run": false,
+      "rx_kib": 55.049296875,
+      "recv_ratio": 0.9878,
+      "ws_mib": 100.82421875,
+      "verdict": "ok",
+      "verdict_reason": "",
+      "ramp_s": 5.01,
+      "started": "2026-12-23T12:19:25.948027+00:00",
+      "window": [
+        "2026-12-23T12:19:35.958027+00:00",
+        "2026-12-23T12:20:35.958027+00:00"
+      ],
+      "hist": {
+        "ticks": 3495.0,
+        "highest_bucket_ms": 100.0,
+        "mean_ms": 0.9291018809728273,
+        "p50_ms": 0.33528396009209516,
+        "p95_ms": 2.4553693570451443,
+        "p99_ms": 8.59615384615387,
+        "overruns_window": 19.0,
+        "overrun_seconds": 8,
+        "overrun_series_present": true,
+        "overruns_sustained": true,
+        "span_s": 58.259
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 32.736744882675985,
+        "cpu_max_pct_1vcpu": 49.87714570858283,
+        "cpu_med_pct_quota": 65.47348976535197,
+        "periods": 581,
+        "throttled": 92,
+        "throttled_share": 0.15834767641996558,
+        "throttled_ms": 8146.332
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 19.0,
+        "busy_max": 29,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 81.0,
+        "id_min": 71,
+        "load1_max": 0.99,
+        "load1_med": 0.5,
+        "docker_mem_max_mib": 81.11
+      },
+      "gen_host": {
+        "n": 60,
+        "busy_med": 86.0,
+        "busy_max": 97,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 14.0,
+        "id_min": 4
+      },
+      "loadtest_proc": {
+        "samples": 60,
+        "nproc": 2,
+        "cpu_med_pct_host": 17.92828685258964,
+        "cpu_max_pct_host": 25.803310613437198
+      },
+      "status": {
+        "hz_med": 59.993892144685375,
+        "hz_min": 59.83050162482889,
+        "players_med": 100.0,
+        "entities_med": 400.0
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 60 -> 121",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.07,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T12:18:52.861124373Z",
+        "started": "2026-12-23T12:18:52.930403104Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "500000000",
+        "memory": "268435456",
+        "memswap": "536870912",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 4.253e-06,
+      "chrony_ok": true,
+      "tick_count_diff": 0.04220334338174842,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": false,
+      "pass_1667": false
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu100-p100-r1",
+      "kind": "cell",
+      "shape": "cpu100",
+      "players": 100,
+      "k": 1,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "joined": 100,
+      "failed": 0,
+      "sealed": 100,
+      "binding": 100,
+      "lt_tick_p99_ms": 4.857,
+      "lt_tick_mean_ms": 0.629,
+      "lt_tick_count": 3642,
+      "restarted_mid_run": false,
+      "rx_kib": 57.051162109375,
+      "recv_ratio": 1.0082,
+      "ws_mib": 100.6640625,
+      "verdict": "ok",
+      "verdict_reason": "",
+      "ramp_s": 5.008,
+      "started": "2026-12-23T12:09:00.124369+00:00",
+      "window": [
+        "2026-12-23T12:09:10.132369+00:00",
+        "2026-12-23T12:10:10.132369+00:00"
+      ],
+      "hist": {
+        "ticks": 3536.0,
+        "highest_bucket_ms": 25.0,
+        "mean_ms": 0.6368189700226232,
+        "p50_ms": 0.33434190620272314,
+        "p95_ms": 2.439348710990502,
+        "p99_ms": 4.926956521739127,
+        "overruns_window": 0.0,
+        "overrun_seconds": 0,
+        "overrun_series_present": false,
+        "overruns_sustained": false,
+        "span_s": 58.947
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 32.25444111776447,
+        "cpu_max_pct_1vcpu": 68.96645032451323,
+        "cpu_med_pct_quota": 32.25444111776447,
+        "periods": 581,
+        "throttled": 3,
+        "throttled_share": 0.0051635111876075735,
+        "throttled_ms": 25.263
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 19.0,
+        "busy_max": 40,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 81.0,
+        "id_min": 61,
+        "load1_max": 0.87,
+        "load1_med": 0.605,
+        "docker_mem_max_mib": 80.93
+      },
+      "gen_host": {
+        "n": 60,
+        "busy_med": 86.0,
+        "busy_max": 97,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 14.0,
+        "id_min": 4
+      },
+      "loadtest_proc": {
+        "samples": 60,
+        "nproc": 2,
+        "cpu_med_pct_host": 18.33498513379584,
+        "cpu_max_pct_host": 31.341821743388838
+      },
+      "status": {
+        "hz_med": 59.992926348090435,
+        "hz_min": 59.90116722260981,
+        "players_med": 100,
+        "entities_med": 400
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 60 -> 121",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.02,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T12:08:26.732780629Z",
+        "started": "2026-12-23T12:08:26.808832762Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "1000000000",
+        "memory": "268435456",
+        "memswap": "536870912",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 5.64e-07,
+      "chrony_ok": true,
+      "tick_count_diff": 0.029104887424492038,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": true,
+      "pass_1667": true
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu100-p100-r2",
+      "kind": "cell",
+      "shape": "cpu100",
+      "players": 100,
+      "k": 2,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "joined": 100,
+      "failed": 0,
+      "sealed": 100,
+      "binding": 100,
+      "lt_tick_p99_ms": 4.68,
+      "lt_tick_mean_ms": 0.612,
+      "lt_tick_count": 3644,
+      "restarted_mid_run": false,
+      "rx_kib": 57.316708984375,
+      "recv_ratio": 1.0072,
+      "ws_mib": 101.13671875,
+      "verdict": "ok",
+      "verdict_reason": "",
+      "ramp_s": 5.031,
+      "started": "2026-12-23T12:27:52.850022+00:00",
+      "window": [
+        "2026-12-23T12:28:02.881022+00:00",
+        "2026-12-23T12:29:02.881022+00:00"
+      ],
+      "hist": {
+        "ticks": 3523.0,
+        "highest_bucket_ms": 25.0,
+        "mean_ms": 0.6140657961964209,
+        "p50_ms": 0.33387035633055345,
+        "p95_ms": 2.4024801587301585,
+        "p99_ms": 4.685,
+        "overruns_window": 0.0,
+        "overrun_seconds": 0,
+        "overrun_series_present": true,
+        "overruns_sustained": false,
+        "span_s": 58.656
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 32.667864271457084,
+        "cpu_max_pct_1vcpu": 69.50349475786321,
+        "cpu_med_pct_quota": 32.667864271457084,
+        "periods": 581,
+        "throttled": 1,
+        "throttled_share": 0.0017211703958691911,
+        "throttled_ms": 0.648
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 19.0,
+        "busy_max": 42,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 81.0,
+        "id_min": 58,
+        "load1_max": 0.16,
+        "load1_med": 0.035,
+        "docker_mem_max_mib": 85.16
+      },
+      "gen_host": {
+        "n": 60,
+        "busy_med": 87.0,
+        "busy_max": 98,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 13.0,
+        "id_min": 3
+      },
+      "loadtest_proc": {
+        "samples": 60,
+        "nproc": 2,
+        "cpu_med_pct_host": 18.389662027833,
+        "cpu_max_pct_host": 30.84577114427861
+      },
+      "status": {
+        "hz_med": 59.99553858176222,
+        "hz_min": 59.922050118825496,
+        "players_med": 100,
+        "entities_med": 400
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 60 -> 121",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.06,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T12:27:19.252845081Z",
+        "started": "2026-12-23T12:27:19.322413982Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "1000000000",
+        "memory": "268435456",
+        "memswap": "536870912",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 1.692e-06,
+      "chrony_ok": true,
+      "tick_count_diff": 0.033205268935236,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": true,
+      "pass_1667": true
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu200-p100-r1",
+      "kind": "cell",
+      "shape": "cpu200",
+      "players": 100,
+      "k": 1,
+      "arm": "reversal",
+      "server_host_dir": "separate",
+      "generator_host_dir": "shared",
+      "joined": 100,
+      "failed": 0,
+      "sealed": 100,
+      "binding": 100,
+      "lt_tick_p99_ms": 6.77,
+      "lt_tick_mean_ms": 0.68,
+      "lt_tick_count": 3642,
+      "restarted_mid_run": false,
+      "rx_kib": 57.833876953125,
+      "recv_ratio": 1.0083,
+      "ws_mib": 110.87890625,
+      "verdict": "ok",
+      "verdict_reason": "",
+      "ramp_s": 5.056,
+      "started": "2026-12-23T12:24:35.219764+00:00",
+      "window": [
+        "2026-12-23T12:24:45.275764+00:00",
+        "2026-12-23T12:25:45.275764+00:00"
+      ],
+      "hist": {
+        "ticks": 3529.0,
+        "highest_bucket_ms": 25.0,
+        "mean_ms": 0.695088350807593,
+        "p50_ms": 0.3339326267978804,
+        "p95_ms": 2.8156474820143838,
+        "p99_ms": 7.1423913043478295,
+        "overruns_window": 0.0,
+        "overrun_seconds": 0,
+        "overrun_series_present": true,
+        "overruns_sustained": false,
+        "span_s": 58.813
+      },
+      "container_cpu": {
+        "cpu_med_pct_1vcpu": 39.2313872255489,
+        "cpu_max_pct_1vcpu": 82.04850299401197,
+        "cpu_med_pct_quota": 19.61569361277445,
+        "periods": 581,
+        "throttled": 0,
+        "throttled_share": 0.0,
+        "throttled_ms": 0.0
+      },
+      "server_host": {
+        "n": 60,
+        "busy_med": 22.5,
+        "busy_max": 44,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 78.0,
+        "id_min": 55,
+        "load1_max": 0.47,
+        "load1_med": 0.21,
+        "docker_mem_max_mib": 98.91
+      },
+      "gen_host": {
+        "n": 60,
+        "busy_med": 86.0,
+        "busy_max": 97,
+        "st_med": 0.0,
+        "st_max": 1,
+        "id_med": 14.0,
+        "id_min": 3
+      },
+      "loadtest_proc": {
+        "samples": 60,
+        "nproc": 2,
+        "cpu_med_pct_host": 18.15505397448479,
+        "cpu_max_pct_host": 30.16815034619189
+      },
+      "status": {
+        "hz_med": 59.993851770076745,
+        "hz_min": 59.89429756357131,
+        "players_med": 100,
+        "entities_med": 400
+      },
+      "ready": "ready players_online=0 connections=0 current_tick 60 -> 121",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.02,
+        "pass": true,
+        "attempts": 1
+      },
+      "status_config": {
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sealed_required": true,
+        "capacity": 450,
+        "aoi_radius": 50,
+        "importance_profile": "legacy"
+      },
+      "processor_count": null,
+      "container": {
+        "image": "sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab",
+        "revision": "2a109c4ff3d0b49a24fb97da137511f661554f8f",
+        "created": "2026-12-23T12:24:01.370245223Z",
+        "started": "2026-12-23T12:24:01.446041614Z",
+        "finished": "0001-01-01T00:00:00Z",
+        "nanocpus": "2000000000",
+        "memory": "536870912",
+        "memswap": "1073741824",
+        "pids": "256",
+        "readonly": "true",
+        "capdrop": "[ALL]",
+        "user": "65532:65532",
+        "oomkilled": "false",
+        "restarts": "0",
+        "status": "running",
+        "exitcode": "0"
+      },
+      "oomkilled": false,
+      "restarts": 0,
+      "container_status": "running",
+      "cotenants_changed": [],
+      "cotenants_unhealthy": [],
+      "chrony_max_offset_s": 1.792e-06,
+      "chrony_ok": true,
+      "tick_count_diff": 0.031026908292147173,
+      "invalid_reasons": [],
+      "valid": true,
+      "pass_833": true,
+      "pass_1667": true
+    }
+  ],
+  "arm_gate": {
+    "checks": [
+      {
+        "samples": 20,
+        "busy_med": 52.5,
+        "load1": 1.14,
+        "pass": false,
+        "check": "g1csr-20261223-gate-1",
+        "runners": "observed_utc=2026-12-23T11:44:30Z\nunit=cuvara-vm-1 active=active paused_marker=no\nunit=cuvara-vm-2 active=inactive paused_marker=no\nrunner_worker_processes=1\nload=1.07 2.58 4.32"
+      },
+      {
+        "samples": 20,
+        "busy_med": 54.0,
+        "load1": 1.17,
+        "pass": false,
+        "check": "g1csr-20261223-gate-2",
+        "runners": "observed_utc=2026-12-23T11:45:34Z\nunit=cuvara-vm-1 active=active paused_marker=no\nunit=cuvara-vm-2 active=inactive paused_marker=no\nrunner_worker_processes=1\nload=1.34 2.35 4.12"
+      },
+      {
+        "samples": 20,
+        "busy_med": 70.0,
+        "load1": 1.29,
+        "pass": false,
+        "check": "g1csr-20261223-gate-3",
+        "runners": "observed_utc=2026-12-23T11:46:39Z\nunit=cuvara-vm-1 active=active paused_marker=no\nunit=cuvara-vm-2 active=inactive paused_marker=no\nrunner_worker_processes=1\nload=1.12 2.08 3.91"
+      },
+      {
+        "samples": 20,
+        "busy_med": 47.0,
+        "load1": 1.16,
+        "pass": false,
+        "check": "g1csr-20261223-gate-4",
+        "runners": "observed_utc=2026-12-23T11:47:44Z\nunit=cuvara-vm-1 active=active paused_marker=no\nunit=cuvara-vm-2 active=inactive paused_marker=no\nrunner_worker_processes=1\nload=1.23 1.93 3.73"
+      },
+      {
+        "samples": 20,
+        "busy_med": 63.5,
+        "load1": 0.91,
+        "pass": false,
+        "check": "g1csr-20261223-gate-5",
+        "runners": "observed_utc=2026-12-23T11:48:49Z\nunit=cuvara-vm-1 active=active paused_marker=no\nunit=cuvara-vm-2 active=inactive paused_marker=no\nrunner_worker_processes=1\nload=0.97 1.71 3.53"
+      }
+    ],
+    "first_pass": null,
+    "decision": "no pass"
+  },
+  "arms": {
+    "reversal": {
+      "levels": {
+        "cpu050": {
+          "25": {
+            "valid_runs": 1,
+            "runs": [
+              "g1csr-20261223-rv-cpu050-p025-r1"
+            ],
+            "833": "incomplete",
+            "1667": "incomplete",
+            "p99_med_ms": 0.953834745762712,
+            "p99_min_ms": 0.953834745762712,
+            "p99_max_ms": 0.953834745762712
+          },
+          "50": {
+            "valid_runs": 1,
+            "runs": [
+              "g1csr-20261223-rv-cpu050-p050-r1"
+            ],
+            "833": "incomplete",
+            "1667": "incomplete",
+            "p99_med_ms": 2.246304347826087,
+            "p99_min_ms": 2.246304347826087,
+            "p99_max_ms": 2.246304347826087
+          },
+          "100": {
+            "valid_runs": 1,
+            "runs": [
+              "g1csr-20261223-rv-cpu050-p100-r1"
+            ],
+            "833": "incomplete",
+            "1667": "incomplete",
+            "p99_med_ms": 8.59615384615387,
+            "p99_min_ms": 8.59615384615387,
+            "p99_max_ms": 8.59615384615387
+          }
+        },
+        "cpu100": {
+          "100": {
+            "valid_runs": 2,
+            "runs": [
+              "g1csr-20261223-rv-cpu100-p100-r1",
+              "g1csr-20261223-rv-cpu100-p100-r2"
+            ],
+            "833": "incomplete",
+            "1667": "incomplete",
+            "p99_med_ms": 4.805978260869564,
+            "p99_min_ms": 4.685,
+            "p99_max_ms": 4.926956521739127
+          }
+        },
+        "cpu200": {
+          "100": {
+            "valid_runs": 1,
+            "runs": [
+              "g1csr-20261223-rv-cpu200-p100-r1"
+            ],
+            "833": "incomplete",
+            "1667": "incomplete",
+            "p99_med_ms": 7.1423913043478295,
+            "p99_min_ms": 7.1423913043478295,
+            "p99_max_ms": 7.1423913043478295
+          }
+        }
+      },
+      "brackets": {
+        "cpu050": {
+          "8.33": {
+            "outcome": "INCONCLUSIVE",
+            "reason": "level(s) [25, 50, 100] have fewer than 3 valid runs and no failing level was found"
+          },
+          "16.67": {
+            "outcome": "INCONCLUSIVE",
+            "reason": "level(s) [25, 50, 100] have fewer than 3 valid runs and no failing level was found"
+          }
+        },
+        "cpu200": {
+          "8.33": {
+            "outcome": "INCONCLUSIVE",
+            "reason": "level(s) [100] have fewer than 3 valid runs and no failing level was found"
+          },
+          "16.67": {
+            "outcome": "INCONCLUSIVE",
+            "reason": "level(s) [100] have fewer than 3 valid runs and no failing level was found"
+          }
+        }
+      },
+      "overrun_counter_demonstrated": true,
+      "anchor": {
+        "runs": [
+          "g1csr-20261223-rv-cpu100-p100-r1",
+          "g1csr-20261223-rv-cpu100-p100-r2"
+        ],
+        "p99_med_ms": 4.805978260869564,
+        "all_pass_both": true,
+        "tie_reference": "G1 A/B g1ab-20261216-b-p100-r1..r3 dedicated host, capped",
+        "tie_range_ms": [
+          3.4,
+          5.8
+        ],
+        "ties": false
+      },
+      "drift": {
+        "host_busy": 0.0,
+        "container_cpu": 0.03321723137266641,
+        "tick_p99_bucket": [
+          0.5,
+          0.5
+        ],
+        "steal": 0.0,
+        "load1": 0.16,
+        "pass": true,
+        "controls": [
+          "g1csr-20261223-rv-c0-idle-r1",
+          "g1csr-20261223-rv-c0-idle-r2"
+        ]
+      }
+    }
+  }
+}

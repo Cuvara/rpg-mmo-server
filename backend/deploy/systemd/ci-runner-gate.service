@@ -3,4 +3,7 @@ Description=Pause self-hosted CI runners while a deploy hold exists
 
 [Service]
 Type=oneshot
+# Under a hold the gate may wait (up to 15 min by default) for a running job to end
+# before it stops that runner. A timer elapse while this oneshot runs is a no-op.
+TimeoutStartSec=20min
 ExecStart=/usr/local/sbin/ci-runner-gate
