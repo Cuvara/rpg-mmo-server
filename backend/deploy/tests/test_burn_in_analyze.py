@@ -111,6 +111,50 @@ class BurnInAnalyzeTests(unittest.TestCase):
         code, _ = self.run_report(["--deploy-grace-min", "0"])
         self.assertEqual(code, 1)
 
+    def test_old_deploy_run_with_late_updated_at_does_not_plan_events(self):
+        self.change_after(10, "restart_count", 1)
+        # Created before the window, touched by log expiry during it: about 100 days long.
+        self.deploys = [{"databaseId": 77, "createdAt": self.at(-2400), "updatedAt": self.at(150)}]
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual(report["events"][0]["classification"], "UNPLANNED")
+        self.assertEqual(report["information"]["deploy_runs"], [])
+        self.assertEqual(report["information"]["rejected_deploy_runs"], [
+            {"id": "77", "start": self.at(-2400), "end": self.at(150), "reason": "exceeds_max_run"}])
+
+    def test_deploy_run_of_exactly_the_maximum_is_accepted(self):
+        self.change_after(10, "restart_count", 1)
+        self.deploys = [{"databaseId": 44, "createdAt": self.at(5), "updatedAt": self.at(11)}]
+        report = self.verdict("R2", "PASS", 0)
+        self.assertEqual(report["information"]["rejected_deploy_runs"], [])
+        self.assertEqual(len(report["information"]["deploy_runs"]), 1)
+        self.deploys = [{"databaseId": 44, "createdAt": self.at(5), "updatedAt": self.at(11.001)}]
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual(len(report["information"]["rejected_deploy_runs"]), 1)
+
+    def test_normal_deploy_run_still_covers_its_event(self):
+        self.change_after(10, "restart_count", 1)
+        self.deploys = [{"databaseId": 44, "createdAt": self.at(9.2), "updatedAt": self.at(9.7)}]
+        report = self.verdict("R2", "PASS", 0)
+        self.assertEqual(report["events"][0]["classification"], "PLANNED")
+        self.assertEqual(report["information"]["rejected_deploy_runs"], [])
+
+    def test_long_deploy_run_outside_the_window_is_not_reported(self):
+        self.deploys = [{"databaseId": 78, "createdAt": self.at(-2400), "updatedAt": self.at(-48)}]
+        report = self.verdict("R2", "PASS", 0)
+        self.assertEqual(report["information"]["rejected_deploy_runs"], [])
+
+    def test_max_deploy_run_hours_option_widens_the_limit(self):
+        self.change_after(10, "restart_count", 1)
+        self.deploys = [{"databaseId": 44, "createdAt": self.at(2), "updatedAt": self.at(10)}]
+        self.verdict("R2", "FAIL", 1)
+        code, _ = self.run_report(["--max-deploy-run-hours", "8"])
+        self.assertEqual(code, 0)
+
+    def test_invalid_max_deploy_run_hours_exit_two(self):
+        for value in ("0", "-1", "nan", "inf"):
+            with self.subTest(value=value), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(analyzer.main(self.arguments() + ["--max-deploy-run-hours", value]), 2)
+
     def test_recreate(self):
         self.change_after(10, "id", "container-b")
         report = self.verdict("R2", "FAIL", 1)
