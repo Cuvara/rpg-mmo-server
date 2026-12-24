@@ -1,0 +1,15 @@
+{
+  "final_instances": {
+    "server": "running",
+    "generator": "stopped"
+  },
+  "errors": [],
+  "window": {
+    "hold_set_utc": "2026-12-23T06:30:51Z",
+    "first_run_start_utc": null,
+    "last_run_end_utc": null,
+    "hold_cleared_utc": "2026-12-23T07:02:24Z",
+    "generator_start_utc": "2026-12-23T06:30:58Z",
+    "generator_stopped_utc": "2026-12-23T07:03:35Z"
+  }
+}

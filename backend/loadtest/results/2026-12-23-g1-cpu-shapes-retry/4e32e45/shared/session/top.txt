@@ -1,0 +1,15 @@
+    PID USER     %CPU ELAPSED COMMAND
+   2627 root     34.5 1323196 dockerd
+2946312 ghrunner  2.6      92 Runner.Worker
+1434015 root      1.0 1226856 containerd
+2111944 65532     0.7   66074 GameServer
+2347916 65532     0.7    6274 GameServer
+2355099 65532     0.7    6188 GameServer
+2354935 65532     0.7    6189 GameServer
+2075590 ubuntu    0.6   10646 MainThread
+3500448 root      0.5  751734 redis-server
+2111118 root      0.5   66081 redis-server
+3106301 root      0.5  762210 redis-server
+1770964 root      0.4  681228 pyroscope
+1425047 root      0.4   21742 MainThread
+1770955 root      0.4  681228 otelcol-contrib

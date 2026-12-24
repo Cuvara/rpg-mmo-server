@@ -7,7 +7,7 @@ namespace Shared.GameLogic.Gameplay
     /// </summary>
     /// <remarks>
     /// Numbers are FROZEN once shipped; append only. 0 is "not sent" and is refused.
-    /// Requests use 1-99 and pushes 100 and up, so one number never names both.
+    /// Requests use 1-99 and pushes 100-999; customer requests 1000-1999, customer pushes 2000-2999, so one number never names both.
     /// </remarks>
     public static class GameplayOpcodes
     {
@@ -55,6 +55,30 @@ namespace Shared.GameLogic.Gameplay
 
         /// <summary>True for a known push opcode.</summary>
         public static bool IsKnownPush(uint opcode) => opcode >= InventoryChanged && opcode <= CatalogVersionChanged;
+
+        /// <summary>Last opcode number reserved for Cuvara requests (ADR-36).</summary>
+        public const uint LastRequest = 99;
+
+        /// <summary>Last opcode number reserved for Cuvara pushes (ADR-36).</summary>
+        public const uint LastPush = 999;
+
+        /// <summary>First request opcode number reserved for customer commands (ADR-36).</summary>
+        public const uint FirstCustomerRequest = 1000;
+
+        /// <summary>Last request opcode number reserved for customer commands (ADR-36).</summary>
+        public const uint LastCustomerRequest = 1999;
+
+        /// <summary>First push opcode number reserved for customer pushes (ADR-36).</summary>
+        public const uint FirstCustomerPush = 2000;
+
+        /// <summary>Last push opcode number reserved for customer pushes (ADR-36).</summary>
+        public const uint LastCustomerPush = 2999;
+
+        /// <summary>True for a request opcode in the customer range 1000-1999. The engine compares with the constants instead.</summary>
+        public static bool IsCustomerRequest(uint opcode) => opcode >= FirstCustomerRequest && opcode <= LastCustomerRequest;
+
+        /// <summary>True for a push opcode in the customer range 2000-2999. The engine compares with the constants instead.</summary>
+        public static bool IsCustomerPush(uint opcode) => opcode >= FirstCustomerPush && opcode <= LastCustomerPush;
     }
 
     /// <summary>

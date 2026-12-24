@@ -68,9 +68,10 @@ Custom Go binary — the **entry point** for Unity clients. Standalone process, 
 - Consumer group management for reliable delivery (XREADGROUP + XACK)
 
 ### 6. Server Transfer (Drawio Page 6)
-- Handle dungeon transfer: save checkpoint -> update location -> redirect to dungeon server
-- Handle return transfer: dungeon -> origin map server
-- Coordinate with Agones for dungeon instance allocation
+- Dungeon entry (ADR-26): `EnterWorld` with a `party_id` verifies membership via Nakama `party_get`, allocates one instance through Agones for the first member, writes `dungeon:party:{party_id}` and redirects every member to that address (`transfer.AssignDungeon`). The "checkpoint" is the player at the instance boundary, saved by the game servers; the gateway holds no checkpoint. Encounter checkpoints (`dungeon_checkpoints`) are deferred
+- Return: the gateway does not remember the origin map. The client sends `MsgTransferMap` to the dungeon server, then `MsgEnterWorld` without `party_id`; the gateway routes that as a normal map entry and the durable `player_states` row supplies the origin position
+- The dungeon server shuts itself down when it empties or when nobody joins within the join deadline; the gateway never reaps instances
+- Covered end to end by `integration_test/dungeon_return_e2e_test.go` `TestDungeonReturn_OriginRestoredThroughInstance`
 
 ## Key Design Constraints
 - Must handle thousands of concurrent client connections

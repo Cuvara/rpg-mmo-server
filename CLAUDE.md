@@ -150,7 +150,7 @@ is not bumped.
 - **Gameplay rewards**: Server-authoritative — Map Server -> Nakama internal RPC (signed, no external network)
 - **Loot**: Server-side roll only
 - **State persistence**: Async batch save every 30s (never blocks tick loop), plus a save when an entity leaves the world. Accepted crash-loss window is ≤30s of position/HP — anything of value (currency, items) must be written through Nakama transactionally at grant time, never left to the sweep (ADR-6)
-- **Dungeon lifecycle** (⬜ target, not implemented): Allocate instance -> save checkpoint -> transfer party -> gameplay -> loot/fail -> final save -> transfer back to origin map -> shutdown pod. No checkpointing exists today; `--mode=dungeon` only changes the hold window
+- **Dungeon lifecycle** (ADR-26): `EnterWorld` with a `party_id` allocates one instance per party (Redis `dungeon:party:{party_id}`; later members get the same address). The "checkpoint" is the player at the instance boundary, saved on the way in and out; a dungeon server persists HP only, never `map_id` or position, so the origin position survives. The return is client-driven: `MsgTransferMap` to the origin map, then `MsgEnterWorld` without `party_id`. The instance shuts itself down when it empties (reconnect-hold expiry, kick or transfer-out of the last member) and 90s after allocation if nobody joined. Encounter checkpoints (`dungeon_checkpoints`) are explicitly deferred. Covered end to end by `backend/integration_test/dungeon_return_e2e_test.go` `TestDungeonReturn_OriginRestoredThroughInstance`
 - **Leaderboard**: Nakama sorted set, season reset with archive + reward distribution
 - **Social**: Nakama built-in — Party API (max 4), Friends, Chat channels, Guild via Groups API
 

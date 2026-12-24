@@ -19,6 +19,20 @@ secret() {
     printf '%s' "$value"
 }
 
+# Like secret, but empty content is a defined state (feature disabled) and
+# returns an empty string. The file itself must still exist: the host always
+# publishes it, so a missing file is a broken runtime directory.
+optional_secret() {
+    name=$1
+    file=${TENANT_SECRET_DIR:?}/$name
+    [ -f "$file" ] && [ ! -L "$file" ] && [ -r "$file" ] || {
+        echo "tenant: missing runtime secret file: $name" >&2
+        exit 1
+    }
+    value=$(cat -- "$file") || exit 1
+    printf '%s' "$value"
+}
+
 case ${TENANT_SECRET_WRAPPER:-} in
 nakama)
     db_password=$(secret POSTGRES_PASSWORD)
@@ -57,6 +71,23 @@ nakama)
     if [ -n "${NAKAMA_MATCHMAKER_MAX_INTERVALS:-}" ]; then
         set -- "$@" --matchmaker.max_intervals "$NAKAMA_MATCHMAKER_MAX_INTERVALS"
     fi
+    # Analytics export (ADR 0004): runtime env only, same order as
+    # docker-compose.yml. The password and the player key come from the
+    # runtime secret files; the key is never echoed.
+    redis_password=$(secret REDIS_PASSWORD)
+    analytics_player_key=$(optional_secret ANALYTICS_PLAYER_KEY)
+    if [ -n "${REDIS_ADDR:-}" ]; then
+        set -- "$@" --runtime.env "REDIS_ADDR=$REDIS_ADDR"
+    fi
+    if [ -n "$redis_password" ]; then
+        set -- "$@" --runtime.env "REDIS_PASSWORD=$redis_password"
+    fi
+    if [ -n "$analytics_player_key" ]; then
+        set -- "$@" --runtime.env "ANALYTICS_PLAYER_KEY=$analytics_player_key"
+    fi
+    if [ -n "${ANALYTICS_STREAM_MAXLEN:-}" ]; then
+        set -- "$@" --runtime.env "ANALYTICS_STREAM_MAXLEN=$ANALYTICS_STREAM_MAXLEN"
+    fi
     exec /nakama/nakama "$@" \
         --name rpg-nakama-local \
         --database.address "$POSTGRES_USER:$db_password@postgres:5432/$POSTGRES_DB" \
@@ -92,6 +123,14 @@ gameserver-dotnet)
     TRANSPORT_KEY=$(secret TRANSPORT_KEY)
     GAME_DB_URL=$(secret GAME_DB_URL)
     export JOIN_TOKEN_SECRET REDIS_PASSWORD NAKAMA_HTTP_KEY TRANSPORT_KEY GAME_DB_URL
+    # Analytics pseudonym key (ADR 0004): empty file = analytics disabled, so
+    # the variable is exported only when non-empty. Never echoed.
+    ANALYTICS_PLAYER_KEY=$(optional_secret ANALYTICS_PLAYER_KEY)
+    if [ -n "$ANALYTICS_PLAYER_KEY" ]; then
+        export ANALYTICS_PLAYER_KEY
+    else
+        unset ANALYTICS_PLAYER_KEY
+    fi
     exec ./GameServer "$@"
     ;;
 lgtm)

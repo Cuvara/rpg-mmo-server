@@ -1,0 +1,1 @@
+docker run -d --name g1cs-gs --cpus 0.5 --memory 256m --pids-limit 256 --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m --cap-drop ALL --security-opt no-new-privileges:true --user 65532:65532 -p 9600:9000/udp -p 127.0.0.1:9601:9101/tcp --env-file /home/ubuntu/g1-cpu-shapes-retry-20261223/server.env sha256:b876911483e3227fe8312407704a0717b3fd5151c1883fcf562dbde70aca92ab

@@ -8,7 +8,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/duycuong/rpg-mmo/nakama/analytics"
 	"github.com/duycuong/rpg-mmo/nakama/auth"
 	"github.com/duycuong/rpg-mmo/nakama/friends"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
@@ -452,5 +454,100 @@ func TestGuildReaderUnknownGroup(t *testing.T) {
 	game, err := guildReader{}.GuildGame(ctx, fakeNK{groups: []*api.Group{{Id: "g1", Metadata: `{"game":"cuvara"}`}}}, "g1")
 	if err != nil || game != "cuvara" {
 		t.Errorf("GuildGame = (%q, %v), want (cuvara, nil)", game, err)
+	}
+}
+
+// analyticsCtx is initCtx plus extra runtime environment entries.
+func analyticsCtx(extra map[string]string) context.Context {
+	env := map[string]string{gamectx.EnvGames: "cuvara"}
+	for k, v := range extra {
+		env[k] = v
+	}
+	return context.WithValue(context.Background(), runtime.RUNTIME_CTX_ENV, env)
+}
+
+// restoreAnalyticsDefault puts the analytics default back after InitModule
+// replaced it.
+func restoreAnalyticsDefault(t *testing.T) {
+	t.Helper()
+	previous := analytics.Default()
+	t.Cleanup(func() { analytics.SetDefault(previous) })
+}
+
+func TestInitModuleRejectsMalformedAnalyticsKey(t *testing.T) {
+	restoreAnalyticsDefault(t)
+	// 64 characters, but upper case: not accepted. The error must not echo it.
+	const badKey = "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789"
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"uppercase key", map[string]string{analytics.EnvPlayerKey: badKey}, analytics.EnvPlayerKey},
+		{"short key", map[string]string{analytics.EnvPlayerKey: "SECRET-SHORT-KEY"}, analytics.EnvPlayerKey},
+		{"non hex key", map[string]string{analytics.EnvPlayerKey: "zz" + badKey[2:]}, analytics.EnvPlayerKey},
+		{"bad maxlen", map[string]string{analytics.EnvStreamMaxLen: "12"}, analytics.EnvStreamMaxLen},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRecorder()
+			err := InitModule(analyticsCtx(tt.env), nopLogger{}, nil, fakeNK{}, r)
+			if err == nil {
+				t.Fatal("InitModule returned nil, want an error")
+			}
+			if !strings.Contains(err.Error(), "configure analytics") || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("InitModule error %q does not name the analytics setting %s", err, tt.want)
+			}
+			if v := tt.env[analytics.EnvPlayerKey]; v != "" && strings.Contains(err.Error(), v) {
+				t.Errorf("InitModule error %q contains the key value", err)
+			}
+			if len(r.count) != 0 {
+				t.Errorf("registered %v before failing on configuration, want nothing", r.count)
+			}
+		})
+	}
+}
+
+func TestInitModuleAnalyticsEnabledAndDisabled(t *testing.T) {
+	const goodKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	tests := []struct {
+		name        string
+		env         map[string]string
+		wantEnabled bool
+	}{
+		{"nothing configured", nil, false},
+		{"address only", map[string]string{analytics.EnvRedisAddr: "redis:6379"}, false},
+		{"key only", map[string]string{analytics.EnvPlayerKey: goodKey}, false},
+		{"address and key", map[string]string{analytics.EnvRedisAddr: "redis:6379", analytics.EnvPlayerKey: goodKey}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			restoreAnalyticsDefault(t)
+			if err := InitModule(analyticsCtx(tt.env), nopLogger{}, nil, fakeNK{}, newRecorder()); err != nil {
+				t.Fatalf("InitModule: %v", err)
+			}
+			e := analytics.Default()
+			t.Cleanup(func() { e.Close(time.Second) })
+			if e.Enabled() != tt.wantEnabled {
+				t.Errorf("analytics enabled = %v, want %v", e.Enabled(), tt.wantEnabled)
+			}
+		})
+	}
+}
+
+func TestInitModuleClosesAnalyticsWhenLaterStepFails(t *testing.T) {
+	restoreAnalyticsDefault(t)
+	const goodKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	r := newRecorder()
+	r.failRPC = friends.RPCFriendAdd
+	r.failErr = errors.New("boom")
+
+	env := map[string]string{analytics.EnvRedisAddr: "redis:6379", analytics.EnvPlayerKey: goodKey}
+	if err := InitModule(analyticsCtx(env), nopLogger{}, nil, fakeNK{}, r); err == nil {
+		t.Fatal("InitModule returned nil, want an error")
+	}
+	// The emitter InitModule started is closed and no longer the default.
+	if analytics.Default().Enabled() {
+		t.Error("analytics default is still an enabled emitter after InitModule failed")
 	}
 }

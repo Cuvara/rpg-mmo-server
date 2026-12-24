@@ -1,0 +1,13 @@
+{
+  "statuses": [
+    {
+      "id": 1, "key": "burning", "durationTicks": 180, "maxStacks": 3,
+      "periodic": { "kind": "damage", "intervalTicks": 60, "amount": 4 },
+      "custom": { "icon_tint": "orange", "stacks": 3, "is_debuff": true }
+    },
+    {
+      "id": 2, "key": "rooted", "durationTicks": 90, "crowdControl": [ "root" ],
+      "custom": {}
+    }
+  ]
+}

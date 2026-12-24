@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/duycuong/rpg-mmo/nakama/admin"
+	"github.com/duycuong/rpg-mmo/nakama/analytics"
 	"github.com/duycuong/rpg-mmo/nakama/auth"
 	"github.com/duycuong/rpg-mmo/nakama/catalog"
 	"github.com/duycuong/rpg-mmo/nakama/character"
@@ -51,6 +52,20 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 		return fmt.Errorf("configure allowed games: %w", err)
 	}
 	logger.Info("allowed games: %v", games)
+
+	// Analytics export (hosting-platform ADR 0004). The emitter is installed as
+	// the package default before any hook is registered; if InitModule fails
+	// later, close it so its drain goroutine does not leak. A malformed key or
+	// MAXLEN fails the module load; the error never contains the key value.
+	stopAnalytics, err := configureAnalytics(ctx, logger)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if retErr != nil {
+			stopAnalytics()
+		}
+	}()
 
 	if err := initializer.RegisterRpc(auth.RPCGatewayToken, auth.GatewayTokenRPC); err != nil {
 		return fmt.Errorf("register rpc %s: %w", auth.RPCGatewayToken, err)
@@ -198,6 +213,32 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 
 	logger.Info("rpg-mmo nakama module loaded in %dms", time.Since(start).Milliseconds())
 	return nil
+}
+
+// analyticsCloseTimeout bounds how long stopAnalytics waits for queued events.
+const analyticsCloseTimeout = 2 * time.Second
+
+// configureAnalytics reads the analytics settings from the Nakama runtime
+// environment, installs the package default emitter and returns the func that
+// closes it (safe to call more than once). It logs one line and never the key
+// or the password. On error nothing is installed and the stop func is nil.
+func configureAnalytics(ctx context.Context, logger runtime.Logger) (stop func(), err error) {
+	env, _ := ctx.Value(runtime.RUNTIME_CTX_ENV).(map[string]string)
+	cfg, err := analytics.ConfigFromEnv(env)
+	if err != nil {
+		return nil, fmt.Errorf("configure analytics: %w", err)
+	}
+	emitter := analytics.New(cfg, logger)
+	analytics.SetDefault(emitter)
+	if emitter.Enabled() {
+		logger.Info("analytics export: enabled (stream %s, maxlen %d)", analytics.StreamKey, cfg.MaxLen)
+	} else {
+		logger.Info("analytics export: disabled (%s or %s unset)", analytics.EnvRedisAddr, analytics.EnvPlayerKey)
+	}
+	return func() {
+		analytics.SetDefault(nil)
+		emitter.Close(analyticsCloseTimeout)
+	}, nil
 }
 
 // registerSocial registers the ADR-37 social and moderation surface. Every

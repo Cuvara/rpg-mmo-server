@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/duycuong/rpg-mmo/nakama/analytics"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
 	"github.com/heroiclabs/nakama-common/api"
 	"github.com/heroiclabs/nakama-common/runtime"
@@ -125,5 +126,8 @@ func afterAuthenticate(ctx context.Context, logger runtime.Logger, nk runtime.Na
 	if created {
 		logger.Info("created player profile for %s (%s login, new=%v)", userID, method, out.GetCreated())
 	}
+	// Analytics (ADR 0004): after the profile is ensured, never before. Login
+	// never blocks, never fails and never changes this hook's result.
+	analytics.Default().Login(game, userID, method, out.GetCreated())
 	return nil
 }

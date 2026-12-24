@@ -161,7 +161,21 @@ gap.
   `DefaultCapacity`), `TuningHooks` (`AttackRange`, `InputDeadzoneSq`,
   `AttackCooldownTicks(int)`, `MaxBankedMovementTicks(int)`) and `ContentHooks`
   (`IsValidId`, `Validate`, `ValidateCatalog`, `ValidateVendorPoints`, `LevelFor`,
-  `ValidateMapGeometry`).
+  `ValidateMapGeometry`), plus `CommandHooks` (`IsRegistered`, `RateClass`, `RateLimit`,
+  `Handle`; ADR-36), the hook through which a customer registers a command in the reserved
+  opcode range 1000-1999 (pushes 2000-2999) with no engine change. Its default bodies register
+  no command and `Handle` answers `unknown_opcode`. Its value types `CommandContext`,
+  `CommandReply` and `CommandOutcome` are in `Shared.GameLogic/Gameplay/CustomerCommand/`,
+  and the range constants are in `GameplayOpcodes`. All are class (a) through the
+  `EngineHooks` and `Gameplay` namespace rules. The engine references them now (server dispatch,
+  `x2-server-dispatch`), so the baseline holds a line for each.
+  `ContentHooks.ValidateCustomFields` (ADR-36 decision 4) is the hook where a customer
+  rejects a validated custom-field table with its own rules (error code `CF301`); its default
+  accepts every table. The table it receives is the `CustomFieldTable` accessor
+  (`Shared.GameLogic/Content/CustomFields/`), which also serves allocation-free typed
+  reads (`TryGetBool`, `TryGetInt`, `TryGetFloat`, `TryGetString`, `TryGetEnum`,
+  `TryGetRef`) to SGL hooks, reached through `ContentDatabase.CustomFields`. The engine does not
+  reference them yet, so the baseline holds no line for them.
 - **Static, frozen-signature surface.** Each hook keeps the parameter types and `in`
   modifiers of the rule member it stands for. The engine calls only hooks for rules;
   `GameServer/` references no class (b) member.
@@ -182,6 +196,66 @@ and follows the hook rules: static class, frozen signature, default body delegat
 rule (`Chat/ChatFilter`). The engine does not reference it. So it has no baseline line and no
 classification rule, and the stub gate does not cover it. The authoritative chat filter is the
 Nakama word list.
+
+**`AnalyticsHooks` is the custom-event hook** (ADR 0004 sections 3 and 4, in
+Cuvara/hosting-platform). It runs in the other direction: game logic calls
+`AnalyticsHooks.Emit(entityId, name, in CustomEventData data)`, which validates the event and
+hands it to the engine sink, and the engine reads the declarations and installs the sink.
+
+- **Surface.** `AnalyticsHooks` (static class), `CustomEventData` (a struct with up to
+  `MaxSlots` = 8 inline slots of key, kind and value; no array, no allocation),
+  `CustomEventValueKind` (`Integer`, `Number`, `Boolean`, `Token`), `AnalyticsEmitResult`
+  (`Accepted`, `NoSink`, `Rejected`, `RateLimited`), `AnalyticsRejectReason` (the last value,
+  `EntityInvalid`, only `Emit` reports) and the delegates `AnalyticsSink` and
+  `AnalyticsRejectSink`.
+- **Customer values.** `AllowedEventNames` and `AllowedDataKeys` are static properties whose
+  bodies the customer replaces (at most 32 each, `^[a-z][a-z0-9_.]{0,31}$` for names,
+  1 to 24 characters for keys). The default bodies return empty lists, so the default game
+  exports no custom event. They are properties, never `const`, like every hook value.
+- **Engine-set values.** `Sink`, `RejectSink` and `EventEnvelopeBytes` are set once at
+  startup. `Sink` is null on the Unity client and in tests, and then `Emit` returns `NoSink`
+  and does nothing (validation is skipped and `RejectSink` is not called). With a sink set,
+  `Emit` calls `RejectSink` (when set) with the reason for each event it rejects itself: a
+  null or empty entity id (`EntityInvalid`) or a failed `Validate`. The engine maps the reason
+  to the `not_allowed` or `too_large` drop counter. `RejectSink` is not called when the event
+  reaches `Sink`, whatever `Sink` returns.
+- **Contract values.** The limits (`MaxEventNames`, `MaxDataKeys`, `MaxNameLength`,
+  `MaxKeyLength`, `MaxTokenLength`, `MaxDataBytes` = 512, `MaxEventBytes` = 1024,
+  `DefaultEventEnvelopeBytes`, `CustomEventData.MaxSlots`) are ADR limits that the engine and
+  the customer must agree on, not rules a customer replaces. Like every value under
+  `EngineHooks/` they are static get-only properties, never `const`
+  (`EngineHooksTests.EngineHooks_DeclareNoConst`), so the baseline holds their signatures,
+  not their values. The values are fixed by the engine-owned bodies and by
+  `AnalyticsHooksTests`. The engine does not trust them: in a customer build
+  `AnalyticsHooks.cs` is customer source, so `AnalyticsHookBinding` holds the ADR 0004
+  section 3 values as its own `const`s (8 slots, 32 names, 32 keys, name 32, key 24,
+  token 32, data 512 bytes, event 1024 bytes) and `Install` refuses when any SGL property
+  differs.
+- **Engine side.** `GameServer/Analytics/AnalyticsHookBinding.cs` is the only engine file
+  that references these types. `Install(sink, rejectSink, envelopeBytes, errors, out names,
+  out keys)` compares every SGL limit property with the engine constant (one error line per
+  mismatch), runs `ValidateDeclarations` once, checks the envelope reserve against the
+  engine's 1024-byte event limit, and only when all pass sets `EventEnvelopeBytes`, then
+  `RejectSink`, then `Sink`; on failure it sets nothing and keeps the earlier error lines.
+  `Uninstall()` clears the sink and the reject sink and restores the default reserve. Its
+  allocation-free readers (`Count`, `Overflowed`, `GetKey`, `GetKind`, `GetInteger`,
+  `GetNumber`, `GetBoolean`, `GetToken`) and its wrappers of `Validate`,
+  `DataBytesUpperBound` and `IsValidToken` are what the custom-event emitter uses. It also
+  forwards the members the template docs call frozen for customers (`Emit`, the four
+  `CustomEventData.Add*` methods, `IsValidName`, `IsValidKey`, `IsAllowedName`,
+  `IsAllowedKey`) and reads `MaxNameLength`, `MaxKeyLength` and `MaxTokenLength` in the
+  limit check, so every public `AnalyticsHooks` and `CustomEventData` member is in the
+  baseline and the stub gate checks it. The binding is not wired into `Program.cs` yet
+  (task F2 of plan s10-analytics-export).
+- **What F2 must do in engine code.** SGL `Validate`, `IsValidName`, `IsValidKey` and
+  `IsValidToken` are customer source in a customer build, so they are a first filter only.
+  The F2 emitter must apply the limits again with engine code before `XADD`: the name, key
+  and token patterns and lengths, and the real serialized byte count of the data object and
+  of the whole event against the binding constants. It must also size `EventEnvelopeBytes`
+  from the real envelope it writes (the `game_id` and the framing): with the SGL default of
+  320 bytes, `EventTooLarge` can never happen (320 + 32 + 512 is below 1024).
+- **No simulation effect.** `Emit` changes no simulation state, so the golden vectors do not
+  change.
 
 **How a customer replaces a rule.** Edit the hook body, or the rule member it delegates
 to. Do not rename a hook, change its parameters or `in` modifiers, or remove it: the
@@ -228,7 +302,7 @@ under `Shared.GameLogic/` or `GameServer/` is written.
 
   Regenerate the baseline first, and run this separately. The proof reads the committed
   baseline, and a concurrent regeneration in the same run can leave it reading the old one.
-- **Result today: FEASIBLE.** 0 stub errors, 0 engine errors, 0 of 526 engine references
+- **Result today: FEASIBLE.** 0 stub errors, 0 engine errors, 0 of 573 engine references
   absent from the stub. Proof that the gate can fail: the `TuningHooks.AttackRange` call in
   `GameServer/Input/InputHandler.cs` was reverted to `GameConstants.AttackRange` for one
   run. The gate failed with
@@ -249,6 +323,14 @@ The hooks are an additive change: no SGL member was removed or changed signature
 - **Engine contract version 0.1 -> 0.2** (`tools/sgl-template/engine-contract-version`),
   a MINOR bump because the contract only grew: 26 baseline lines for the hooks (4 types,
   22 members) and 1 for `DefaultTickRate`, which moved from (c) to (a). Removing or changing a baseline line is a MAJOR bump.
+- **Engine contract version 0.2 -> 0.3** (ADR-36): MINOR, additive. `CommandHooks`,
+  `CommandContext`, `CommandReply`, `CommandOutcome` and the `GameplayOpcodes` range members
+  are new; no baseline line is removed or changed. The custom field schema (`CustomField*`
+  types, `ContentDatabase.CustomFields`, the additive `ContentDatabase` constructor and
+  `ContentHooks.ValidateCustomFields`) ships in the same release and adds no further bump.
+  The custom field loader also stopped calling the 5-argument `ContentDatabase` constructor,
+  so its baseline line is gone. That narrows what the engine needs and breaks no SGL that
+  still has the constructor, so it is not a MAJOR change.
 - **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
   (`SglIdentity.Id`) changes with the new files, so a server built from these sources
   refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.
@@ -257,11 +339,43 @@ The hooks are an additive change: no SGL member was removed or changed signature
   contract version does not change, because the engine does not reference them.
   `SglIdentity.Id` changed with the new files. A server built from this version therefore
   refuses clients pinned to sgl-v0.11.0 with `sgl_version_mismatch` until the client pin moves.
+- `CommandHooks`, the customer opcode ranges, `Gameplay/CustomerCommand/` and
+  `Content/CustomFields/` (ADR-36) ship in sgl-v0.13.0 (`SglIdentity.Version` is 0.13.0), with
+  engine contract 0.3. `SglIdentity.Id` changed with the new files, so a server built from
+  this version refuses clients pinned to sgl-v0.12.0 with `sgl_version_mismatch` until the
+  client pin moves. The tag is the sgl-release human gate.
+- **Engine contract version 0.3 -> 0.4** for `AnalyticsHooks`, a MINOR bump on top of the
+  0.3 `CommandHooks` surface above, because the contract only grew: against develop's 0.3
+  baseline 62 signatures were added and none was removed or changed (598 -> 660). All 62
+  are in `Shared.GameLogic.EngineHooks`:
+  7 types (`AnalyticsHooks`, `CustomEventData`, `AnalyticsSink`, `AnalyticsRejectSink`,
+  `AnalyticsEmitResult`, `AnalyticsRejectReason`, `CustomEventValueKind`), 19 methods
+  (`Emit`, `Validate`, `ValidateDeclarations`, `DataBytesUpperBound`, `IsValidName`,
+  `IsValidKey`, `IsValidToken`, `IsAllowedName`, `IsAllowedKey`, the four
+  `CustomEventData.Add*` and the six `CustomEventData.Get*`), 16 properties (the nine
+  limits `MaxEventNames`, `MaxDataKeys`, `MaxNameLength`, `MaxKeyLength`, `MaxTokenLength`,
+  `MaxDataBytes`, `MaxEventBytes`, `DefaultEventEnvelopeBytes` and `CustomEventData.MaxSlots`,
+  then `AllowedEventNames`, `AllowedDataKeys`, `Sink`, `RejectSink`, `EventEnvelopeBytes`,
+  `CustomEventData.Count` and `Overflowed`) and 20 enum values; no const. Every public
+  `AnalyticsHooks` and `CustomEventData` member is in the baseline: the members only
+  customers call (`Emit`, `Add*`, the name and key checks, the length limits) are referenced
+  through `AnalyticsHookBinding`.
+  `classification.tsv` needs no new rule: the `Shared.GameLogic.EngineHooks` namespace rule
+  already classes them (a). An SGL that declares engine contract 0.4 does not load on a 0.3
+  engine; a 0.4 engine still loads 0.1, 0.2 and 0.3 SGLs.
+- **Shared.GameLogic package 0.13.0 -> 0.14.0** (new public API; sgl-v0.14.0 is the
+  sgl-release human gate), on top of develop's sgl-v0.13.0 above. Before the develop merge the
+  analytics release used 0.13.0; that number now belongs to the `CommandHooks` release. ADR
+  0004 says 0.10.0 -> 0.11.0; that text predates the 0.11.0 to 0.13.0 releases and is
+  outdated. `SglIdentity.Id` changed with the new file, so a server built from this version
+  refuses clients pinned to sgl-v0.13.0 with `sgl_version_mismatch` until the client pin moves.
 - The wire `protocol_version` and `wire.proto` do not change.
 
 Decision record:
 [ADR-35](../../docs/ARCHITECTURE-DECISIONS.md#adr-35--the-engine-reaches-game-rules-only-through-static-engine-hooks-and-a-stub-gate-proves-it)
-in `backend/docs/ARCHITECTURE-DECISIONS.md`.
+in `backend/docs/ARCHITECTURE-DECISIONS.md`. Customer commands (`CommandHooks`, the opcode ranges,
+engine contract 0.3): ADR-36 in the same file. Custom events (`AnalyticsHooks`, engine
+contract 0.4): ADR 0004.
 
 ## Limitations
 
@@ -286,18 +400,18 @@ in `backend/docs/ARCHITECTURE-DECISIONS.md`.
 <!-- Generated by GameServer.Tests/Contract (ContractInventoryTests). Do not edit by hand.
      Regenerate: SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract" -->
 
-Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic types and members are referenced by the engine; 26 more are shape-only members of referenced class (a) structs and enums. The baseline holds 548 class (a) signatures.
+Compiled 159 GameServer source files with zero errors. 632 Shared.GameLogic types and members are referenced by the engine; 32 more are shape-only members of referenced class (a) structs and enums. The baseline holds 660 class (a) signatures.
 
 | Namespace | Referenced | (a) | (b) | (c) | (g) | Shape-only | Baseline lines |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `Shared.GameLogic` | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | `Shared.GameLogic.Components` | 93 | 92 | 1 | 0 | 0 | 7 | 99 |
-| `Shared.GameLogic.Content` | 182 | 182 | 0 | 0 | 0 | 1 | 183 |
-| `Shared.GameLogic.EngineHooks` | 26 | 26 | 0 | 0 | 0 | 0 | 26 |
-| `Shared.GameLogic.Gameplay` | 106 | 106 | 0 | 0 | 0 | 0 | 106 |
+| `Shared.GameLogic.Content` | 207 | 207 | 0 | 0 | 0 | 6 | 213 |
+| `Shared.GameLogic.EngineHooks` | 93 | 93 | 0 | 0 | 0 | 1 | 94 |
+| `Shared.GameLogic.Gameplay` | 120 | 120 | 0 | 0 | 0 | 0 | 120 |
 | `Shared.GameLogic.Systems` | 93 | 93 | 0 | 0 | 0 | 9 | 102 |
 | `Shared.GameLogic.World` | 23 | 23 | 0 | 0 | 0 | 9 | 32 |
-| **Total** | 526 | 522 | 1 | 0 | 3 | 26 | 548 |
+| **Total** | 632 | 628 | 1 | 0 | 3 | 32 | 660 |
 
 ### `Shared.GameLogic`
 
@@ -412,7 +526,7 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type struct Shared.GameLogic.Components.StatValueData : public readonly implements System.IEquatable<Shared.GameLogic.Components.StatValueData>` | 3 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `type struct Shared.GameLogic.Components.StatusEffectData : public readonly implements System.IEquatable<Shared.GameLogic.Components.StatusEffectData>` | 2 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `type struct Shared.GameLogic.Components.Vec2 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec2>` | 24 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
-| `type struct Shared.GameLogic.Components.Vec3 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec3>` | 10 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
+| `type struct Shared.GameLogic.Components.Vec3 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec3>` | 11 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 
 93 referenced: (a) 92, (b) 1, (c) 0, (g) 0; 7 shape-only.
 
@@ -420,12 +534,14 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 
 | Signature | Engine files | Class | Reason |
 |---|---:|:---:|---|
+| `const Shared.GameLogic.Content.CustomFieldCodes.CF301 : public string = "CF301"` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `const Shared.GameLogic.Content.CustomFieldCodes.SchemaFileName : public string = "custom-fields.json"` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `const Shared.GameLogic.Content.EconomyCatalog.SchemaV1 : public string = "cuvara.economy-catalog/1"` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `ctor Shared.GameLogic.Content.AbilityDefinition(uint, string, Shared.GameLogic.Content.AbilityDelivery, System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.EffectSpec>, float, float, int, Shared.GameLogic.Content.ProjectileSpec) : public` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `ctor Shared.GameLogic.Content.AbilityDefinition(uint, string, Shared.GameLogic.Content.AbilityTargeting, Shared.GameLogic.Content.AbilityEffect, float, float, int, int) : public` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `ctor Shared.GameLogic.Content.AssetRef(string, string, int, int) : public` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `ctor Shared.GameLogic.Content.BundleDefinition(string, Shared.GameLogic.Content.LocalizedText, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry>) : public` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
-| `ctor Shared.GameLogic.Content.ContentDatabase(System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ItemDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.AbilityDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatusDefinition>, string) : public` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `ctor Shared.GameLogic.Content.ContentDatabase(System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ItemDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.AbilityDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatusDefinition>, Shared.GameLogic.Content.CustomFieldTable, string) : public` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `ctor Shared.GameLogic.Content.CurrencyDefinition(string, Shared.GameLogic.Content.LocalizedText, Shared.GameLogic.Content.CurrencyHolder, Shared.GameLogic.Content.CurrencyKind, long = 0, Shared.GameLogic.Content.AssetRef = null, bool = false, bool = false, Shared.GameLogic.Content.LocalizedText = null) : public` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `ctor Shared.GameLogic.Content.EconomyCatalog(string, string, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.CurrencyDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ItemDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.RewardTableDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.LootTableDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.VendorDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.OfferDefinition> = null, Shared.GameLogic.Content.LevelCurve = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.BundleDefinition> = null) : public` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `ctor Shared.GameLogic.Content.ItemDefinition(string, Shared.GameLogic.Content.LocalizedText, Shared.GameLogic.Content.ItemSlot, Shared.GameLogic.Content.ItemRarity, int, int, int, int, string, Shared.GameLogic.Content.LocalizedText = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry> = null, Shared.GameLogic.Content.AssetRef = null, string = null, Shared.GameLogic.Content.ItemUseEffect = null, bool = false) : public` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
@@ -465,6 +581,16 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `enumvalue Shared.GameLogic.Content.CurrencyKind.Premium : int = 1` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `enumvalue Shared.GameLogic.Content.CurrencyKind.Progression : int = 2` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `enumvalue Shared.GameLogic.Content.CurrencyKind.Soft : int = 0` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTarget.Ability : int = 2` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTarget.Item : int = 1` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTarget.Stat : int = 3` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTarget.Status : int = 4` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTargets.Ability : int = 2` | shape | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTargets.All : int = 15` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTargets.Item : int = 1` | shape | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTargets.None : int = 0` | shape | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTargets.Stat : int = 4` | shape | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `enumvalue Shared.GameLogic.Content.CustomFieldTargets.Status : int = 8` | shape | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `enumvalue Shared.GameLogic.Content.EffectKind.ApplyStatus : int = 2` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `enumvalue Shared.GameLogic.Content.EffectKind.Damage : int = 0` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `enumvalue Shared.GameLogic.Content.EffectKind.Heal : int = 1` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
@@ -495,6 +621,16 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `method Shared.GameLogic.Content.ContentDatabase.TryGetAbility(uint, out Shared.GameLogic.Content.AbilityDefinition) : public bool` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.ContentDatabase.TryGetItem(string, out Shared.GameLogic.Content.ItemDefinition) : public bool` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.ContentDatabase.TryGetStatus(uint, out Shared.GameLogic.Content.StatusDefinition) : public bool` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomFieldEntry.ForEntry(Shared.GameLogic.Content.CustomFieldTarget, string, int, uint, Shared.GameLogic.Content.CustomJsonValue) : public static Shared.GameLogic.Content.CustomFieldEntry` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomFieldEntry.ForItem(string, int, string, Shared.GameLogic.Content.CustomJsonValue) : public static Shared.GameLogic.Content.CustomFieldEntry` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomFieldError.ToString() : public override readonly string` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomFieldTable.TryCreate(Shared.GameLogic.Content.CustomJsonValue, System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.CustomFieldEntry>, Shared.GameLogic.Content.CustomFieldTargets, System.Collections.Generic.List<Shared.GameLogic.Content.CustomFieldError>, out Shared.GameLogic.Content.CustomFieldTable) : public static bool` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomJsonValue.Array(System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.CustomJsonValue>) : public static Shared.GameLogic.Content.CustomJsonValue` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomJsonValue.Bool(bool) : public static Shared.GameLogic.Content.CustomJsonValue` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomJsonValue.Null() : public static Shared.GameLogic.Content.CustomJsonValue` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomJsonValue.Number(string) : public static Shared.GameLogic.Content.CustomJsonValue` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomJsonValue.Object(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, Shared.GameLogic.Content.CustomJsonValue>>) : public static Shared.GameLogic.Content.CustomJsonValue` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `method Shared.GameLogic.Content.CustomJsonValue.String(string) : public static Shared.GameLogic.Content.CustomJsonValue` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EconomyCatalog.RewardTableFor(string) : public Shared.GameLogic.Content.RewardTableDefinition` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EconomyCatalog.TryGetCurrency(string, out Shared.GameLogic.Content.CurrencyDefinition) : public bool` | 3 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EconomyCatalog.TryGetItem(string, out Shared.GameLogic.Content.ItemDefinition) : public bool` | 5 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
@@ -510,7 +646,8 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `property Shared.GameLogic.Content.AbilityDefinition.Radius : public float { get; }` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `property Shared.GameLogic.Content.ContentDatabase.Abilities : public System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.AbilityDefinition> { get; }` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `property Shared.GameLogic.Content.ContentDatabase.AbilityCount : public int { get; }` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
-| `property Shared.GameLogic.Content.ContentDatabase.Empty : public static Shared.GameLogic.Content.ContentDatabase { get; }` | 4 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `property Shared.GameLogic.Content.ContentDatabase.CustomFields : public Shared.GameLogic.Content.CustomFieldTable { get; }` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `property Shared.GameLogic.Content.ContentDatabase.Empty : public static Shared.GameLogic.Content.ContentDatabase { get; }` | 5 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `property Shared.GameLogic.Content.ContentDatabase.Hash : public string { get; }` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `property Shared.GameLogic.Content.ContentDatabase.ItemCount : public int { get; }` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `property Shared.GameLogic.Content.ContentDatabase.Items : public System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ItemDefinition> { get; }` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
@@ -571,8 +708,12 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type class Shared.GameLogic.Content.AbilityDefinition : public sealed` | 6 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.AssetRef : public sealed` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.BundleDefinition : public sealed` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
-| `type class Shared.GameLogic.Content.ContentDatabase : public sealed` | 9 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type class Shared.GameLogic.Content.ContentDatabase : public sealed` | 10 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.CurrencyDefinition : public sealed` | 4 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type class Shared.GameLogic.Content.CustomFieldCodes : public static` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type class Shared.GameLogic.Content.CustomFieldEntry : public sealed` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type class Shared.GameLogic.Content.CustomFieldTable : public sealed` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type class Shared.GameLogic.Content.CustomJsonValue : public sealed` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.EconomyCatalog : public sealed` | 8 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.ItemDefinition : public sealed` | 8 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.ItemUseEffect : public sealed` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
@@ -593,34 +734,81 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type enum Shared.GameLogic.Content.CrowdControl : public underlying int` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.CurrencyHolder : public underlying int` | 4 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.CurrencyKind : public underlying int` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type enum Shared.GameLogic.Content.CustomFieldTarget : public underlying int` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type enum Shared.GameLogic.Content.CustomFieldTargets : public underlying int` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.EffectKind : public underlying int` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.ItemRarity : public underlying int` | 3 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.ItemSlot : public underlying int` | 4 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.ItemUseEffectType : public underlying int` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.PeriodicKind : public underlying int` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type enum Shared.GameLogic.Content.StatModifierTarget : public underlying int` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
+| `type struct Shared.GameLogic.Content.CustomFieldError : public readonly` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type struct Shared.GameLogic.Content.EffectSpec : public readonly implements System.IEquatable<Shared.GameLogic.Content.EffectSpec>` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type struct Shared.GameLogic.Content.PeriodicSpec : public readonly` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type struct Shared.GameLogic.Content.ProjectileSpec : public readonly` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type struct Shared.GameLogic.Content.StatModifier : public readonly` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 
-182 referenced: (a) 182, (b) 0, (c) 0, (g) 0; 1 shape-only.
+207 referenced: (a) 207, (b) 0, (c) 0, (g) 0; 6 shape-only.
 
 ### `Shared.GameLogic.EngineHooks`
 
 | Signature | Engine files | Class | Reason |
 |---|---:|:---:|---|
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.Accepted : byte = 0` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.NoSink : byte = 1` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.RateLimited : byte = 3` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.Rejected : byte = 2` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.DataTooLarge : byte = 9` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.DuplicateKey : byte = 6` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.EntityInvalid : byte = 11` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.EventTooLarge : byte = 10` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.KeyInvalid : byte = 4` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.KeyNotAllowed : byte = 5` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.NameInvalid : byte = 1` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.NameNotAllowed : byte = 2` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.None : byte = 0` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.NumberNotFinite : byte = 7` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.TokenInvalid : byte = 8` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.TooManyKeys : byte = 3` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Boolean : byte = 2` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Integer : byte = 0` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Number : byte = 1` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.CustomEventValueKind.Token : byte = 3` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.DataBytesUpperBound(in Shared.GameLogic.EngineHooks.CustomEventData) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.Emit(string, string, in Shared.GameLogic.EngineHooks.CustomEventData) : public static Shared.GameLogic.EngineHooks.AnalyticsEmitResult` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsAllowedKey(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsAllowedName(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsValidKey(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsValidName(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.IsValidToken(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.Validate(string, in Shared.GameLogic.EngineHooks.CustomEventData) : public static Shared.GameLogic.EngineHooks.AnalyticsRejectReason` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.AnalyticsHooks.ValidateDeclarations(System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectHeal(in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.ClampHeal(int, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.CombatHooks.ClampRewind(ulong, ulong, float, int, int, out ulong, out float) : public static void` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CommandHooks.Handle(uint, System.ReadOnlySpan<byte>, in Shared.GameLogic.Gameplay.CommandContext, ref Shared.GameLogic.Gameplay.CommandReply) : public static Shared.GameLogic.Gameplay.CommandOutcome` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CommandHooks.IsRegistered(uint) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CommandHooks.RateClass(uint) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CommandHooks.RateLimit(int, out int, out int) : public static void` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.IsValidId(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.LevelFor(Shared.GameLogic.Content.LevelCurve, long, int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.Validate(Shared.GameLogic.Content.ContentDatabase, System.Collections.Generic.List<string>) : public static bool` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateCatalog(Shared.GameLogic.Content.EconomyCatalog, System.Collections.Generic.List<string>) : public static bool` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateCustomFields(Shared.GameLogic.Content.CustomFieldTable, System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateMapGeometry(string, Shared.GameLogic.World.MapGeometry, System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateVendorPoints(System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorPoint>, System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.AddBoolean(string, bool) : public bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.AddInteger(string, long) : public bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.AddNumber(string, double) : public bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.AddToken(string, string) : public bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetBoolean(int) : public readonly bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetInteger(int) : public readonly long` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetKey(int) : public readonly string` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetKind(int) : public readonly Shared.GameLogic.EngineHooks.CustomEventValueKind` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetNumber(int) : public readonly double` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CustomEventData.GetToken(int) : public readonly string` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveAttack(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveDefense(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveMaxHp(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
@@ -628,39 +816,67 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveStat(Shared.GameLogic.Systems.StatusSet, uint, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.TuningHooks.AttackCooldownTicks(int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `method Shared.GameLogic.EngineHooks.TuningHooks.MaxBankedMovementTicks(int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.AllowedDataKeys : public static System.Collections.Generic.IReadOnlyList<string> { get; }` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.AllowedEventNames : public static System.Collections.Generic.IReadOnlyList<string> { get; }` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.DefaultEventEnvelopeBytes : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.EventEnvelopeBytes : public static int { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataBytes : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataKeys : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventBytes : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventNames : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxKeyLength : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxNameLength : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxTokenLength : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.RejectSink : public static Shared.GameLogic.EngineHooks.AnalyticsRejectSink { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.Sink : public static Shared.GameLogic.EngineHooks.AnalyticsSink { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.CombatHooks.MaxRewindMs : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.CustomEventData.Count : public int { readonly get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.CustomEventData.MaxSlots : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.CustomEventData.Overflowed : public bool { readonly get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.StatusHooks.DefaultCapacity : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.TuningHooks.AttackRange : public static float { get; }` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.TuningHooks.InputDeadzoneSq : public static float { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type class Shared.GameLogic.EngineHooks.AnalyticsHooks : public static` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.CombatHooks : public static` | 4 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type class Shared.GameLogic.EngineHooks.CommandHooks : public static` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.ContentHooks : public static` | 6 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.StatusHooks : public static` | 5 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.TuningHooks : public static` | 4 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type delegate Shared.GameLogic.EngineHooks.AnalyticsRejectSink : public invoke void(string, string, Shared.GameLogic.EngineHooks.AnalyticsRejectReason)` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type delegate Shared.GameLogic.EngineHooks.AnalyticsSink : public invoke Shared.GameLogic.EngineHooks.AnalyticsEmitResult(string, string, in Shared.GameLogic.EngineHooks.CustomEventData)` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type enum Shared.GameLogic.EngineHooks.AnalyticsEmitResult : public underlying byte` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type enum Shared.GameLogic.EngineHooks.AnalyticsRejectReason : public underlying byte` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type enum Shared.GameLogic.EngineHooks.CustomEventValueKind : public underlying byte` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type struct Shared.GameLogic.EngineHooks.CustomEventData : public` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 
-26 referenced: (a) 26, (b) 0, (c) 0, (g) 0; 0 shape-only.
+93 referenced: (a) 93, (b) 0, (c) 0, (g) 0; 1 shape-only.
 
 ### `Shared.GameLogic.Gameplay`
 
 | Signature | Engine files | Class | Reason |
 |---|---:|:---:|---|
-| `const Shared.GameLogic.Gameplay.GameplayErrors.CapExceeded : public string = "cap_exceeded"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.InsufficientBalance : public string = "insufficient_balance"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.InvalidPayload : public string = "invalid_payload"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.InventoryFull : public string = "inventory_full"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.LevelTooLow : public string = "level_too_low"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.NotForSale : public string = "not_for_sale"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.NotFound : public string = "not_found"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.NotOwner : public string = "not_owner"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.OutOfRange : public string = "out_of_range"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.RateLimited : public string = "rate_limited"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.SlotMismatch : public string = "slot_mismatch"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.Unavailable : public string = "unavailable"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `const Shared.GameLogic.Gameplay.GameplayErrors.UnknownOpcode : public string = "unknown_opcode"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.CapExceeded : public string = "cap_exceeded"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.InsufficientBalance : public string = "insufficient_balance"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.InvalidPayload : public string = "invalid_payload"` | 3 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.InventoryFull : public string = "inventory_full"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.LevelTooLow : public string = "level_too_low"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.NotForSale : public string = "not_for_sale"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.NotFound : public string = "not_found"` | 3 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.NotOwner : public string = "not_owner"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.OutOfRange : public string = "out_of_range"` | 3 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.RateLimited : public string = "rate_limited"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.SlotMismatch : public string = "slot_mismatch"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.Unavailable : public string = "unavailable"` | 3 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayErrors.UnknownOpcode : public string = "unknown_opcode"` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.Buy : public uint = 7` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.CatalogVersionChanged : public uint = 102` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.Equip : public uint = 3` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayOpcodes.FirstCustomerPush : public uint = 2000` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayOpcodes.FirstCustomerRequest : public uint = 1000` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.Inventory : public uint = 1` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.InventoryChanged : public uint = 100` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayOpcodes.LastCustomerPush : public uint = 2999` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `const Shared.GameLogic.Gameplay.GameplayOpcodes.LastCustomerRequest : public uint = 1999` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.Pickup : public uint = 2` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.ResourcesChanged : public uint = 101` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `const Shared.GameLogic.Gameplay.GameplayOpcodes.Sell : public uint = 8` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
@@ -671,6 +887,8 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `const Shared.GameLogic.Gameplay.ItemContainers.Equipped : public string = "equipped"` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `ctor Shared.GameLogic.Gameplay.Balance() : public` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `ctor Shared.GameLogic.Gameplay.CatalogVersionChanged() : public` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `ctor Shared.GameLogic.Gameplay.CommandContext(string, string, uint, bool, Shared.GameLogic.Components.Vec3, Shared.GameLogic.Content.ContentDatabase, System.Span<byte>) : public` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `ctor Shared.GameLogic.Gameplay.CommandReply(System.Span<byte>, System.Span<byte>, int) : public` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `ctor Shared.GameLogic.Gameplay.InventoryChanged() : public` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `ctor Shared.GameLogic.Gameplay.InventoryView() : public` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `ctor Shared.GameLogic.Gameplay.ItemStack() : public` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
@@ -680,6 +898,7 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `ctor Shared.GameLogic.Gameplay.ShopView() : public` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `method Shared.GameLogic.Gameplay.BuyRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.BuyRequest) : public static bool` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `method Shared.GameLogic.Gameplay.CatalogVersionChanged.ToByteArray() : public byte[]` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `method Shared.GameLogic.Gameplay.CommandReply.TryGetPush(int, out uint, out System.ReadOnlySpan<byte>) : public bool` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `method Shared.GameLogic.Gameplay.EquipRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.EquipRequest) : public static bool` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `method Shared.GameLogic.Gameplay.GameplayOpcodes.IsKnownRequest(uint) : public static bool` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `method Shared.GameLogic.Gameplay.InventoryChanged.ToByteArray() : public byte[]` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
@@ -699,6 +918,10 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `property Shared.GameLogic.Gameplay.BuyRequest.VendorId : public string { get; set; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `property Shared.GameLogic.Gameplay.CatalogVersionChanged.ContentHash : public string { get; set; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `property Shared.GameLogic.Gameplay.CatalogVersionChanged.Version : public ulong { get; set; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `property Shared.GameLogic.Gameplay.CommandOutcome.Error : public string { get; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `property Shared.GameLogic.Gameplay.CommandOutcome.IsOk : public bool { get; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `property Shared.GameLogic.Gameplay.CommandReply.PushCount : public int { get; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `property Shared.GameLogic.Gameplay.CommandReply.ResponseLength : public int { readonly get; set; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `property Shared.GameLogic.Gameplay.EquipRequest.InstanceId : public string { get; set; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `property Shared.GameLogic.Gameplay.EquipRequest.Slot : public string { get; set; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `property Shared.GameLogic.Gameplay.InventoryChanged.View : public Shared.GameLogic.Gameplay.InventoryView { get; set; }` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
@@ -733,8 +956,8 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type class Shared.GameLogic.Gameplay.BuyRequest : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.CatalogVersionChanged : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.EquipRequest : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `type class Shared.GameLogic.Gameplay.GameplayErrors : public static` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
-| `type class Shared.GameLogic.Gameplay.GameplayOpcodes : public static` | 3 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `type class Shared.GameLogic.Gameplay.GameplayErrors : public static` | 3 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `type class Shared.GameLogic.Gameplay.GameplayOpcodes : public static` | 5 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.InventoryChanged : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.InventoryRequest : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.InventoryView : public sealed` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
@@ -749,8 +972,11 @@ Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type class Shared.GameLogic.Gameplay.ShopView : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.UnequipRequest : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.UseItemRequest : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `type struct Shared.GameLogic.Gameplay.CommandContext : public readonly ref` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `type struct Shared.GameLogic.Gameplay.CommandOutcome : public readonly` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
+| `type struct Shared.GameLogic.Gameplay.CommandReply : public ref` | 2 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 
-106 referenced: (a) 106, (b) 0, (c) 0, (g) 0; 0 shape-only.
+120 referenced: (a) 120, (b) 0, (c) 0, (g) 0; 0 shape-only.
 
 ### `Shared.GameLogic.Systems`
 

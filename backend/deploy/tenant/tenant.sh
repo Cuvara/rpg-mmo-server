@@ -13,6 +13,7 @@ Usage: tenant.sh provision <id> [--tier starter|standard] [--apply] [--reuse-sec
        tenant.sh list [--json]
        tenant.sh status <id> [--json]
        tenant.sh logs <id> --since <RFC3339|unix> [--until <RFC3339|unix>] [--service <name>] [--max-lines N] [--max-bytes N] [--json]
+       tenant.sh read-analytics-events <id> <after> <count>
        tenant.sh start <id> [--apply] [--build-plugin]
        tenant.sh stop <id> [--apply]
        tenant.sh deploy <id> --image <ref> [--apply]
@@ -22,6 +23,7 @@ Usage: tenant.sh provision <id> [--tier starter|standard] [--apply] [--reuse-sec
        tenant.sh history <id> [--json]
        tenant.sh secrets-migrate (<id> | --all) [--apply]
        tenant.sh rotate <id> <class> [--apply] [--client-release]
+       tenant.sh check [--json]
 TLS is on and sealed transport is required by default; --no-tls and --no-sealed are for local tests only.
 USAGE
     exit 2
@@ -133,6 +135,86 @@ list_tenants() {
     if [[ $JSON == 1 ]]; then printf ']}\n'; fi
 }
 
+WATCH_START_COMMAND='docker compose --profile monitoring --profile tenant-watch up -d'
+
+# Host readiness: a host with at least one registered tenant must run the
+# platform tenant-watch container, or a tenant outage pages nobody (drill
+# 2026-12-15-alert-webhook-coverage.md, gap 2). Read only. Needs tenant_setup.
+# Sets CHECK_TENANTS, CHECK_WATCH_RUNNING (true|false), CHECK_READY (true|false),
+# CHECK_REASON and CHECK_DOCKER_OK (true|false).
+# The registry holds live tenants only: deprovision moves a tenant out of it
+# (retired) and purge removes its state, so every tenant-* row counts.
+tenant_watch_ready_eval() {
+    local row env name out='' state
+    CHECK_TENANTS=0 CHECK_WATCH_RUNNING=false CHECK_READY=false CHECK_REASON='' CHECK_DOCKER_OK=true
+    if [[ -f $REGISTRY ]]; then
+        while IFS= read -r row || [[ -n $row ]]; do
+            row=${row%$'\r'}
+            env=${row%%$'\t'*}
+            [[ $env == tenant-* ]] || continue
+            CHECK_TENANTS=$((CHECK_TENANTS+1))
+        done < "$REGISTRY"
+    fi
+    name=${COMPOSE_NAME_PREFIX:-rpg}-tenant-watch
+    if ! command -v docker >/dev/null 2>&1; then
+        CHECK_DOCKER_OK=false
+    else
+        state=0
+        if command -v timeout >/dev/null 2>&1; then
+            out=$(timeout 15 docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null) || state=$?
+        else
+            out=$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null) || state=$?
+        fi
+        out=${out%$'\r'}
+        [[ $state != 0 || $out != true ]] || CHECK_WATCH_RUNNING=true
+        # Exit 1 is "no such container"; anything else means Docker itself failed.
+        [[ $state == 0 || $state == 1 ]] || CHECK_DOCKER_OK=false
+    fi
+    if ((CHECK_TENANTS == 0)); then
+        CHECK_READY=true
+        CHECK_REASON='no registered tenants; tenant watch not required'
+    elif [[ $CHECK_WATCH_RUNNING == true ]]; then
+        CHECK_READY=true
+        CHECK_REASON="tenant watch running, $CHECK_TENANTS registered tenant(s)"
+    elif [[ $CHECK_DOCKER_OK == false ]]; then
+        CHECK_REASON="tenant watch is not running on a host with $CHECK_TENANTS registered tenant(s); Docker is unavailable, so $name cannot be inspected"
+    else
+        CHECK_REASON="tenant watch is not running on a host with $CHECK_TENANTS registered tenant(s)"
+    fi
+}
+
+# tenant.sh check [--json]: exit 0 when ready, 1 when not.
+tenant_check() {
+    tenant_watch_ready_eval
+    if [[ $JSON == 1 ]]; then
+        printf '{"ready":%s,"registered_tenants":%d,"tenant_watch_running":%s,"reason":' "$CHECK_READY" "$CHECK_TENANTS" "$CHECK_WATCH_RUNNING"
+        json_string "$CHECK_REASON"
+        printf '}\n'
+    elif [[ $CHECK_READY == true ]]; then
+        printf 'Host: READY (%s)\n' "$CHECK_REASON"
+    else
+        printf 'Host: NOT READY: tenant watch is not running on a host with %d registered tenant(s). Start it: %s (PILOT-ONBOARDING.md step 3.8)\n' "$CHECK_TENANTS" "$WATCH_START_COMMAND" >&2
+        if [[ $CHECK_DOCKER_OK == false ]]; then printf 'Detail: Docker is unavailable, so the tenant-watch container cannot be inspected.\n' >&2; fi
+    fi
+    [[ $CHECK_READY == true ]]
+}
+
+# After a successful provision/start --apply: warn loudly, never change the
+# exit status (the mutating action already succeeded). Always returns 0.
+tenant_watch_warn() {
+    tenant_watch_ready_eval
+    [[ $CHECK_READY == false ]] || return 0
+    {
+        printf 'WARNING: ==============================================================\n'
+        printf 'WARNING: HOST NOT READY: tenant watch is not running on a host with %d registered tenant(s).\n' "$CHECK_TENANTS"
+        printf 'WARNING: Without it a tenant outage raises no alert.\n'
+        printf 'WARNING: Start it: %s (PILOT-ONBOARDING.md step 3.8)\n' "$WATCH_START_COMMAND"
+        printf 'WARNING: Verify with: tenant.sh check\n'
+        printf 'WARNING: ==============================================================\n'
+    } >&2
+    return 0
+}
+
 tenant_status() {
     local output line service state health rest first=1 total=0 running=0 summary
     local tls=off tls_dir fingerprint='' public_host='' scheme=http i watched=false watch=off
@@ -212,7 +294,22 @@ tenant_status() {
 VERB=$1
 shift
 case "$VERB" in
-    provision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/provision-tenant.sh" "$@" ;;
+    provision)
+        # Not exec: after a successful --apply the host readiness is checked and
+        # a WARNING is printed when the tenant watch is not running. The exit
+        # status of provision-tenant.sh is returned unchanged.
+        rc=0
+        bash "$(dirname -- "${BASH_SOURCE[0]}")/provision-tenant.sh" "$@" || rc=$?
+        if ((rc == 0)); then
+            for arg in "$@"; do
+                if [[ $arg == --apply ]]; then
+                    # Own subshell: tenant_setup installs traps and may exit.
+                    ( tenant_setup listing; tenant_watch_warn ) || true
+                    break
+                fi
+            done
+        fi
+        exit "$rc" ;;
     deprovision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deprovision-tenant.sh" "$@" ;;
     deploy) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-tenant.sh" "$@" ;;
     export) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/export-tenant.sh" "$@" ;;
@@ -221,19 +318,20 @@ case "$VERB" in
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
     tier) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/tier-tenant.sh" "$@" ;;
     logs) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/logs-tenant.sh" "$@" ;;
+    read-analytics-events) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/analytics-tenant.sh" "$@" ;;
     secrets-migrate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/secrets-migrate.sh" "$@" ;;
     rotate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/rotate-tenant.sh" "$@" ;;
-    list|status|start|stop|history) ;;
+    list|status|start|stop|history|check) ;;
     *) usage ;;
 esac
 JSON=0 APPLY=0 BUILD_PLUGIN=0 ID=''
 for arg in "$@"; do
     case "$arg" in
-        --json) [[ $VERB == list || $VERB == status || $VERB == history ]] || usage; JSON=1 ;;
+        --json) [[ $VERB == list || $VERB == status || $VERB == history || $VERB == check ]] || usage; JSON=1 ;;
         --apply) [[ $VERB == start || $VERB == stop ]] || usage; APPLY=1 ;;
         --build-plugin) [[ $VERB == start ]] || usage; BUILD_PLUGIN=1 ;;
         -*) usage ;;
-        *) [[ $VERB != list && -z $ID ]] || usage; ID=$arg ;;
+        *) [[ $VERB != list && $VERB != check && -z $ID ]] || usage; ID=$arg ;;
     esac
 done
 if [[ $VERB == list ]]; then
@@ -241,6 +339,12 @@ if [[ $VERB == list ]]; then
     tenant_setup listing
     list_tenants
     exit 0
+fi
+if [[ $VERB == check ]]; then
+    # Read only host readiness: no tenant id, no lock, no --apply.
+    tenant_setup listing
+    tenant_check
+    exit $?
 fi
 [[ -n $ID ]] || usage
 tenant_setup "$ID"
@@ -301,3 +405,4 @@ fi
 if [[ $VERB == start ]]; then tenant_internal_ports live; fi
 if [[ $VERB == start ]]; then TENANT_RUNTIME_KEEP=1; fi
 if [[ $VERB == start ]]; then printf 'APPLIED: started %s\n' "$PROJECT"; else printf 'APPLIED: stopped %s\n' "$PROJECT"; fi
+if [[ $VERB == start ]]; then tenant_watch_warn; fi

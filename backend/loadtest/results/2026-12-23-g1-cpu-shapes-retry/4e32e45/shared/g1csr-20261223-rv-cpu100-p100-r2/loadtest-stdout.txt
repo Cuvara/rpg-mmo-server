@@ -1,0 +1,35 @@
+[loadtest] run g1csr-20261223-rv-cpu100-p100-r2: ramping 100 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 5.031s; settling for 5s
+[loadtest] measuring for 1m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+100      100     cluster  0.33ms    4.68ms    0.61ms     0.03%        60.16    66.7ms    101.2ms   38.0ms   93.3ms   58692     630       100.72%  0.10%     0.10%     0     ok     
+
+  players=100 graceful leaves (whole run, including teardown) 100   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=100 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial      0     0.00     0.00     0.00     0.00
+    initial  auth              0     0.00     0.00     0.00     0.00
+    initial  enter_world       0     0.00     0.00     0.00     0.00
+    initial  join            100     0.87    28.96    34.09    34.87
+    initial  in_world        100    44.65    83.12   104.81   112.34
+    initial  login_total     100    44.74    84.29   104.92   112.46
+    rejoin   gateway_dial      0     0.00     0.00     0.00     0.00
+    rejoin   auth              0     0.00     0.00     0.00     0.00
+    rejoin   enter_world       0     0.00     0.00     0.00     0.00
+    rejoin   join              0     0.00     0.00     0.00     0.00
+    rejoin   in_world          0     0.00     0.00     0.00     0.00
+    rejoin   login_total       0     0.00     0.00     0.00     0.00
+
+HIGHEST PASSING LEVEL: 100 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+100      1/1    0        4.7ms       4.7..4.7ms             0.6..0.6ms             57.3
+
+CEILING: at least 100 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/g1-cpu-shapes-retry-20261223/evidence/g1csr-20261223-rv-cpu100-p100-r2/result.json

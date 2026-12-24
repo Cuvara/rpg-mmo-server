@@ -21,6 +21,9 @@ while (($#)); do
     shift
 done
 [[ -n $TENANT_ID && -n $CLASS ]] || usage
+# `analytics` (ANALYTICS_PLAYER_KEY) is deliberately not rotatable in v0: a new key
+# unlinks every pseudonym the tenant has exported, which is erasure of the
+# history (ADR 0004 section 3) and needs its own decision. It exits 2 as usage.
 case "$CLASS" in database|redis|token|nakama|client|unused|tls) ;; *) usage ;; esac
 if [[ ( $CLASS == client || $CLASS == tls ) && $CLIENT_RELEASE != 1 ]]; then
     printf 'tenant: %s rotation requires --client-release; clients must ship the new values or certificate pin\n' "$CLASS" >&2
@@ -41,7 +44,7 @@ mapfile -t KEYS < <(tenant_secret_class_keys "$CLASS")
 SERVICES=()
 case "$CLASS" in
     database) SERVICES=(nakama postgres-game-roles "${TENANT_GAMESERVER_SERVICES[@]}") ;;
-    redis) SERVICES=(redis gateway "${TENANT_GAMESERVER_SERVICES[@]}") ;;
+    redis) SERVICES=(redis nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}") ;;  # Nakama publishes analytics events with REDIS_PASSWORD
     token) SERVICES=(nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}") ;;
     nakama) SERVICES=(nakama "${TENANT_GAMESERVER_SERVICES[@]}") ;;  # GameServer calls Nakama with NAKAMA_HTTP_KEY
     client) SERVICES=(nakama "${TENANT_GAMESERVER_SERVICES[@]}") ;;
@@ -65,8 +68,12 @@ done
 while IFS= read -r line || [[ -n $line ]]; do
     if [[ $line =~ ^[[:space:]]*#?[[:space:]]*([A-Z0-9_]+)=(.+)$ ]]; then DEFAULT_VALUES[${BASH_REMATCH[2]}]=1; fi
 done < "$EXAMPLE"
+# A store without ANALYTICS_PLAYER_KEY (legacy tenant, analytics disabled)
+# rotates normally; a present malformed key stops the rotation first.
+tenant_secrets_format_check 'Cannot rotate; nothing changed'
 if [[ $CLASS != unused ]]; then
     while IFS= read -r key; do
+        if tenant_secret_optional "$key" && [[ ! -v TENANT_SECRETS[$key] ]]; then continue; fi
         [[ -n ${TENANT_SECRETS[$key]:-} ]] || tenant_fail "Missing or empty tenant secret: $key; nothing changed"
     done < <(tenant_secret_keys)
     tenant_smoke_init

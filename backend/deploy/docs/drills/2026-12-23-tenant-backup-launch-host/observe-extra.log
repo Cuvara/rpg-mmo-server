@@ -1,0 +1,8 @@
+== burn-in newest sample, unit rpg-tenant-backup.service
+sample_ts= 2026-12-23T05:08:03Z
+[{'unit': 'rpg-tenant-backup.service', 'load_state': 'loaded', 'active_state': 'inactive', 'result': 'success', 'exec_main_status': 0, 'last_exit_ts': '2026-12-23T04:52:48Z'}]
+== manual-start proof: sudo/systemctl journal lines naming rpg-tenant-backup 04:40-05:00
+0
+1
+-- No entries --
+11

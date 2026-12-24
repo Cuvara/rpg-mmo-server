@@ -6,6 +6,104 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-24
+
+### Added
+- Custom-event engine hook (ADR 0004 sections 3 and 4): `EngineHooks/AnalyticsHooks` with
+  `Emit(string entityId, string name, in CustomEventData data)` returning
+  `AnalyticsEmitResult` (`Accepted`, `NoSink`, `Rejected`, `RateLimited`). `CustomEventData` is
+  an allocation-free struct with up to 8 inline slots of key, kind (`CustomEventValueKind`:
+  `Integer`, `Number`, `Boolean`, `Token`) and value. `Sink` (delegate `AnalyticsSink`) and
+  `EventEnvelopeBytes` are set by the engine at startup; with no sink, on the Unity client and
+  in tests, `Emit` returns `NoSink` and does nothing. The customer declares
+  `AllowedEventNames` and `AllowedDataKeys` (at most 32 each; the default bodies return empty
+  lists). `Validate`, `ValidateDeclarations`, `IsValidName`, `IsValidKey`, `IsValidToken`,
+  `IsAllowedName`, `IsAllowedKey` and `DataBytesUpperBound` check the limits (data at most
+  512 bytes serialized, whole event at most 1024 bytes) without allocation, and
+  `AnalyticsRejectReason` names the failed rule. `Emit` changes no simulation state, so golden
+  vectors are unchanged.
+- Engine-set reject hook: delegate `AnalyticsRejectSink(string? entityId, string? name,
+  AnalyticsRejectReason reason)` and property `AnalyticsHooks.RejectSink` (null on the Unity
+  client and in tests). With a sink set, `Emit` calls it once with the reason for each event
+  it rejects itself, so the engine can count `not_allowed` and `too_large` drops; it is not
+  called on `NoSink`, nor when the event reaches `Sink`, whatever `Sink` returns. A null
+  `RejectSink` leaves the result `Rejected`. Allocation-free.
+- `AnalyticsRejectReason.EntityInvalid`, appended as the last value (11): `Emit` reports a
+  null or empty entity id with it. `Validate` never returns it. Existing values keep their
+  numbers.
+- The limits (`CustomEventData.MaxSlots`, `AnalyticsHooks.MaxEventNames`, `MaxDataKeys`,
+  `MaxNameLength`, `MaxKeyLength`, `MaxTokenLength`, `MaxDataBytes`, `MaxEventBytes`,
+  `DefaultEventEnvelopeBytes`) are static get-only properties, not `const`, like every hook
+  value under `EngineHooks/`. Names and values are unchanged.
+
+### Changed
+- Package version 0.13.0 -> 0.14.0, on top of develop's 0.13.0 (s9-extensibility,
+  `CommandHooks`). Before the develop merge the s10 branch used 0.13.0 for this release; that
+  number now belongs to develop's 0.13.0 entry below and was never tagged by s10.
+- Engine contract 0.3 -> 0.4 (`SglIdentity.EngineContract`, from
+  `tools/sgl-template/engine-contract-version`), a MINOR, additive bump: the engine now
+  references `AnalyticsHooks`, `CustomEventData` and the related class (a) members on top of
+  the 0.3 `CommandHooks` surface. The contract baseline gained 62 signatures (598 -> 660
+  against develop's 0.3 baseline), all additions in `Shared.GameLogic.EngineHooks`; no
+  develop line was removed or changed.
+- `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
+- The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.13.0 -> 0.14.0.
+
+## [0.13.0] - 2026-12-23
+
+### Added
+- Customer command hooks (ADR-36). `GameplayOpcodes` gains the reserved customer ranges as
+  `const uint` values, appended only: `LastRequest` (99), `LastPush` (999),
+  `FirstCustomerRequest` (1000), `LastCustomerRequest` (1999), `FirstCustomerPush` (2000),
+  `LastCustomerPush` (2999), and the predicates `IsCustomerRequest` and `IsCustomerPush`. No
+  existing opcode number and no `IsKnownRequest`/`IsKnownPush` body changed; the Cuvara push
+  range is now documented as 100-999. New `EngineHooks/CommandHooks` (`IsRegistered`,
+  `RateClass`, `RateLimit`, `Handle`) with frozen signatures; the defaults register no
+  customer command and `Handle` answers `unknown_opcode`. New value types in
+  `Gameplay/CustomerCommand/`: `CommandContext` (readonly ref struct), `CommandReply` (ref
+  struct over engine-owned response and push buffers; no allocation) and `CommandOutcome`.
+  The game server dispatches customer-range requests to `CommandHooks`.
+- Golden vector file `GoldenVectors/command_opcodes.json` (new; the existing vector files
+  are byte-identical). It pins `GameplayOpcodes.IsCustomerRequest`, `IsCustomerPush`,
+  `IsKnownRequest` and `IsKnownPush` at every range boundary (0, 1, 8, 9, 99, 100, 102, 103,
+  999, 1000, 1999, 2000, 2999, 3000 and `uint.MaxValue`) and the accept and refuse cases of
+  `CommandReply.TryAddPush` (opcode outside 2000-2999, push count cap, exact data room and one
+  byte over, empty payload, zero or negative cap, buffer smaller than one header). Replayed by
+  the engine tests and by the customer template (`CustomerOpcodeGoldenVectorTests`).
+- Custom content fields (ADR-36 decision 4), in `Content/CustomFields/` (namespace
+  `Shared.GameLogic.Content`). A content set may declare typed fields (`bool`, `int`, `float`,
+  `string`, `enum`, `ref`) on items, abilities, stats and statuses in `custom-fields.json`, and
+  entries carry values in a `custom` member. New public types: `CustomFieldTarget`,
+  `CustomFieldType`, `CustomFieldTargets`, `CustomJsonKind`, `CustomJsonValue` (a parser-neutral
+  JSON tree; SGL still has no JSON dependency), `CustomFieldEntry`, `CustomFieldError` (its
+  `ToString()` is the ADR line `<file>: <path>: <code> <message>`), `CustomFieldCodes` (`CF101`
+  to `CF106`, `CF201` to `CF205`, `CF301`, the schema file name and the limits),
+  `CustomFieldDeclaration`, `CustomFieldHandle` and `CustomFieldTable`.
+  `CustomFieldTable.TryCreate` is the one pure, deterministic validator both the server loader
+  and the Netcode client reader call: it returns ordered, path-qualified errors, never throws on
+  bad content, and skips entry and `ref` checks for targets the caller did not load. The table
+  is read through allocation-free `TryGetField`, `TryGetBool`, `TryGetInt`, `TryGetFloat`,
+  `TryGetString`, `TryGetEnum`, `TryGetRef` and `HasEnumValue`; an enum value is its name and
+  no member returns an ordinal. `ContentDatabase` gains `CustomFields` (never null,
+  `CustomFieldTable.Empty` from every existing constructor) and one constructor overload that
+  takes the table. `EngineHooks/ContentHooks` gains `ValidateCustomFields`, whose default
+  accepts every table. Content that declares no custom fields loads exactly as before.
+- Golden vector file `GoldenVectors/custom_fields.json` (new; the existing vector files are
+  byte-identical): valid documents using all six types on all four targets with the expected
+  value of every lookup (including defaulted and absent values), an enum-identity case, an
+  item-only (client) case, and invalid cases covering every code from `CF101` to `CF205` with
+  their expected file, JSON path and code.
+
+### Changed
+- Engine contract version `0.2` -> `0.3` (MINOR, additive; `tools/sgl-template/engine-contract-version`):
+  `CommandHooks`, `CommandContext`, `CommandReply`, `CommandOutcome`, the `GameplayOpcodes`
+  customer range members and the custom field types are class (a). The engine now calls them
+  (customer command dispatch and the custom field loader), so `contract-baseline.txt`,
+  `classification.tsv`, `stub-proof.txt` and the generated section of
+  `docs/SGL-ENGINE-CONTRACT.md` were regenerated with the existing tools.
+- Package version 0.13.0. The new sources change the SGL content id (`SglIdentity.Id`), which
+  was regenerated together with `SglIdentity.Version`.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

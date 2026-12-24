@@ -1,0 +1,4 @@
+separate host lifetime (deviation 3 withdrawn: stopped, not terminated; volume and key pair kept)
+instance type and state at 2026-12-23T12:42:15Z: c7i-flex.large	stopped
+started 2026-12-23T11:49:52Z, stop verified 2026-12-23T12:37:30Z
+account, region of the session, read-only counts at 2026-12-23T12:42:15Z: non-terminated instances 2 (running 1), unattached volumes 0
