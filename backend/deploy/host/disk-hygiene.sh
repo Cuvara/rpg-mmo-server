@@ -488,7 +488,9 @@ container_log_step() {
     is_apply && fail_step
     return 0
   fi
-  out=$("$DOCKER" inspect --format '{{.Id}}\t{{.HostConfig.LogConfig.Type}}\t{{.LogPath}}' \
+  # docker inspect does not expand a literal \t in --format (image ls and buildx ls do), so the
+  # separators are real tab characters.
+  out=$("$DOCKER" inspect --format $'{{.Id}}\t{{.HostConfig.LogConfig.Type}}\t{{.LogPath}}' \
     "${id_arr[@]}" 2>/dev/null) || rc=$?
   if ((rc != 0)) && [[ -z $out ]]; then
     is_apply && fail_step

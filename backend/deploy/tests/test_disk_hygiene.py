@@ -27,7 +27,13 @@ case "$1" in
   inspect)
     if [[ $3 == *LogPath* ]]; then
       [[ -e $F/loginspect_fail ]] && exit 1
+      fmt=$3
       shift 3
+      # Like the real docker inspect: a literal backslash-t in --format is not expanded.
+      if [[ $fmt == *'\t'* ]]; then
+        for c in "$@"; do awk -F'\t' -v c="$c" '$1 == c { gsub(/\t/, "\\t"); print }' "$F/logs.txt"; done
+        exit 0
+      fi
       for c in "$@"; do awk -F'\t' -v c="$c" '$1 == c' "$F/logs.txt"; done
       exit 0
     fi
