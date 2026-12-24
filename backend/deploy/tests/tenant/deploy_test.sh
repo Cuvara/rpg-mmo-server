@@ -200,6 +200,8 @@ write_env() { # ID IMAGE-LINE(or empty) PORT-BASE
         TENANT_SECRETS[JWT_SECRET]=$TENANT_JWT
         TENANT_SECRETS[NAKAMA_SERVER_KEY]=$TENANT_NAKAMA
         TENANT_SECRETS[TRANSPORT_KEY]=$TENANT_TRANSPORT
+        # 64 lowercase hex, as provisioning generates; distinct per tenant.
+        TENANT_SECRETS[ANALYTICS_PLAYER_KEY]=$(printf 'analytics-%s-561' "$id" | sha256sum | cut -c1-64)
         tenant_secrets_write "$(tenant_secrets_path)"
     ) || return 1
 }

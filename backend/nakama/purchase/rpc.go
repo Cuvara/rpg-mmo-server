@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duycuong/rpg-mmo/nakama/analytics"
 	"github.com/duycuong/rpg-mmo/nakama/catalog"
 	"github.com/duycuong/rpg-mmo/nakama/econ"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
@@ -158,7 +159,18 @@ func grant(ctx context.Context, nk econ.NK, game, userID string, validated Valid
 		return econ.PurchaseValidateResponse{}, err
 	}
 	if stored != nil {
-		return purchaseResult(stored, userID, applyErr != nil || result.Replayed)
+		response, err := purchaseResult(stored, userID, applyErr != nil || result.Replayed)
+		// Analytics (ADR 0004): emit only for a NEW grant, which is the one path
+		// where Apply succeeded and did not report a replay. A lost commit reply
+		// (applyErr != nil with the purchase stored) is treated as a replay and
+		// emits nothing: the grant may have been counted by an earlier attempt, and
+		// the event is best effort (a missed event is accepted, a duplicate is not).
+		// The early readPurchase replay above returns before this point.
+		if err == nil && applyErr == nil && !result.Replayed {
+			analytics.Default().Purchase(game, userID, validated.Store, validated.ProductID,
+				bundle.ID, validated.Environment, validated.TransactionID)
+		}
+		return response, err
 	}
 	if applyErr != nil {
 		return econ.PurchaseValidateResponse{}, applyErr

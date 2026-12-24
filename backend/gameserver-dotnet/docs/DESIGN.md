@@ -705,9 +705,25 @@ stop a specific wrong shutdown:
 | no live connections | somebody is still playing |
 | no pending holds | two members leaving together: the first hold to expire would take the pod down while the second is still inside their reconnect window |
 
-It is evaluated after a hold expires and after a duplicate-login kick (which removes an
-entity outright and schedules no hold of its own, so nothing else would notice that the
-last member had gone).
+It is evaluated after a hold expires, after a duplicate-login kick, and after a
+successful `MsgTransferMap` (the decision 7 return). The last two remove the entity
+outright and schedule no hold of their own, so nothing else would notice that the last
+member had gone: a transfer-out of the last member ends the instance exactly as a kick
+does. Before this was wired into the transfer path, the normal return (every member sends
+`MsgTransferMap` home) left the pod `Allocated` forever, because no hold ever expired and
+the join deadline below does not apply once a player has joined.
+
+The transfer-time save that precedes the removal runs at the dungeon's
+`PlayerSaveScope.StatsOnly` (decision 5 above): it writes the HP the run cost and leaves the
+origin row's `map_id`, `x` and `y` alone. Tests: `GameServer.Tests/Server/DungeonInstanceTests.cs`
+(`LastMemberTransferringOut_ShutsTheInstanceDown`,
+`TransferOutWithAMemberStillConnected_DoesNotShutDown`,
+`MapServerLastPlayerTransferringOut_DoesNotShutDown`,
+`RefusedTransfers_LeaveThePlayerInPlaceAndTheInstanceUp`,
+`TransferOutOfADungeon_SavesHpOnly_LeavingTheOriginRowIntact`). The whole lifecycle on real
+processes (map server, dungeon server and gateway on one PostgreSQL) is covered end to end
+by `backend/integration_test/dungeon_return_e2e_test.go`
+`TestDungeonReturn_OriginRestoredThroughInstance`.
 
 ### It releases itself if its party never arrives (the join deadline)
 
@@ -3582,8 +3598,8 @@ engine contract as compile-time constants:
 public static class SglIdentity
 {
     public const string Id = "sgl1-sha256:<64 hex>";
-    public const string Version = "0.12.0";   // equals Shared.GameLogic/package.json
-    public const string EngineContract = "0.2"; // tools/sgl-template/engine-contract-version
+    public const string Version = "0.14.0";   // equals Shared.GameLogic/package.json
+    public const string EngineContract = "0.4"; // tools/sgl-template/engine-contract-version
 }
 ```
 
@@ -3663,3 +3679,75 @@ is admitted and counted unless `GAMESERVER_REQUIRE_SGL_ID=1`. Every join reply, 
 and refusal alike, carries the server's id in `JoinTokenResponse.sgl_id`. The field is
 additive, so `WireProtocol.ProtocolVersion` does not change. Normative rules:
 `docs/API.md`, "Shared.GameLogic identity".
+
+## Customer command dispatch (2026-12-22, ADR-36)
+
+Requests in 1000-1999 reach the customer's `CommandHooks` through
+`Commands/CommandRouter.Customer.cs`. `CommandRouter.cs` only decides "customer or not" by
+comparing with the range constants, never through a customer predicate.
+
+**Boot table.** `CustomerCommandTable.Build` asks the hooks once, at boot, which opcodes are
+registered, each opcode's rate class (0-7) and each used class's burst and refill per minute.
+A hook that throws, a class outside 0-7 or a limit below 1 stops boot with a message naming
+the opcode or class. A limit above the engine ceiling (burst 10, refill 300 per minute) is
+clamped and logged at Warning. The read loop does array lookups only; no customer code runs
+there.
+
+**Check order, read loop.** Protocol 3 gate, then the shared per-connection bucket
+(`rate_limited`), then registered opcode (`unknown_opcode`), then request payload size
+(`invalid_payload`, 4096 bytes), then the rate-class bucket (`rate_limited`), then the
+bounded worker queue (`rate_limited` when full). Every refusal is one `command_result`.
+
+**Per-connection state, lazily allocated.** The eight rate-class buckets and the customer
+buffers (256-byte session state and its scratch copy, response buffer, push storage, and an
+engine-owned copy of checked pushes) are allocated with the connection's first customer
+command and reused. A connection that never sends one pays nothing.
+
+**Threads.** The handler runs synchronously on the connection's existing worker, one command
+at a time, so its `ref struct` arguments never cross an `await`. It writes session state into
+the scratch copy; the engine copies scratch to the committed state only after an accepted
+outcome.
+
+**Untrusted output.** Before anything is sent the engine checks the error code
+(`^[a-z][a-z0-9_]{0,31}$`), response length, push count, each push opcode (2000-2999) and
+payload size. A failed check, or a handler that throws, answers `unavailable`, sends no push,
+keeps the previous state and logs a Warning at most once a minute per opcode. A slow handler
+(over 5 ms) is logged the same way. Valid pushes go out on the control lane before the
+`command_result`.
+
+**Zero-allocation dispatch core.** No closure, delegate, LINQ, boxing or string formatting on
+the success path; the worker delegate is built once per connection. The response is copied
+to a right-sized array for the result message, which is the one allocation per accepted
+command.
+
+**Limits are placeholders.** Payload caps, push count, state size, bucket sizes and the 5 ms
+warning are ADR-36 proposals, none measured. Metrics carry no opcode label: see
+`docs/METRICS.md`, `gameserver_commands_customer_*`.
+
+## Custom content fields at boot (2026-12-23, ADR-36 decision 4)
+
+A customer may declare typed extra fields on items, abilities, stats and statuses. The
+schema lives in an optional `custom-fields.json` beside `items.json` (single top-level key
+`customFields`); each entry carries its values in a reserved `custom` member.
+
+**Loading.** `ContentLoader` treats `custom-fields.json` as the schema, not a content
+document, and reads it and every entry's `custom` member with a `JsonDocument` walk
+(`Content/CustomFieldJson.cs`) into the parser-neutral `CustomJsonValue`. No reflection
+serializer is involved, so `JsonReflectionGuardTests` and the NativeAOT warning set are
+unaffected. Boot-only code, never on the tick path.
+
+**Validation.** `CustomFieldTable.TryCreate` runs with all four targets loaded, then
+`ContentHooks.ValidateCustomFields` (the customer's check, error code `CF301`) runs on a
+table that validated. Every error of the content load, custom field errors included, goes
+into one report and boot is refused (ADR-19 decision 2), like any other invalid content.
+
+**Reach.** The validated table is `ContentDatabase.CustomFields`. It survives
+`CatalogSnapshot` rebuilds, so `CommandHooks` read it through `context.Content`. There is
+no tick-path access to it (ADR-36 open question 4).
+
+**Served bytes.** `/content` gains a `customFields` key when the file exists. Without the
+file the served bytes and the content hash are unchanged, and so is every existing
+behaviour. With a Nakama-sourced catalog, `CatalogSnapshot` rewrites the items array and
+copies each repository item's `custom` member by id, so served items keep their values;
+catalog-only items carry none. Tests: `GameServer.Tests/Content/CustomFieldLoaderTests.cs`, fixtures in
+`GameServer.Tests/Content/Fixtures/custom-fields/`.

@@ -1,0 +1,7 @@
+Probing DRILL alert-vm: control-plane host (cloud test VM), down by construction (tcp, 1 attempt(s))
+Attempt 1/1 failed (tcp): TimeoutError: timed out
+Result: DOWN; transition: down; drill: no; messages sent: 1
+Last error: TimeoutError: timed out
+REDACTION_CHECKS={"address_absent": true, "target_absent": true, "token_absent": true, "webhook_absent": true}
+DELIVERIES=[{"message_id": "1584958255560531974", "status": 200}]
+WRAPPER_RC=0

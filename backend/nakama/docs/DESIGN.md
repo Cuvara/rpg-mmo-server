@@ -677,3 +677,42 @@ stale answer would cost a banned player a session.
   sockets, that a server-side `ChannelMessageSend` bypasses the realtime hook, the
   `ChannelJoin` target rewrite, the realtime hook ids, and what a `MatchmakerMatched`
   return of `""` does. The integration legs verify them.
+
+## 2026-12-23 — Analytics events export: login and purchase to Redis (ADR 0004 F3)
+
+Hosting-platform ADR 0004 exports tenant analytics events through the Redis stream
+`events:analytics`. Nakama writes two of them, `login` and `purchase`, from the new package
+`analytics`. Contract: `API.md` → *Analytics events export (ADR 0004 F3)*; configuration:
+`RUNBOOK.md` → *Analytics events export*.
+
+- **Hand-written RESP client.** The emitter uses a minimal RESP2 client (AUTH and XADD only)
+  over `net.Dialer`, not a Redis library. The Nakama plugin ABI lock requires every package
+  that Nakama itself links to match Nakama's version exactly; a third-party client would add
+  such packages. The package links only the standard library, `nakama-common` and the
+  module's own `econ` and `shared/constants`. `miniredis` is a test-only dependency.
+- **The caller never waits on Redis.** The login hook returns an error to the client when
+  `afterAuthenticate` fails, so a Redis fault must not reach a login. `Login` and `Purchase`
+  return nothing, build the payload (HMACs and one `json.Marshal`) and do a non-blocking send
+  into a bounded queue of 4096 events. They never touch Redis on the caller's goroutine.
+- **Drop-oldest.** When the queue is full, the oldest queued event is dropped and the new
+  one is kept (`queue_full`), as `RedisEventStream` does on the game server.
+- **Drain.** One goroutine does the XADDs: 3 attempts per event, 50 ms then 100 ms apart,
+  with a 500 ms dial deadline and a 500 ms command deadline (AUTH and XADD each). An event
+  is given up after at most about 4.65 s (about 1.65 s on a live connection) and counted
+  `publish_failed`.
+- **Drop counters by reason:** `no_sink` (emitter disabled or closed), `queue_full`,
+  `publish_failed`, `encode_failed`. `Published` counts successes. One warning per 30 s at
+  most is logged; it never contains the payload, the key or the password.
+- **Best effort into Redis.** An event can be lost (Redis down, a Nakama restart with a
+  non-empty queue). ADR 0004 "Consequences" accepts this. The stream is bounded by
+  `MAXLEN ~` (default 20000) under Redis `noeviction` (ADR-4).
+- **Exception to a TEAM.md rule.** `backend/TEAM.md` says the Nakama plugin makes no
+  outbound network calls. This feature is the one ADR 0004 exception: a connection to
+  Redis, inside the tenant stack only. No other outbound call is added.
+- **Personal data.** Only pseudonyms leave Nakama (keyed HMAC-SHA256 over
+  `ANALYTICS_PLAYER_KEY`). The raw user id and the store transaction id enter only the HMAC.
+  Never emitted: IP address, email address, device id, username or display name, chat or
+  free text, store transaction id, position data, raw Nakama user id, price. Tests assert it.
+- **Limitations.** No persistence of the queue; no per-event retry beyond the drain bound;
+  counters are in memory (read through `Emitter.Dropped` and `Published`), not exposed as a
+  metric endpoint.

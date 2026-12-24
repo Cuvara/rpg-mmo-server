@@ -195,6 +195,10 @@ services:
       METRICS_ADDR: ":9101"
       REDIS_ADDR: redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      # Analytics export (ADR 0004). Key is a SECRET (64 lowercase hex); empty = analytics
+      # disabled. Both values are strictly parsed: a bad value is exit 2.
+      ANALYTICS_PLAYER_KEY: ${ANALYTICS_PLAYER_KEY:-}
+      ANALYTICS_STREAM_MAXLEN: ${ANALYTICS_STREAM_MAXLEN:-}
       GAMESERVER_PUBLIC_ADDR: "${LOCAL_ADVERTISE_HOST:-127.0.0.1}:9002"
       # Follows the meta-hop TLS decision (ADR-24) rather than being configured
       # independently. The C# game server is a SECOND consumer of this hop --

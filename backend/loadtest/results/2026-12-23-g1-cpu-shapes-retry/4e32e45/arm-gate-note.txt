@@ -1,0 +1,10 @@
+arm-gate note (deviation 2, 2026-12-23)
+
+Label for gate checks g1csr-20261223-gate-1 .. gate-5 (11:44Z-11:49Z): runner job running.
+On the shared VM one Runner.Worker process (user ghrunner) was still running during all five checks.
+The runner state at 11:40:36Z: cuvara-vm-1 active, cuvara-vm-2 inactive, no .paused marker.
+The parent rule (take the first gate check only after Runner.Worker exits) arrived at about 11:55Z,
+after ARM DECISION reversal at 11:49:14Z. Lead decision: poll Runner.Worker until 12:05:00Z and rerun the gate
+as gate-6..10 if it exits. Readings: Runner.Worker still present at 12:00:55Z, 12:01:34Z and 12:06:28Z
+(cuvara-vm-1 and cuvara-vm-2 both inactive). Gate-6..10 were not run, and the reversal decision stands.
+Cell rv-c0-idle-r1 (11:55:24Z-11:57:34Z) ran before the lead decision reached the worker.

@@ -34,7 +34,7 @@ escalation.
 | Prometheus rules | **Wired:** 13 rules feed Alertmanager. Warning/critical page; the info rule does not. Meanings and response checks: [MONITORING.md, Alerting](MONITORING.md#alerting). Coverage and limitations: [2026-12-14 alerting drill](drills/2026-12-14-alerting.md). |
 | Failed per-tenant backup | **Wired by `tenant/backup-tenants.sh`**, using `monitoring/notify.sh` with `source=backup` and the tenant ID. See [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md) for scheduling, manifests and evidence. |
 | Failed operation | **OnFailure template available:** `systemd/rpg-notify-failure@.service` sends `OpsUnitFailed`, warning, `source=operation`, with the failed unit name. Each operation must opt in with `OnFailure=`; installing the template alone does not monitor all jobs. |
-| Host down | **NOT wired yet:** E3 task 3.5 supplies the host-down source later. A future external host check can call the helper with `--source host --severity critical` on a live monitoring host. Local host metrics rules do not provide an independent host-down page. |
+| Host down | **Written, not deployed or drilled live yet.** The host that runs the control plane (the cloud test VM) is covered by `.github/workflows/host-down-probe.yml`, which runs on GitHub-hosted runners and posts straight to the Discord webhook, because Alertmanager dies with the host. Each additional tenant host is covered by the hosting-platform control plane SSH prober, with `ONCALL_WEBHOOK_URL` set to the test VM's Alertmanager. Until the secrets below are set and the drill has run, treat host down as **not wired**. See [Host-down probe](#host-down-probe-setup) and [MONITORING.md](MONITORING.md#host-down-probe). Local host metrics rules do not provide an independent host-down page. |
 | Certificate expiry | **NOT wired:** tenant certificates have no expiry reminder; see [TENANTS.md, Limitations](TENANTS.md#limitations). A future scheduled certificate check can call `notify.sh --alertname TenantCertificateExpiring --severity warning --source certificate --tenant <id> --summary <expiry details>` before expiry. Rotation remains manual. |
 
 ## Reusable notification helper
@@ -129,14 +129,82 @@ The [existing alerting drill](drills/2026-12-14-alerting.md) proves the manual
 stack's prior synthetic route. A new helper run and a forced operation or backup
 failure need their own evidence; this guide is not a record of those runs.
 
+## Host-down probe setup
+
+`host-down-probe.yml` is the page for loss of the host that runs the control plane. Its design, state
+handling and limits are in [MONITORING.md, Host-down probe](MONITORING.md#host-down-probe). Nothing in
+this section has been run on the live repository yet; the live set-up and the first drill belong to a later
+task (`alert-vm`).
+
+Set the two repository secrets (Settings, Secrets and variables, Actions; repository level, not an
+Environment). Run each command, then type or paste the value at the prompt and finish with Ctrl-D. Never
+put a value on the command line, in a file in the repository, in a variable or in a chat message:
+
+```bash
+gh secret set HOST_PROBE_TARGET --repo Cuvara/rpg-mmo-server < /dev/stdin
+gh secret set HOST_PROBE_WEBHOOK_URL --repo Cuvara/rpg-mmo-server < /dev/stdin
+```
+
+| Name | Kind | Content |
+|---|---|---|
+| `HOST_PROBE_TARGET` | repository secret | `<host>:<port>` of the control-plane host's public gateway TCP endpoint |
+| `HOST_PROBE_WEBHOOK_URL` | repository secret | Discord webhook URL of the same on-call channel Alertmanager posts to (the value of `ALERTMANAGER_DISCORD_WEBHOOK_URL` may be reused) |
+| `HOST_PROBE_MODE` | repository variable, optional | `tcp` (default) or `tls`. Set it with `gh variable set HOST_PROBE_MODE --repo Cuvara/rpg-mmo-server --body tls`. It holds no secret |
+
+The target is a secret because the repository and its Actions logs are public. Rotate the webhook by
+setting the secret again; the next run uses the new value.
+
+**Drill.** Prove the real delivery path without taking the host down:
+
+```bash
+gh workflow run host-down-probe.yml --repo Cuvara/rpg-mmo-server -f drill=true
+```
+
+Dispatching the workflow is a human gate (`workflow-dispatch`): the owner or operator runs it, not an
+agent. Expect one message that starts with `[DRILL]` in the on-call channel and a green run. A drill never
+changes the saved state. Record the run URL and UTC time in the drill record.
+
+**What a message means.**
+
+- `[host-down]`: the probe could not open a connection to the gateway port in every attempt (3 attempts,
+  20 s apart by default). The host, its network, a provider firewall rule or the gateway port may be gone.
+  It is sent once per outage.
+- `[host-recovered]`: the next successful probe after a down message, with the outage duration. It does
+  not prove that the game works.
+- `[DRILL]`: a test; no action is needed.
+
+**First actions on `[host-down]`.** Check the provider console for the instance state and the firewall rules
+for the gateway port. Try SSH from the operator machine. If the instance is running, check `docker ps` and
+the gateway on the host ([RUNBOOK-CLOUD-VM.md](RUNBOOK-CLOUD-VM.md)). Decide whether it is the host or only
+the probe: a wrong `HOST_PROBE_TARGET` after a port or address change looks the same as an outage.
+No message for a long time is not proof that all is well: GitHub may delay or drop scheduled runs, and
+disables them after 60 days without repository activity. Open the Actions tab for `Host-down probe` and
+check the last run time. A run that failed with a redacted `::error::` could not deliver the message and
+retries on the next run.
+
+**Additional tenant hosts.** The GitHub probe does not cover them. Their host-down alert comes from the
+control plane SSH prober (hosting-platform `docs/operations/host-down-alerts.md`) through the test VM's
+Alertmanager, and each of them runs its own Alertmanager for tenant alerts
+([MONITORING.md, coverage split](MONITORING.md#host-down-coverage-split)). If the test VM is down, only the
+GitHub probe pages, and it pages for the VM only.
+
+## Tenant watch readiness
+
+A host with registered tenants must run the tenant watch, or a dead tenant pages nobody. Run
+`./tenant/tenant.sh check` from the deploy directory: `Host: READY ...` exit 0 is the evidence, `Host: NOT
+READY ...` exit 1 means start `docker compose --profile monitoring --profile tenant-watch up -d`
+([PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 3.8, [MONITORING.md](MONITORING.md#tenant-watch)).
+
 ## Limits
 
 Alertmanager currently runs only on the **manual stack**, so this helper must run
 on that host and reach its loopback API. The CD and tenant stacks do not each
 have their own Alertmanager. If the manual stack's monitoring profile is down,
 **nothing pages through this path**. Loss of that host also loses its local
-notifier; independent host monitoring is deferred to E3 task 3.5. This is a
-single monitoring host and a single human, without an independent fallback.
+notifier; the external host-down probe above is written to page for that case
+but is not deployed or drilled live yet, and it is best effort (GitHub may delay
+scheduled runs). This is a single monitoring host and a single human, without an
+independent fallback.
 
 Offline helper contract checks are in `tests/monitoring/notify_test.sh`; run
 `bash tests/monitoring/notify_test.sh` from the deploy directory in the verify

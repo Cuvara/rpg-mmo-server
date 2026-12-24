@@ -8,7 +8,7 @@ vectors.
 > **"Add a rule hook" means changing a hook body.** The engine's set of hooks is fixed. **Adding a new hook, or
 > changing the name, signature or parameter modifiers (`in`, `ref`, `out`) of an existing hook, is an engine contract
 > change.** It needs the platform: the engine must first call the new hook, and the engine contract version must rise
-> by one MINOR step (for example `0.2` to `0.3`). You cannot do it from your repository. A hook you add yourself is
+> by one MINOR step (for example `0.4` to `0.5`). You cannot do it from your repository. A hook you add yourself is
 > never called by the engine, so it changes nothing. See "What needs the platform" below. Sources: the engine
 > repository's `backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md` (sections "Engine hooks", "Versioning") and
 > ADR-35 in `backend/docs/ARCHITECTURE-DECISIONS.md`.
@@ -92,7 +92,7 @@ Ask the platform instead of editing, when you want to:
 
 The reason: the engine reaches your rules only through hooks it already calls. A new rule call in the engine needs a
 new hook in `EngineHooks/`, a class (a) entry in the engine's `classification.tsv`, a regenerated contract baseline
-and a MINOR bump of the engine contract version (`SglTools/engine-contract.txt`, `contract=0.2`, becomes `0.3`).
+and a MINOR bump of the engine contract version (`SglTools/engine-contract.txt`, for example `contract=0.4` becomes `0.5`).
 A removal or a signature change is a MAJOR bump and needs a port of your SGL. You then receive the result as a new
 engine drop (see "Updating from the engine" in [`SglTools/README.md`](../../README.md#updating-from-the-engine)).
 

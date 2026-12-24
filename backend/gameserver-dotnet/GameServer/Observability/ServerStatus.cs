@@ -461,6 +461,14 @@ public sealed class ServerStatus
     public SglStatus Sgl { get; set; } = new();
 
     /// <summary>
+    /// The analytics export to <c>events:analytics</c> (ADR 0004): whether it is enabled, the
+    /// stream and its <c>MAXLEN</c>, and the emitter's published and dropped counters (see
+    /// <see cref="AnalyticsStatus"/>). Always present, so a missing block means an old build.
+    /// </summary>
+    [JsonPropertyName("analytics")]
+    public AnalyticsStatus Analytics { get; set; } = new();
+
+    /// <summary>
     /// Replication-importance profile in force (<c>GAMESERVER_IMPORTANCE</c>):
     /// <c>legacy</c>, <c>balanced</c>, or <c>custom</c> when a weight was overridden.
     /// </summary>
@@ -1219,7 +1227,96 @@ public sealed class SglStatus
 }
 
 /// <summary>
+/// The analytics export on <c>/status</c> (<see cref="ServerStatus.Analytics"/>, ADR 0004).
+/// The counters are the emitter's own, the same ones that feed
+/// <c>gameserver_analytics_events_published_total</c> and
+/// <c>gameserver_analytics_events_dropped_total{reason}</c>. The pseudonym key is never here.
+/// </summary>
+public sealed class AnalyticsStatus
+{
+    /// <summary>
+    /// True when <c>ANALYTICS_PLAYER_KEY</c> is set and a Redis stream is wired; false
+    /// otherwise, and then every offered event is counted <c>no_sink</c>.
+    /// </summary>
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+
+    /// <summary>The stream key, always <c>events:analytics</c>.</summary>
+    [JsonPropertyName("stream")]
+    public string Stream { get; set; } =
+        global::GameServer.Events.RedisEventStream.KeyPrefix + global::GameServer.Events.EventStreams.Analytics;
+
+    /// <summary>The approximate <c>MAXLEN</c> in force (<c>ANALYTICS_STREAM_MAXLEN</c>).</summary>
+    [JsonPropertyName("stream_maxlen")]
+    public int StreamMaxLen { get; set; } = global::GameServer.Events.AnalyticsSettings.DefaultStreamMaxLen;
+
+    /// <summary>Events the stream took since process start.</summary>
+    [JsonPropertyName("published")]
+    public long Published { get; set; }
+
+    /// <summary>Events dropped since process start, one counter per reason.</summary>
+    [JsonPropertyName("dropped")]
+    public AnalyticsDroppedStatus Dropped { get; set; } = new();
+
+    /// <summary>Builds the block from the emitter state and its counters.</summary>
+    /// <param name="enabled">The emitter publishes.</param>
+    /// <param name="streamMaxLen">The <c>MAXLEN</c> in force.</param>
+    /// <param name="counters">A snapshot of the emitter counters.</param>
+    public static AnalyticsStatus From(bool enabled, int streamMaxLen,
+        in global::GameServer.Events.AnalyticsCounters counters) => new()
+    {
+        Enabled = enabled,
+        StreamMaxLen = streamMaxLen,
+        Published = counters.Published,
+        Dropped = new AnalyticsDroppedStatus
+        {
+            RateSession = counters.RateSession,
+            RateProcess = counters.RateProcess,
+            NotAllowed = counters.NotAllowed,
+            TooLarge = counters.TooLarge,
+            NoSink = counters.NoSink,
+            QueueFull = counters.QueueFull,
+            PublishFailed = counters.PublishFailed,
+        },
+    };
+}
+
+/// <summary>Analytics drops by reason on <c>/status</c> (<see cref="AnalyticsStatus.Dropped"/>).</summary>
+public sealed class AnalyticsDroppedStatus
+{
+    /// <summary>The per-player token bucket was empty.</summary>
+    [JsonPropertyName("rate_session")]
+    public long RateSession { get; set; }
+
+    /// <summary>The per-process bucket was empty.</summary>
+    [JsonPropertyName("rate_process")]
+    public long RateProcess { get; set; }
+
+    /// <summary>An allowlist, value or connected-player rule failed.</summary>
+    [JsonPropertyName("not_allowed")]
+    public long NotAllowed { get; set; }
+
+    /// <summary>A size limit was exceeded.</summary>
+    [JsonPropertyName("too_large")]
+    public long TooLarge { get; set; }
+
+    /// <summary>The emitter is disabled.</summary>
+    [JsonPropertyName("no_sink")]
+    public long NoSink { get; set; }
+
+    /// <summary>A bounded queue was full (oldest dropped) or closed.</summary>
+    [JsonPropertyName("queue_full")]
+    public long QueueFull { get; set; }
+
+    /// <summary>The <c>XADD</c> failed after its retry budget, or serialization failed.</summary>
+    [JsonPropertyName("publish_failed")]
+    public long PublishFailed { get; set; }
+}
+
+/// <summary>
 /// AOT-safe JSON serialization context for <see cref="ServerStatus"/>.
 /// </summary>
 [JsonSerializable(typeof(ServerStatus))]
+[JsonSerializable(typeof(AnalyticsStatus))]
+[JsonSerializable(typeof(AnalyticsDroppedStatus))]
 internal sealed partial class ServerStatusContext : JsonSerializerContext;

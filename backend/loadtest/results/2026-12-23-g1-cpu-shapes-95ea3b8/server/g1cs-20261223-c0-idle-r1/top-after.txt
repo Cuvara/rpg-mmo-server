@@ -1,0 +1,12 @@
+    PID USER     %CPU ELAPSED COMMAND
+   2627 root     34.1 1305710 dockerd
+1434015 root      1.0 1209370 containerd
+1421010 ubuntu    0.8    4318 MainThread
+2111944 65532     0.7   48589 GameServer
+ 265003 65532     0.7   18123 GameServer
+ 265472 65532     0.7   18121 GameServer
+ 220048 65532     0.7   18631 GameServer
+3500448 root      0.5  734248 redis-server
+2111118 root      0.5   48595 redis-server
+3106301 root      0.5  744725 redis-server
+1425047 root      0.4    4257 MainThread

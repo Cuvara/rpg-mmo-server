@@ -58,11 +58,25 @@ internal static class DeclaredKnobs
         // gameplay defect (#404); if the whole type were deleted or its fields turned back
         // into literals, every gate would silently stop covering twenty-five knobs.
         "GAMESERVER_MAX_SNAPSHOT_BYTES",
+
+        // AnalyticsSettings. The one declaring type whose names do NOT start with
+        // GAMESERVER_ (ADR 0004 names them after the tenant feature, not the server), so it
+        // is the sentinel for the ANALYTICS_ prefix: if the prefix test in Names() is ever
+        // narrowed back to GAMESERVER_ alone, both gates silently stop covering the key.
+        "ANALYTICS_PLAYER_KEY",
     };
 
     /// <summary>
-    /// Every <c>GAMESERVER_*</c> variable name the server declares as a constant.
+    /// Every <c>GAMESERVER_*</c> and <c>ANALYTICS_*</c> variable name the server declares as
+    /// a constant.
     /// </summary>
+    /// <remarks>
+    /// <c>ANALYTICS_*</c> is included because the analytics export knobs
+    /// (<c>ANALYTICS_PLAYER_KEY</c>, <c>ANALYTICS_STREAM_MAXLEN</c>) are read by the game
+    /// server and so reach it only through the same compose and fleet passthrough lines.
+    /// Matching by prefix over compiled constants keeps the rule that a knob declared as a
+    /// <c>const string</c> is gated without anyone remembering to list it.
+    /// </remarks>
     public static IReadOnlyCollection<string> Names()
     {
         var names = new SortedSet<string>(StringComparer.Ordinal);
@@ -75,7 +89,8 @@ internal static class DeclaredKnobs
                 if (!field.IsLiteral || field.IsInitOnly) continue;
                 if (field.FieldType != typeof(string)) continue;
                 if (field.GetRawConstantValue() is not string value) continue;
-                if (!value.StartsWith("GAMESERVER_", StringComparison.Ordinal)) continue;
+                if (!value.StartsWith("GAMESERVER_", StringComparison.Ordinal) &&
+                    !value.StartsWith("ANALYTICS_", StringComparison.Ordinal)) continue;
 
                 names.Add(value);
             }

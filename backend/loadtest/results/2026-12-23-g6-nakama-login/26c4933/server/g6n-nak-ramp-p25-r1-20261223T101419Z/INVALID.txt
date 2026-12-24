@@ -1,0 +1,1 @@
+INVALID: driver killed by workstation memory pressure at 10:15Z mid-cell; after-scrape taken late by hand

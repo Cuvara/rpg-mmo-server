@@ -1,0 +1,23 @@
+{
+  "$comment": "Test fixture for ADR-36 decision 4 (custom content fields). Not shipped content.",
+  "customFields": {
+    "schemaVersion": 1,
+    "fields": [
+      { "target": "item", "name": "rarity_tier", "type": "int", "min": 0, "max": 5, "default": 0 },
+      { "target": "item", "name": "tradable", "type": "bool", "default": true },
+      { "target": "item", "name": "weight", "type": "float", "min": 0, "max": 100 },
+      { "target": "item", "name": "flavor", "type": "string", "maxLength": 16 },
+      { "target": "item", "name": "grade", "type": "enum", "values": ["common", "rare"], "required": true },
+      { "target": "item", "name": "set_bonus_item", "type": "ref", "ref": "item" },
+      { "target": "ability", "name": "school", "type": "enum", "values": ["fire", "frost"], "required": true },
+      { "target": "ability", "name": "passive", "type": "bool" },
+      { "target": "ability", "name": "power_scale", "type": "float", "min": 0.5 },
+      { "target": "ability", "name": "reaction_status", "type": "ref", "ref": "status" },
+      { "target": "stat", "name": "display_order", "type": "int", "min": 0, "required": true },
+      { "target": "stat", "name": "hidden", "type": "bool", "default": false },
+      { "target": "status", "name": "icon_tint", "type": "string", "maxLength": 16 },
+      { "target": "status", "name": "stacks", "type": "int", "min": 1, "max": 99, "default": 1 },
+      { "target": "status", "name": "is_debuff", "type": "bool" }
+    ]
+  }
+}

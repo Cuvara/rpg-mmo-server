@@ -1,0 +1,12 @@
+Certificate SHA-256 fingerprint: 02:ED:4F:4C:DD:E9:AD:50:67:87:2B:B4:A3:63:93:C5:B1:FC:A1:91:F5:D2:DA:9C:24:15:79:FD:B1:1C:D2:E2
+Public host: 
+gateway_tcp: tcp :20100
+game_udp: udp :20102
+nakama_http: tcp :20108 (https)
+postgres-game-roles	exited	
+gameserver-dotnet	running	
+gateway	running	
+nakama	running	healthy
+postgres	running	healthy
+postgres-game	running	healthy
+redis	running	healthy

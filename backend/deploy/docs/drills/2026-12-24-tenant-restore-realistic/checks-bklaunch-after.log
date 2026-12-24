@@ -1,0 +1,11 @@
+game.player_states 0 -
+game.character_state 0 -
+game.character_items 0 -
+game.character_currencies 0 -
+game.item_grants 0 -
+game.character_changesets 0 -
+game.economy_ops 0 -
+meta.users_nonsystem 0 -
+meta.storage 0 -
+game.db_bytes 8409571
+meta.db_bytes 9294307

@@ -1,0 +1,30 @@
+2026-12-22T15:23:37Z
+MOUNTS
+/rootfs <- /
+/host/proc <- /proc
+/host/sys <- /sys
+
+/tenant-watch.sh <- /home/ubuntu/rpg-mmo-server/backend/deploy/monitoring/tenant-watch.sh
+/textfile <- /var/lib/docker/volumes/rpg-mmo-meta_tenant-watch-textfile/_data
+/watch <- /home/ubuntu/rpg-mmo-server/backend/deploy/tenant/watch
+
+WATCH_LOGS
+WATCH_METRICS
+# HELP rpg_tenant_probe_up Whether the tenant service probe succeeded.
+# TYPE rpg_tenant_probe_up gauge
+# HELP rpg_tenant_watch_targets Number of configured tenant probe targets.
+# TYPE rpg_tenant_watch_targets gauge
+rpg_tenant_watch_targets 0
+# HELP rpg_tenant_watch_last_run_timestamp_seconds Unix timestamp of the last probe run.
+# TYPE rpg_tenant_watch_last_run_timestamp_seconds gauge
+rpg_tenant_watch_last_run_timestamp_seconds 1797953003
+CP_NETWORKS
+hp-control-plane_default
+hp-hub-internal
+
+HEALTH_TO_HOST_GATEWAY
+TypeError
+BURN_TIMER
+NextElapseUSecRealtime=Tue 2026-12-22 16:07:43 UTC
+LastTriggerUSec=Tue 2026-12-22 15:07:30 UTC
+BURN_SAMPLES

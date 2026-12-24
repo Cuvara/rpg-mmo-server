@@ -1,0 +1,46 @@
+tenant	step	result	offsite_set_id	local_dumps	log_file
+bklaunch	offsite	success	20261223T030746Z	meta/meta-20261223T030647Z.dump,gamestate/gamestate-20261223T030650Z.dump,redis/redis-20261223T030745Z.rdb	bklaunch/logs/20261223T<account>756Z-KxHYgB.log
+---
+[backup] destination: /var/backups/rpg-mmo-tenants/bklaunch (keep 7 per database)
+[backup] dumping meta (rpgt-bklaunch-postgres: nakama@nakama) -> /var/backups/rpg-mmo-tenants/bklaunch/meta/meta-20261223T030647Z.dump
+[backup]   ok: meta-20261223T030647Z.dump (18M)
+[backup]   retention: 1 kept (limit 7)
+[backup] dumping gamestate (rpgt-bklaunch-postgres-game: game@gamestate) -> /var/backups/rpg-mmo-tenants/bklaunch/gamestate/gamestate-20261223T030650Z.dump
+[backup]   ok: gamestate-20261223T030650Z.dump (188M)
+[backup]   retention: 1 kept (limit 7)
+[backup] done: 2 database(s) backed up
+[redis-backup] target: container 'rpgt-bklaunch-redis'
+[redis-backup] destination: /var/backups/rpg-mmo-tenants/bklaunch/redis (keep 7)
+[redis-backup] live dataset: 5 keys
+[redis-backup] issuing BGSAVE (lastsave=1797994947)
+[redis-backup] BGSAVE ok
+[redis-backup]   ok: redis-20261223T030745Z.rdb (4.0K, 5 keys)
+[redis-backup]   retention: 1 kept (limit 7)
+[redis-backup] done
+[offsite-backup] mode: APPLY
+[offsite-backup] target: <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/
+[offsite-backup] recipients: 2 age key(s)
+[offsite-backup] retention: 35 day(s), mode lifecycle, keep-min 7; local dumps must be <= 26h old
+[offsite-backup]   meta-20261223T030647Z.dump (17961243 bytes) -> <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/meta-20261223T030647Z.dump.age
+[offsite-backup]   gamestate-20261223T030650Z.dump (196761422 bytes) -> <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/gamestate-20261223T030650Z.dump.age
+[offsite-backup]   redis-20261223T030745Z.rdb (715 bytes) -> <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/redis-20261223T030745Z.rdb.age
+[offsite-backup]   manifest.txt -> <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/manifest.txt (uploaded last)
+[offsite-backup] encrypting meta-20261223T030647Z.dump
+[offsite-backup] encrypting gamestate-20261223T030650Z.dump
+[offsite-backup] encrypting redis-20261223T030745Z.rdb
+[offsite-backup]   uploaded + verified: meta-20261223T030647Z.dump.age (17968843 bytes)
+[offsite-backup]   uploaded + verified: gamestate-20261223T030650Z.dump.age (196812670 bytes)
+[offsite-backup]   uploaded + verified: redis-20261223T030745Z.rdb.age (3931 bytes)
+[offsite-backup]   uploaded + verified: manifest.txt (643 bytes)
+[offsite-backup] set complete: <offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T030746Z/ (3 file(s) + manifest)
+[offsite-backup] retention: lifecycle mode; nothing deleted by the script (bucket lifecycle expires sets after 35 days)
+[offsite-backup] done: set 20261223T030746Z
+---
+/var/backups/rpg-mmo-tenants/.backup-tenants.lock 0
+/var/backups/rpg-mmo-tenants/bklaunch/meta/meta-20261223T030647Z.dump 17961243
+/var/backups/rpg-mmo-tenants/bklaunch/gamestate/gamestate-20261223T030650Z.dump 196761422
+/var/backups/rpg-mmo-tenants/bklaunch/logs/20261223T<account>756Z-KxHYgB.log 2767
+/var/backups/rpg-mmo-tenants/bklaunch/redis/redis-20261223T030745Z.rdb 715
+/var/backups/rpg-mmo-tenants/bklaunch/secrets/tls.key.age 4920
+/var/backups/rpg-mmo-tenants/bklaunch/secrets/bklaunch.env.age 4670
+/var/backups/rpg-mmo-tenants/runs/20261223T030646Z-0tSI5O.tsv 255

@@ -1,5 +1,7 @@
 # Dev on k3s/Agones
 
+> **Post-MVP, not on the MVP deploy path.** The MVP deploy path is docker compose (`DEPLOY_MODE=containers`). No k3d cluster runs this stack at develop `fe029dd4` (checked 2026-12-23). See [K3S.md](../docs/K3S.md#mvp-deploy-path-recorded-2026-12-23).
+
 The dev environment runs **entirely** inside the k3d cluster `k3d-rpg-dev`: the
 data tier, Nakama, the gateway and the Agones map fleet are all k8s workloads
 that reach each other over cluster DNS. No docker compose container is in the

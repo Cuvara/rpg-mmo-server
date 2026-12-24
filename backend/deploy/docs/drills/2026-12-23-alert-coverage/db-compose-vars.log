@@ -1,0 +1,5 @@
+4:    image: postgres:17-alpine
+6:    env_file: /etc/hosting-platform/postgres.env
+8:      POSTGRES_USER: hp
+9:      POSTGRES_DB: hosting_platform
+10:    volumes: [hp-data:/var/lib/postgresql/data]

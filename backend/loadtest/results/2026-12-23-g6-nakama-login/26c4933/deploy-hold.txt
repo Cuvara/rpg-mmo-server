@@ -1,0 +1,4 @@
+owner=g6-nakama-login
+task=g6-nakama-login
+expires=2026-12-23T11:15:00Z
+hold_set_utc=2026-12-23T09:59:41Z

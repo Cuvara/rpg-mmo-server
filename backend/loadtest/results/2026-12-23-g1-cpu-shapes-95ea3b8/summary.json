@@ -1,0 +1,38 @@
+{
+  "runs": [
+    {
+      "run": "g1cs-20261223-c0-idle-r1",
+      "kind": "control",
+      "shape": "cpu100",
+      "k": 1,
+      "players": 0,
+      "not_run": "NOT RUN: host busy (pre-run host gate failed for 10 min)\n",
+      "valid": false,
+      "invalid_reasons": [
+        "NOT RUN"
+      ]
+    },
+    {
+      "run": "g1cs-20261223-c0-idle-r2",
+      "kind": "control",
+      "shape": "cpu100",
+      "k": 2,
+      "players": 0,
+      "not_run": "NOT RUN: host busy (pre-run host gate failed for 10 min)\n",
+      "valid": false,
+      "invalid_reasons": [
+        "NOT RUN"
+      ]
+    }
+  ],
+  "levels": {},
+  "brackets": {},
+  "overrun_counter_demonstrated": false,
+  "anchor": {
+    "runs": [],
+    "p99_med_ms": null,
+    "all_pass_both": false,
+    "ties_to_i1": false
+  },
+  "drift": null
+}

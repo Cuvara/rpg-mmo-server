@@ -1,0 +1,19 @@
+{
+  "final_instances": {
+    "shared": "running",
+    "separate": "stopped"
+  },
+  "errors": [
+    "ssh-shared rule remains"
+  ],
+  "window": {
+    "hold_set_utc": "2026-12-23T11:39:21Z",
+    "arm_decision_utc": "2026-12-23T11:49:14Z",
+    "arm": "reversal",
+    "first_run_start_utc": "2026-12-23T11:55:24Z",
+    "last_run_end_utc": "2026-12-23T12:32:43Z",
+    "hold_cleared_utc": "2026-12-23T12:34:32Z",
+    "separate_start_utc": "2026-12-23T11:49:52Z",
+    "separate_stopped_utc": "2026-12-23T12:37:30Z"
+  }
+}
