@@ -1,0 +1,8 @@
+## manual purge after tenant.sh purge failed ([Errno 13] Permission denied: /var/backups/rpg-mmo-tenants/g6nl-01)
+docker volume rm of the three named volumes of compose project rpg-t-g6nl-01 (meta Postgres holds the bot accounts)
+rpg-t-g6nl-01_postgres-data
+rpg-t-g6nl-01_postgres-game-data
+rpg-t-g6nl-01_redis-data
+tenant-containers=0 tenant-volumes=0 tenant-networks=0
+tenant-purged
+2026-12-23T10:58:47Z

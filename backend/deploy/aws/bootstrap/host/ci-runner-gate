@@ -1,24 +1,183 @@
 #!/bin/bash
 # Pause the self-hosted CI runners while a deploy hold exists, so queued jobs wait
-# at GitHub (no job timeout) instead of inside a job. A running job is never killed:
-# the runner is stopped only when no Runner.Worker of ghrunner is running.
+# at GitHub (no job timeout) instead of inside a job.
+#
+# Rule: a runner unit is stopped only while ITS OWN Runner.Worker is absent. A running
+# job is never cancelled. Each runner is judged alone: a busy runner does not block the
+# pause of an idle one, and under a hold the gate keeps polling until a busy runner's
+# Worker exits, then stops that unit in the first round after the exit.
+#
+# Why a busy unit must never be stopped (actions/runner commit
+# 55f52e57985ab40b2bce0e5747564787525abaae):
+#   1. src/Misc/layoutbin/RunnerService.js handles SIGINT and SIGTERM with
+#      gracefulShutdown(), which sends SIGINT to Runner.Listener and SIGKILL after 30 s.
+#   2. src/Runner.Listener/JobDispatcher.cs ShutdownAsync calls
+#      EnsureDispatchFinished(currentDispatch, cancelRunningJob: true): it cancels the
+#      running job (WorkerCancellationTokenSource.Cancel) and sends the Worker
+#      MessageType.RunnerShutdown.
+#   3. src/Runner.Worker/JobRunner.cs then fails the job with "The runner has received a
+#      shutdown signal. This can happen when the runner service is stopped, ...".
+#      So `systemctl stop` cancels the job even with KillMode=process.
+#   4. The Listener renews the job request (renewJobRequest in JobDispatcher RunAsync),
+#      so freezing it (SIGSTOP, cgroup freeze) or cutting its network loses the job lock.
+# A busy runner takes no second job (one job per runner), so its only pickup window is
+# the moment its Worker exits; the gate closes that window by polling every
+# CI_RUNNER_GATE_POLL seconds. A job that still starts under a hold is parked by the
+# job-started hook (bootstrap.sh writes hooks/job-started.sh, which sleeps while
+# rpg-hold-check sees a hold) before any step runs.
+#
+# Attribution (same rule as host/disk-hygiene.sh runner_busy): the runner dir is the
+# unit's WorkingDirectory; a Worker whose command line starts with `<dir>/bin/` belongs
+# to that runner. A pgrep error (rc > 1), an empty WorkingDirectory or a Worker that
+# belongs to no runner makes EVERY runner busy: fail closed, never stop.
+#
+# The timer fires every 20 s; a tick that elapses while this oneshot still waits is a
+# no-op (systemd does not start an active oneshot twice). Exit is always 0; the next tick
+# retries or resumes.
+#
+# Env overrides exist for tests only; the defaults are the real values.
 set -u
-STATE=/var/lib/ci-runner-gate
+SYSTEMCTL=${SYSTEMCTL:-systemctl}
+PGREP=${PGREP:-pgrep}
+LOGGER=${LOGGER:-logger}
+SLEEP=${SLEEP:-sleep}
+STATE=${CI_RUNNER_GATE_STATE:-/var/lib/ci-runner-gate}
+HOLDS=${CI_RUNNER_GATE_HOLDS:-/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold}
+MAX_WAIT=${CI_RUNNER_GATE_MAX_WAIT:-900}
+POLL=${CI_RUNNER_GATE_POLL:-1}
+case $MAX_WAIT in '' | *[!0-9]*) MAX_WAIT=900 ;; esac
+case $POLL in '' | *[!0-9]*) POLL=1 ;; esac
+[ "$POLL" -ge 1 ] || POLL=1
+
 mkdir -p "$STATE"
-held=0
-[ -e /var/lib/rpg-deploy-control/deploy-hold ] && held=1
-[ -e /home/gha-runner/deploy-hold ] && held=1
-for unit in $(systemctl list-unit-files 'actions.runner.Cuvara.cuvara-vm-*.service' --no-legend | awk '{print $1}'); do
-  name=${unit#actions.runner.Cuvara.}; name=${name%.service}
-  enabled=$(systemctl is-enabled "$unit" 2>/dev/null)
-  if [ "$held" = 1 ]; then
-    if systemctl is-active -q "$unit" && ! pgrep -u ghrunner -x Runner.Worker >/dev/null; then
-      systemctl stop "$unit" && touch "$STATE/$name.paused" && logger -t ci-runner-gate "paused $name (deploy hold)"
+
+hold_set() {
+  local p
+  for p in $HOLDS; do
+    [ -e "$p" ] && return 0
+  done
+  return 1
+}
+
+WORKER_RC=0
+WORKER_LINES=''
+load_workers() {
+  WORKER_RC=0
+  WORKER_LINES=$("$PGREP" -a -u ghrunner -x Runner.Worker 2>/dev/null) || WORKER_RC=$?
+}
+
+# True (0) when runner dir $1 must be treated as busy.
+runner_busy() {
+  local target=$1 line cmd d attributed
+  load_workers
+  [ "$ANY_EMPTY_DIR" = 1 ] && return 0
+  [ "$WORKER_RC" -gt 1 ] && return 0
+  [ -n "$WORKER_LINES" ] || return 1
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    cmd=${line#* }
+    attributed=0
+    for d in ${dirs[@]+"${dirs[@]}"}; do
+      if [[ $cmd == "${d%/}/bin/"* ]]; then
+        attributed=1
+        [ "$d" = "$target" ] && return 0
+      fi
+    done
+    [ "$attributed" = 0 ] && return 0
+  done <<<"$WORKER_LINES"
+  return 1
+}
+
+units=()
+names=()
+dirs=()
+state=()
+ANY_EMPTY_DIR=0
+while read -r unit _; do
+  [ -n "$unit" ] || continue
+  dir=$("$SYSTEMCTL" show -p WorkingDirectory --value "$unit" 2>/dev/null)
+  [ -n "$dir" ] || ANY_EMPTY_DIR=1
+  name=${unit#actions.runner.Cuvara.}
+  name=${name%.service}
+  units+=("$unit")
+  names+=("$name")
+  dirs+=("${dir%/}")
+  state+=("")
+done < <("$SYSTEMCTL" list-unit-files 'actions.runner.Cuvara.cuvara-vm-*.service' --no-legend 2>/dev/null)
+
+if hold_set; then
+  pending=()
+  for i in "${!units[@]}"; do
+    if "$SYSTEMCTL" is-active -q "${units[$i]}"; then
+      pending+=("$i")
+      state[i]=busy
+    elif [ -e "$STATE/${names[$i]}.paused" ]; then
+      state[i]=paused
+    else
+      state[i]=inactive
     fi
-  else
+  done
+  elapsed=0
+  while [ "${#pending[@]}" -gt 0 ]; do
+    still=()
+    for i in ${pending[@]+"${pending[@]}"}; do
+      unit=${units[$i]}
+      if ! "$SYSTEMCTL" is-active -q "$unit"; then
+        state[i]=inactive
+        continue
+      fi
+      # runner_busy re-reads the Workers, so this is the check right before the stop.
+      if runner_busy "${dirs[$i]}"; then
+        still+=("$i")
+        continue
+      fi
+      if "$SYSTEMCTL" stop "$unit"; then
+        touch "$STATE/${names[$i]}.paused"
+        state[i]=paused
+        "$LOGGER" -t ci-runner-gate "paused ${names[$i]} (deploy hold)"
+      else
+        state[i]=failed
+        "$LOGGER" -t ci-runner-gate "stop failed for ${names[$i]}"
+      fi
+    done
+    pending=(${still[@]+"${still[@]}"})
+    [ "${#pending[@]}" -gt 0 ] || break
+    if [ "$elapsed" -ge "$MAX_WAIT" ]; then
+      "$LOGGER" -t ci-runner-gate "still busy after ${MAX_WAIT}s; next tick retries"
+      break
+    fi
+    "$SLEEP" "$POLL"
+    elapsed=$((elapsed + POLL))
+    # The hold is re-read every round: if it is gone, stop waiting and resume below.
+    hold_set || break
+  done
+fi
+
+if ! hold_set; then
+  for i in "${!units[@]}"; do
+    unit=${units[$i]}
+    name=${names[$i]}
     if [ -e "$STATE/$name.paused" ]; then
-      [ "$enabled" = enabled ] && systemctl start "$unit"
-      rm -f "$STATE/$name.paused"; logger -t ci-runner-gate "resumed $name"
+      enabled=$("$SYSTEMCTL" is-enabled "$unit" 2>/dev/null)
+      [ "$enabled" = enabled ] && "$SYSTEMCTL" start "$unit"
+      rm -f "$STATE/$name.paused"
+      "$LOGGER" -t ci-runner-gate "resumed $name"
+      state[i]=resumed
+    elif "$SYSTEMCTL" is-active -q "$unit"; then
+      state[i]=active
+    else
+      state[i]=inactive
     fi
-  fi
+  done
+fi
+
+for i in "${!units[@]}"; do
+  echo "ci-runner-gate: ${names[$i]} ${state[$i]}"
 done
+load_workers
+if [ "$WORKER_RC" = 1 ]; then
+  echo "runner_worker_running=no"
+else
+  echo "runner_worker_running=yes"  # rc 0, or a pgrep error: fail closed
+fi
+exit 0

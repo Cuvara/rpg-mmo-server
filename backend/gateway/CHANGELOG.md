@@ -113,6 +113,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   listener and any backend wiring.
 
 ### Changed
+- Docs: `CLAUDE.md` no longer lists dungeon checkpoint and return transfer as unbuilt gateway
+  duties. It now states what ADR-26 implements (party-keyed instance, boundary checkpoint
+  owned by the game servers, client-driven return by `MsgTransferMap` then `MsgEnterWorld`
+  without `party_id`, encounter checkpoints deferred) and names the end-to-end test
+  `integration_test/dungeon_return_e2e_test.go`. No code change.
 - The three startup **warnings** about shared secrets (`JOIN_TOKEN_SECRET` equal to
   `JWT_SECRET`, a game secret equal to `JWT_SECRET`, two games sharing a join key) are
   replaced by the fatal check above. A missing or unparseable `JOIN_TOKEN_SECRET_<GAME>`

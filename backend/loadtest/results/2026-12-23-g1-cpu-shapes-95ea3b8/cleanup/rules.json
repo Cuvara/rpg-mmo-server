@@ -1,0 +1,17 @@
+{
+  "udp": {
+    "rules_created": 1,
+    "remaining": 0,
+    "checked_utc": "2026-12-23T07:02:34Z"
+  },
+  "ssh-server": {
+    "rules_created": 0,
+    "remaining": 0,
+    "checked_utc": "2026-12-23T07:02:39Z"
+  },
+  "ssh-generator": {
+    "rules_created": 1,
+    "remaining": 0,
+    "checked_utc": "2026-12-23T07:02:53Z"
+  }
+}

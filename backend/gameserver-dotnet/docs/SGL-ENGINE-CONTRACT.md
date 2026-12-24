@@ -328,6 +328,9 @@ The hooks are an additive change: no SGL member was removed or changed signature
   are new; no baseline line is removed or changed. The custom field schema (`CustomField*`
   types, `ContentDatabase.CustomFields`, the additive `ContentDatabase` constructor and
   `ContentHooks.ValidateCustomFields`) ships in the same release and adds no further bump.
+  The custom field loader also stopped calling the 5-argument `ContentDatabase` constructor,
+  so its baseline line is gone. That narrows what the engine needs and breaks no SGL that
+  still has the constructor, so it is not a MAJOR change.
 - **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
   (`SglIdentity.Id`) changes with the new files, so a server built from these sources
   refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.
@@ -336,6 +339,11 @@ The hooks are an additive change: no SGL member was removed or changed signature
   contract version does not change, because the engine does not reference them.
   `SglIdentity.Id` changed with the new files. A server built from this version therefore
   refuses clients pinned to sgl-v0.11.0 with `sgl_version_mismatch` until the client pin moves.
+- `CommandHooks`, the customer opcode ranges, `Gameplay/CustomerCommand/` and
+  `Content/CustomFields/` (ADR-36) ship in sgl-v0.13.0 (`SglIdentity.Version` is 0.13.0), with
+  engine contract 0.3. `SglIdentity.Id` changed with the new files, so a server built from
+  this version refuses clients pinned to sgl-v0.12.0 with `sgl_version_mismatch` until the
+  client pin moves. The tag is the sgl-release human gate.
 - **Engine contract version 0.3 -> 0.4** for `AnalyticsHooks`, a MINOR bump on top of the
   0.3 `CommandHooks` surface above, because the contract only grew: against develop's 0.3
   baseline 62 signatures were added and none was removed or changed (598 -> 660). All 62
@@ -355,12 +363,12 @@ The hooks are an additive change: no SGL member was removed or changed signature
   `classification.tsv` needs no new rule: the `Shared.GameLogic.EngineHooks` namespace rule
   already classes them (a). An SGL that declares engine contract 0.4 does not load on a 0.3
   engine; a 0.4 engine still loads 0.1, 0.2 and 0.3 SGLs.
-- **Shared.GameLogic package 0.12.0 -> 0.14.0** (new public API; sgl-v0.14.0 is the
-  sgl-release human gate). 0.13.0 is skipped: it was the pre-merge number of the analytics
-  release and was never tagged. ADR 0004 says 0.10.0 -> 0.11.0; that text predates the
-  0.11.0 and 0.12.0 releases and is outdated. `SglIdentity.Id` changed with the new file, so
-  a server built from this version refuses clients pinned to sgl-v0.12.0 with
-  `sgl_version_mismatch` until the client pin moves.
+- **Shared.GameLogic package 0.13.0 -> 0.14.0** (new public API; sgl-v0.14.0 is the
+  sgl-release human gate), on top of develop's sgl-v0.13.0 above. Before the develop merge the
+  analytics release used 0.13.0; that number now belongs to the `CommandHooks` release. ADR
+  0004 says 0.10.0 -> 0.11.0; that text predates the 0.11.0 to 0.13.0 releases and is
+  outdated. `SglIdentity.Id` changed with the new file, so a server built from this version
+  refuses clients pinned to sgl-v0.13.0 with `sgl_version_mismatch` until the client pin moves.
 - The wire `protocol_version` and `wire.proto` do not change.
 
 Decision record:

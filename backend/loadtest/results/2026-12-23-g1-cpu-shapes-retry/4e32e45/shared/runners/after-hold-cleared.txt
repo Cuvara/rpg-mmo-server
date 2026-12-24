@@ -1,0 +1,5 @@
+observed_utc=2026-12-23T12:34:35Z
+unit=cuvara-vm-1 active=active paused_marker=no
+unit=cuvara-vm-2 active=inactive paused_marker=no
+runner_worker_processes=1
+load=1.07 1.70 1.91

@@ -1,0 +1,443 @@
+{
+  "ssh_rules": {
+    "shared": {
+      "rules_created": 1,
+      "created_utc": "2026-12-23T12:43:13Z",
+      "description": "temp g1-retry 2026-12-23"
+    },
+    "separate": {
+      "rules_created": 1,
+      "created_utc": "2026-12-23T11:49:36Z",
+      "description": "temp g1-retry 2026-12-23"
+    }
+  },
+  "free_plan": true,
+  "separate_started": true,
+  "runs": [
+    {
+      "run": "g1csr-20261223-rv-c0-idle-r1",
+      "slot": "c0-r1",
+      "shape": "cpu100",
+      "players": 0,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "control",
+      "cell": "c0-idle",
+      "k": 1,
+      "start_utc": "2026-12-23T11:55:24Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.0,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T11:57:20Z",
+      "duration_s": 116,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.495,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu100-p100-r1",
+      "slot": "anchor-1",
+      "shape": "cpu100",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu100-p100",
+      "k": 1,
+      "start_utc": "2026-12-23T12:08:18Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.02,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T12:10:31Z",
+      "duration_s": 132,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 4.926956521739127,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu050-p025-r1",
+      "slot": "cpu050-base-0",
+      "shape": "cpu050",
+      "players": 25,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p025",
+      "k": 1,
+      "start_utc": "2026-12-23T12:12:12Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.06,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T12:14:08Z",
+      "duration_s": 116,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.953834745762712,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu050-p050-r1",
+      "slot": "cpu050-base-1",
+      "shape": "cpu050",
+      "players": 50,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p050",
+      "k": 1,
+      "start_utc": "2026-12-23T12:15:34Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 0.0,
+        "load1": 0.0,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T12:17:31Z",
+      "duration_s": 117,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 2.246304347826087,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu050-p100-r1",
+      "slot": "cpu050-base-2",
+      "shape": "cpu050",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu050-p100",
+      "k": 1,
+      "start_utc": "2026-12-23T12:18:45Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.07,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T12:21:54Z",
+      "duration_s": 189,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": false,
+      "pass_1667": false,
+      "hist": {
+        "p99_ms": 8.59615384615387,
+        "overruns_window": 19.0
+      }
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu200-p100-r1",
+      "slot": "cpu200-base-0",
+      "shape": "cpu200",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu200-p100",
+      "k": 1,
+      "start_utc": "2026-12-23T12:23:53Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.02,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T12:25:53Z",
+      "duration_s": 120,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 7.1423913043478295,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1csr-20261223-rv-cpu100-p100-r2",
+      "slot": "anchor-3",
+      "shape": "cpu100",
+      "players": 100,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "cell",
+      "cell": "cpu100-p100",
+      "k": 2,
+      "start_utc": "2026-12-23T12:27:11Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.06,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T12:29:06Z",
+      "duration_s": 115,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 4.685,
+        "overruns_window": 0.0
+      }
+    },
+    {
+      "run": "g1csr-20261223-rv-c0-idle-r2",
+      "slot": "c0-r2",
+      "shape": "cpu100",
+      "players": 0,
+      "arm": "reversal",
+      "server_host": "separate",
+      "generator_host": "shared",
+      "kind": "control",
+      "cell": "c0-idle",
+      "k": 2,
+      "start_utc": "2026-12-23T12:30:48Z",
+      "host_gate": {
+        "samples": 20,
+        "busy_med": 1.0,
+        "load1": 0.14,
+        "pass": true
+      },
+      "end_utc": "2026-12-23T12:32:43Z",
+      "duration_s": 115,
+      "valid": true,
+      "invalid_reasons": [],
+      "oomkilled": false,
+      "pass_833": true,
+      "pass_1667": true,
+      "hist": {
+        "p99_ms": 0.495,
+        "overruns_window": 0.0
+      }
+    }
+  ],
+  "skipped": {
+    "cpu200-base-1": {
+      "shape": "cpu200",
+      "players": 150,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu200-base-2": {
+      "shape": "cpu200",
+      "players": 200,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "anchor-2": {
+      "shape": "cpu100",
+      "players": 100,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu050-base-3": {
+      "shape": "cpu050",
+      "players": 100,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu050-base-4": {
+      "shape": "cpu050",
+      "players": 50,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu050-base-5": {
+      "shape": "cpu050",
+      "players": 25,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu200-base-3": {
+      "shape": "cpu200",
+      "players": 200,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu200-base-4": {
+      "shape": "cpu200",
+      "players": 150,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu200-base-5": {
+      "shape": "cpu200",
+      "players": 100,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu050-base-6": {
+      "shape": "cpu050",
+      "players": 25,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu050-base-7": {
+      "shape": "cpu050",
+      "players": 50,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu050-base-8": {
+      "shape": "cpu050",
+      "players": 100,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu200-base-6": {
+      "shape": "cpu200",
+      "players": 100,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu200-base-7": {
+      "shape": "cpu200",
+      "players": 150,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    },
+    "cpu200-base-8": {
+      "shape": "cpu200",
+      "players": 200,
+      "reason": "NOT RUN: stop rule (a), slot time",
+      "utc": "2026-12-23T12:26:48Z"
+    }
+  },
+  "arm": "reversal",
+  "prepare_utc": "2026-12-23T11:39:17Z",
+  "hold_file": "/var/lib/rpg-deploy-control/deploy-hold",
+  "hold_acquired": false,
+  "hold_set_utc": "2026-12-23T11:39:21Z",
+  "hold_expires": "2026-12-23T13:00:00Z",
+  "prepared_shared": true,
+  "arm_decision_utc": "2026-12-23T11:49:14Z",
+  "arm_gate": [
+    {
+      "check": "g1csr-20261223-gate-1",
+      "busy_med": 52.5,
+      "load1": 1.14,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-2",
+      "busy_med": 54.0,
+      "load1": 1.17,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-3",
+      "busy_med": 70.0,
+      "load1": 1.29,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-4",
+      "busy_med": 47.0,
+      "load1": 1.16,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-5",
+      "busy_med": 63.5,
+      "load1": 0.91,
+      "pass": false
+    }
+  ],
+  "separate_start_utc": "2026-12-23T11:49:52Z",
+  "udp_rule_created_utc": "2026-12-23T11:54:13Z",
+  "prepared": true,
+  "image_tag_on_separate": true,
+  "first_run_start_utc": "2026-12-23T11:55:24Z",
+  "last_run_end_utc": "2026-12-23T12:32:43Z",
+  "notes": [
+    "g1csr-20261223-rv-c0-idle-r1: stop rule (b) co-tenant restart/health change (2026-12-23T11:57:34Z)"
+  ],
+  "paused": null,
+  "resumes": [
+    {
+      "utc": "2026-12-23T12:07:26Z",
+      "paused_was": "g1csr-20261223-rv-c0-idle-r1: stop rule (b) co-tenant restart/health change; manual look required",
+      "note": "manual look 12:08Z: separate host (reversal server) has zero containers besides ours before and after rv-c0-idle-r1 (docker ps -a empty); cotenants-before.txt was empty and cotenants-after.txt a single blank line, so server-arm.sh flagged COTENANTS-CHANGED falsely; analyzer rows unchanged. Fixed as deviation 4 (server-arm.sh ignores blank lines in the co-tenant diff), re-uploaded to the separate host. Runner.Worker still running on shared VM at 12:06:28Z, past the 12:05:00Z deadline: reversal decision stands (lead decision)."
+    }
+  ],
+  "hold_cleared_utc": "2026-12-23T12:34:32Z",
+  "rules_revoked": {
+    "udp": {
+      "rules_created": 1,
+      "remaining": 0,
+      "checked_utc": "2026-12-23T12:46:45Z"
+    },
+    "ssh-shared": {
+      "rules_created": 1,
+      "remaining": 0,
+      "checked_utc": "2026-12-23T12:47:02Z"
+    },
+    "ssh-separate": {
+      "rules_created": 1,
+      "remaining": 0,
+      "checked_utc": "2026-12-23T12:47:16Z"
+    }
+  },
+  "separate_stopped_utc": "2026-12-23T12:37:30Z",
+  "separate_final_state": "stopped",
+  "final_instances": {
+    "shared": "running",
+    "separate": "stopped"
+  },
+  "cleanup_verified": false,
+  "cleanup_verified_utc": "2026-12-23T12:39:51Z",
+  "window": {
+    "hold_set_utc": "2026-12-23T11:39:21Z",
+    "arm_decision_utc": "2026-12-23T11:49:14Z",
+    "arm": "reversal",
+    "first_run_start_utc": "2026-12-23T11:55:24Z",
+    "last_run_end_utc": "2026-12-23T12:32:43Z",
+    "hold_cleared_utc": "2026-12-23T12:34:32Z",
+    "separate_start_utc": "2026-12-23T11:49:52Z",
+    "separate_stopped_utc": "2026-12-23T12:37:30Z"
+  }
+}

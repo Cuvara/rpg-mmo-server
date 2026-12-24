@@ -25,7 +25,7 @@ that server. Gameplay traffic never passes through the gateway.
 
 📖 **[Core Flow](backend/docs/CORE_FLOW.md)** — end-to-end walkthrough: login→gameplay sequence, tick loop internals, cross-server events, deployment topology, extension seams. ⚠️ Written against the deleted Go game server; parts of it are stale — Architecture Decisions wins any conflict.
 
-🗺️ **[Client/server flow diagram](backend/docs/CLIENT-SERVER-FLOW.drawio)** — draw.io, two pages: the k3d + Agones topology, and the join sequence including all four `FindServer` outcomes and which of them allocate. Drawn against a live cluster and a passing deploy; the state it depicts is stamped on the diagram.
+🗺️ **[Client/server flow diagram](backend/docs/CLIENT-SERVER-FLOW.drawio)** — draw.io, two pages: the k3d + Agones topology, and the join sequence including all four `FindServer` outcomes and which of them allocate. Shows the post-MVP k3d + Agones topology, not the MVP deploy path (docker compose). Drawn against a live cluster and a passing deploy; the state it depicts is stamped on the diagram.
 
 ### Backend Modules
 
@@ -35,7 +35,7 @@ that server. Gameplay traffic never passes through the gateway.
 | **gateway** | `backend/gateway/` | TCP/KCP listener (auth + redirect, not a gameplay proxy), JWT auth, session manager, server registry, map assignment, event relay |
 | **gameserver-dotnet** | `backend/gameserver-dotnet/` | C# .NET 10 game server — tick loop, combat, input validation, AOI, persistence. Shared game logic with Unity client |
 | **nakama** | `backend/nakama/` | Nakama Go plugins — auth, economy, leaderboard, social (planned) |
-| **deploy** | `backend/deploy/` | Docker, k3s/Agones manifests, CI/CD, dev observability (`grafana/otel-lgtm` — see `backend/deploy/docs/MONITORING.md`) |
+| **deploy** | `backend/deploy/` | Docker compose (MVP deploy path), k3s/Agones manifests (post-MVP), CI/CD, dev observability (`grafana/otel-lgtm` — see `backend/deploy/docs/MONITORING.md`) |
 
 ### Connection Flow
 
@@ -155,7 +155,7 @@ nc localhost 8000
 | Event Stream | Go channels default; Redis Streams implemented (+ACK). C# publishes into `events:game` when `REDIS_ADDR` is set, noop otherwise (ADR-5) | Redis Streams end to end |
 | JWT | Custom HS256 | `golang-jwt/jwt/v5` |
 | AOI | Brute-force | Spatial grid / quadtree |
-| Orchestration | Manual | Agones on k3s |
+| Orchestration | Docker compose (`DEPLOY_MODE=containers`) | Agones on k3s (post-MVP) |
 
 ## Test Results
 
@@ -233,7 +233,7 @@ GitHub Actions pipeline: test shared → test gameserver-dotnet + gateway (paral
 
 CD deploys run a post-deploy smoke test (`backend/smoketest`) that exercises the full login → gameplay flow against the freshly deployed stack; any broken step fails the deploy.
 
-Alongside the binary bundle, CD builds container images for gateway (distroless) and gameserver-dotnet (NativeAOT) (`backend/deploy/docker/`) and pushes them to `ghcr.io/dycuong03/rpg-mmo-{gateway,gameserver}` — production refs only, or `workflow_dispatch` with `build_images=true`. These are the images the Agones fleets pull. Locally: `scripts/build-all.sh --images`.
+Alongside the binary bundle, CD builds container images for gateway (distroless) and gameserver-dotnet (NativeAOT) (`backend/deploy/docker/`) and pushes them to `ghcr.io/dycuong03/rpg-mmo-{gateway,gameserver}` — production refs only, or `workflow_dispatch` with `build_images=true`. The MVP deploy path runs these images under docker compose; the post-MVP Agones fleets pull the same images. Locally: `scripts/build-all.sh --images`.
 
 A separate `ci-dotnet.yml` workflow handles the C# game server: `dotnet build` + `dotnet test` on each push.
 
@@ -248,7 +248,7 @@ sudo RUNNER_TOKEN=<token> ./scripts/bootstrap-vps.sh --labels staging   # on the
 ./scripts/setup-github-env.sh staging --generate                        # anywhere with gh
 ```
 
-Supporting docs: [CICD.md](backend/deploy/docs/CICD.md) (pipeline internals, deploy modes, rollback) · [MONITORING.md](backend/deploy/docs/MONITORING.md) (Grafana/Prometheus) · [RUNBOOK-local-dev.md](backend/deploy/docs/RUNBOOK-local-dev.md) (laptop stack) · [K3S.md](backend/deploy/docs/K3S.md) (k3s + Agones tier).
+Supporting docs: [CICD.md](backend/deploy/docs/CICD.md) (pipeline internals, deploy modes, rollback) · [MONITORING.md](backend/deploy/docs/MONITORING.md) (Grafana/Prometheus) · [RUNBOOK-local-dev.md](backend/deploy/docs/RUNBOOK-local-dev.md) (laptop stack) · [K3S.md](backend/deploy/docs/K3S.md) (k3s + Agones tier, post-MVP; see [MVP deploy path](backend/deploy/docs/K3S.md#mvp-deploy-path-recorded-2026-12-23)).
 
 ## Project Structure
 
