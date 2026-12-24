@@ -115,22 +115,24 @@ PYEOF
 
 # Docker log caps: decide and prepare everything BEFORE any file is written,
 # so a refusal leaves the host untouched.
+# python3 command (tests point DISK_HYGIENE_PYTHON at a fake).
+python_bin=${DISK_HYGIENE_PYTHON:-python3}
 daemon_action=""
 daemon_new="$tmpd/daemon.json"
 if [ "$docker_log_caps" -eq 1 ]; then
   if [ -e "$daemon_dst" ]; then
-    if ! python3 -c 'import json, sys' >/dev/null 2>&1; then
+    if ! "$python_bin" -c 'import json, sys' >/dev/null 2>&1; then
       echo "install-disk-hygiene: python3 is required to merge $daemon_dst; install it or pass --no-docker-log-caps" >&2
       exit 1
     fi
-    verdict="$(python3 -c "$daemon_py" check < "$daemon_dst")" || {
+    verdict="$("$python_bin" -c "$daemon_py" check < "$daemon_dst")" || {
       echo "install-disk-hygiene: refusing to change $daemon_dst" >&2
       exit 1
     }
     if [ "$verdict" = "kept" ]; then
       daemon_action="keep"
     else
-      python3 -c "$daemon_py" merge < "$daemon_dst" > "$daemon_new"
+      "$python_bin" -c "$daemon_py" merge < "$daemon_dst" > "$daemon_new"
       daemon_action="update"
     fi
   else

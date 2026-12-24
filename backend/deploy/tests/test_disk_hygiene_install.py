@@ -94,6 +94,7 @@ class InstallerTests(unittest.TestCase):
     def run_install(self, *args, use_root=True):
         env = dict(os.environ)
         env["PATH"] = posix(self.bin) + os.pathsep + env.get("PATH", "")
+        env["DISK_HYGIENE_PYTHON"] = posix(self.bin / "python3")
         cmd = [BASH, posix(self.tree / "host" / "install-disk-hygiene.sh")]
         if use_root:
             cmd += ["--root", posix(self.root)]

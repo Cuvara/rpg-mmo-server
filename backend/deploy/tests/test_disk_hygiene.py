@@ -764,7 +764,8 @@ class DiskHygieneTests(unittest.TestCase):
     BUILDX_LS = r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"
 
     def buildx_args(self, host=None):
-        return [a for a in self.docker_args(host) if a.startswith("buildx ")]
+        # "buildx du" is the existing build-cache record count, not part of the builder step.
+        return [a for a in self.docker_args(host) if a.startswith("buildx ") and a != "buildx du"]
 
     def test_buildx_prune_runs_only_for_docker_container_builders_in_apply(self):
         (self.fake / "buildx_ls.txt").write_text(self.LISTING, encoding="utf-8", newline="\n")
