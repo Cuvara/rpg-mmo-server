@@ -1,0 +1,2 @@
+CPU(s):                                  2
+Model name:                              Intel(R) Xeon(R) Platinum 8488C

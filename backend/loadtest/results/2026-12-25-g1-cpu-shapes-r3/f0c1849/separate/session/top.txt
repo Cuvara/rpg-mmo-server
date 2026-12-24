@@ -1,0 +1,15 @@
+    PID USER     %CPU ELAPSED COMMAND
+    876 root      0.5     198 dockerd
+     34 root      0.4     205 pr/ttyS0
+      1 root      0.3     205 systemd
+    633 root      0.3     199 containerd
+   1106 root      0.3     197 ssm-agent-worke
+    580 root      0.2     200 amazon-ssm-agen
+    165 root      0.1     204 systemd-journal
+    582 root      0.1     200 snapd
+    229 root      0.1     203 systemd-udevd
+    576 root      0.0     200 networkd-dispat
+    676 root      0.0     199 unattended-upgr
+    371 systemd+  0.0     203 systemd-resolve
+    578 polkitd   0.0     200 polkitd
+    569 message+  0.0     200 dbus-daemon

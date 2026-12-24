@@ -1,0 +1,532 @@
+# t=2026-12-24T19:53:32.415Z
+rpgt-g6nl-02-gameserver 0.73% 86.11MiB / 256MiB
+rpgt-g6nl-02-gateway 0.08% 10.1MiB / 128MiB
+rpgt-g6nl-02-nakama 6.36% 28.12MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.83% 35.38MiB / 512MiB
+rpgt-g6nl-02-redis 0.52% 5.727MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.23MiB / 512MiB
+# t=2026-12-24T19:53:34.598Z
+rpgt-g6nl-02-gameserver 14.32% 86.06MiB / 256MiB
+rpgt-g6nl-02-gateway 3.57% 11.45MiB / 128MiB
+rpgt-g6nl-02-nakama 4.49% 28.39MiB / 1GiB
+rpgt-g6nl-02-postgres-game 2.27% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 5.85% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 1.88% 31.47MiB / 512MiB
+# t=2026-12-24T19:53:36.664Z
+rpgt-g6nl-02-gameserver 26.95% 88.89MiB / 256MiB
+rpgt-g6nl-02-gateway 0.05% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.14MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.50% 5.223MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:38.720Z
+rpgt-g6nl-02-gameserver 29.94% 86.85MiB / 256MiB
+rpgt-g6nl-02-gateway 0.04% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.14MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.57% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 4.53% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:40.763Z
+rpgt-g6nl-02-gameserver 26.21% 86.85MiB / 256MiB
+rpgt-g6nl-02-gateway 0.05% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.14MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.50% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.47% 5.238MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:42.822Z
+rpgt-g6nl-02-gameserver 24.45% 86.85MiB / 256MiB
+rpgt-g6nl-02-gateway 0.17% 11.84MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.18MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.21% 36.09MiB / 512MiB
+rpgt-g6nl-02-redis 0.52% 5.742MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:44.858Z
+rpgt-g6nl-02-gameserver 25.97% 86.96MiB / 256MiB
+rpgt-g6nl-02-gateway 0.37% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.18MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.00% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 5.04% 5.242MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:46.884Z
+rpgt-g6nl-02-gameserver 25.44% 86.95MiB / 256MiB
+rpgt-g6nl-02-gateway 0.05% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.18MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.50% 5.238MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:48.909Z
+rpgt-g6nl-02-gameserver 24.39% 87.11MiB / 256MiB
+rpgt-g6nl-02-gateway 0.08% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.18MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.13% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.61% 5.492MiB / 256MiB
+rpgt-g6nl-02-postgres 4.24% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:50.929Z
+rpgt-g6nl-02-gameserver 18.88% 87.11MiB / 256MiB
+rpgt-g6nl-02-gateway 0.05% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.18MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.49% 5.484MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:52.976Z
+rpgt-g6nl-02-gameserver 14.58% 86.86MiB / 256MiB
+rpgt-g6nl-02-gateway 0.11% 11.59MiB / 128MiB
+rpgt-g6nl-02-nakama 0.05% 28.19MiB / 1GiB
+rpgt-g6nl-02-postgres-game 5.04% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.48% 5.234MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:54.996Z
+rpgt-g6nl-02-gameserver 14.73% 87.12MiB / 256MiB
+rpgt-g6nl-02-gateway 0.30% 11.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.29MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.13% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 4.90% 5.488MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:57.030Z
+rpgt-g6nl-02-gameserver 13.44% 87.12MiB / 256MiB
+rpgt-g6nl-02-gateway 0.36% 11.66MiB / 128MiB
+rpgt-g6nl-02-nakama 0.08% 28.29MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.07% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.56% 5.234MiB / 256MiB
+rpgt-g6nl-02-postgres 0.03% 31.29MiB / 512MiB
+# t=2026-12-24T19:53:59.078Z
+rpgt-g6nl-02-gameserver 12.69% 87.07MiB / 256MiB
+rpgt-g6nl-02-gateway 0.04% 11.65MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.29MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.00% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.51% 5.234MiB / 256MiB
+rpgt-g6nl-02-postgres 4.69% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:01.110Z
+rpgt-g6nl-02-gameserver 12.44% 86.98MiB / 256MiB
+rpgt-g6nl-02-gateway 0.10% 11.68MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.29MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.11% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.484MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:03.140Z
+rpgt-g6nl-02-gameserver 12.36% 86.74MiB / 256MiB
+rpgt-g6nl-02-gateway 0.46% 11.94MiB / 128MiB
+rpgt-g6nl-02-nakama 0.10% 28.33MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.97% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.59% 5.492MiB / 256MiB
+rpgt-g6nl-02-postgres 0.03% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:05.167Z
+rpgt-g6nl-02-gameserver 12.46% 86.69MiB / 256MiB
+rpgt-g6nl-02-gateway 0.28% 11.69MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.33MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 4.77% 5.242MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:07.194Z
+rpgt-g6nl-02-gameserver 11.67% 86.69MiB / 256MiB
+rpgt-g6nl-02-gateway 0.04% 11.73MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.33MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.49% 5.492MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:09.241Z
+rpgt-g6nl-02-gameserver 12.78% 86.84MiB / 256MiB
+rpgt-g6nl-02-gateway 0.28% 11.74MiB / 128MiB
+rpgt-g6nl-02-nakama 0.08% 28.33MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.07% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.60% 5.484MiB / 256MiB
+rpgt-g6nl-02-postgres 4.92% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:11.267Z
+rpgt-g6nl-02-gameserver 11.88% 86.84MiB / 256MiB
+rpgt-g6nl-02-gateway 0.40% 11.75MiB / 128MiB
+rpgt-g6nl-02-nakama 0.11% 28.33MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.09% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.63% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 0.03% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:13.283Z
+rpgt-g6nl-02-gameserver 11.94% 86.84MiB / 256MiB
+rpgt-g6nl-02-gateway 0.09% 11.75MiB / 128MiB
+rpgt-g6nl-02-nakama 0.02% 28.38MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.82% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.492MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:15.314Z
+rpgt-g6nl-02-gameserver 12.31% 86.84MiB / 256MiB
+rpgt-g6nl-02-gateway 0.35% 11.76MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.38MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.14% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 4.78% 5.242MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:17.349Z
+rpgt-g6nl-02-gameserver 11.79% 86.83MiB / 256MiB
+rpgt-g6nl-02-gateway 0.43% 11.77MiB / 128MiB
+rpgt-g6nl-02-nakama 0.10% 28.38MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.09% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.64% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:19.376Z
+rpgt-g6nl-02-gameserver 11.36% 86.77MiB / 256MiB
+rpgt-g6nl-02-gateway 0.07% 11.77MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.38MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.84MiB / 512MiB
+rpgt-g6nl-02-redis 0.49% 5.492MiB / 256MiB
+rpgt-g6nl-02-postgres 4.80% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:21.422Z
+rpgt-g6nl-02-gameserver 12.14% 86.54MiB / 256MiB
+rpgt-g6nl-02-gateway 0.12% 11.77MiB / 128MiB
+rpgt-g6nl-02-nakama 0.02% 28.38MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.15% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.63% 5.48MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:23.484Z
+rpgt-g6nl-02-gameserver 12.09% 86.54MiB / 256MiB
+rpgt-g6nl-02-gateway 0.40% 11.78MiB / 128MiB
+rpgt-g6nl-02-nakama 1.11% 28.51MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.82% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.66% 5.492MiB / 256MiB
+rpgt-g6nl-02-postgres 0.34% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:25.520Z
+rpgt-g6nl-02-gameserver 11.30% 86.54MiB / 256MiB
+rpgt-g6nl-02-gateway 0.22% 11.77MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.51MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 4.81% 5.238MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:27.563Z
+rpgt-g6nl-02-gameserver 9.83% 86.54MiB / 256MiB
+rpgt-g6nl-02-gateway 0.11% 11.78MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.51MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.14% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.56% 5.238MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:29.622Z
+rpgt-g6nl-02-gameserver 9.81% 86.97MiB / 256MiB
+rpgt-g6nl-02-gateway 0.42% 11.79MiB / 128MiB
+rpgt-g6nl-02-nakama 0.08% 28.52MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.10% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.64% 5.492MiB / 256MiB
+rpgt-g6nl-02-postgres 4.78% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:31.644Z
+rpgt-g6nl-02-gameserver 9.91% 86.72MiB / 256MiB
+rpgt-g6nl-02-gateway 0.08% 11.78MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.52MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.73MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:33.688Z
+rpgt-g6nl-02-gameserver 10.67% 86.72MiB / 256MiB
+rpgt-g6nl-02-gateway 0.15% 11.8MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.55MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.76% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.61% 5.242MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:35.765Z
+rpgt-g6nl-02-gameserver 10.10% 86.72MiB / 256MiB
+rpgt-g6nl-02-gateway 0.51% 11.8MiB / 128MiB
+rpgt-g6nl-02-nakama 0.14% 28.55MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.10% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 5.02% 5.238MiB / 256MiB
+rpgt-g6nl-02-postgres 0.03% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:37.801Z
+rpgt-g6nl-02-gameserver 9.57% 86.73MiB / 256MiB
+rpgt-g6nl-02-gateway 0.12% 12.05MiB / 128MiB
+rpgt-g6nl-02-nakama 0.03% 28.55MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.488MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:39.870Z
+rpgt-g6nl-02-gameserver 9.77% 86.68MiB / 256MiB
+rpgt-g6nl-02-gateway 0.16% 11.8MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.55MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.63% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 4.56% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:41.928Z
+rpgt-g6nl-02-gameserver 9.52% 86.93MiB / 256MiB
+rpgt-g6nl-02-gateway 0.38% 11.84MiB / 128MiB
+rpgt-g6nl-02-nakama 0.10% 28.55MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.08% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.58% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:43.955Z
+rpgt-g6nl-02-gameserver 9.07% 86.88MiB / 256MiB
+rpgt-g6nl-02-gateway 0.10% 12.08MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.56MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.84% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.496MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:45.990Z
+rpgt-g6nl-02-gameserver 9.20% 86.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.19% 11.87MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.56MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.11% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 5.57% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:48.031Z
+rpgt-g6nl-02-gameserver 10.85% 86.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.40% 11.91MiB / 128MiB
+rpgt-g6nl-02-nakama 0.10% 28.56MiB / 1GiB
+rpgt-g6nl-02-postgres-game 2.12% 36.02MiB / 512MiB
+rpgt-g6nl-02-redis 0.63% 5.508MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:50.083Z
+rpgt-g6nl-02-gameserver 8.80% 86.62MiB / 256MiB
+rpgt-g6nl-02-gateway 0.11% 11.91MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.56MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.02% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.47% 5.504MiB / 256MiB
+rpgt-g6nl-02-postgres 5.01% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:52.097Z
+rpgt-g6nl-02-gameserver 8.91% 86.61MiB / 256MiB
+rpgt-g6nl-02-gateway 0.12% 12MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.56MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.13% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.5MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:54.136Z
+rpgt-g6nl-02-gameserver 10.03% 86.67MiB / 256MiB
+rpgt-g6nl-02-gateway 0.55% 12.04MiB / 128MiB
+rpgt-g6nl-02-nakama 3.10% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 5.06% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.69% 5.262MiB / 256MiB
+rpgt-g6nl-02-postgres 0.30% 31.29MiB / 512MiB
+# t=2026-12-24T19:54:56.220Z
+rpgt-g6nl-02-gameserver 9.38% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.08% 12.05MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.02% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 4.89% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:54:58.275Z
+rpgt-g6nl-02-gameserver 9.39% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.11% 12.15MiB / 128MiB
+rpgt-g6nl-02-nakama 0.02% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.56% 5.258MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:00.307Z
+rpgt-g6nl-02-gameserver 9.08% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.14% 12.18MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.66% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.58% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 4.70% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:02.360Z
+rpgt-g6nl-02-gameserver 8.93% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.37% 12.21MiB / 128MiB
+rpgt-g6nl-02-nakama 0.10% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.06% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.56% 5.508MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:04.383Z
+rpgt-g6nl-02-gameserver 8.54% 90.77MiB / 256MiB
+rpgt-g6nl-02-gateway 0.10% 12.21MiB / 128MiB
+rpgt-g6nl-02-nakama 3.08% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.60% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.53% 5.504MiB / 256MiB
+rpgt-g6nl-02-postgres 1.72% 35.65MiB / 512MiB
+# t=2026-12-24T19:55:06.515Z
+rpgt-g6nl-02-gameserver 9.32% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.18% 12.26MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.15% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 4.82% 5.504MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:08.556Z
+rpgt-g6nl-02-gameserver 9.17% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.37% 12.29MiB / 128MiB
+rpgt-g6nl-02-nakama 0.11% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.07% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.66% 5.258MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:10.585Z
+rpgt-g6nl-02-gameserver 9.01% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.10% 12.28MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.51% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 4.05% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:12.617Z
+rpgt-g6nl-02-gameserver 8.18% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.15% 12.57MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.13% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.55% 5.508MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:14.650Z
+rpgt-g6nl-02-gameserver 9.07% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.33% 12.37MiB / 128MiB
+rpgt-g6nl-02-nakama 0.10% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 5.05% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.60% 5.508MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:16.720Z
+rpgt-g6nl-02-gameserver 9.22% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.08% 12.36MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 4.64% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:18.732Z
+rpgt-g6nl-02-gameserver 10.97% 90.77MiB / 256MiB
+rpgt-g6nl-02-gateway 0.16% 12.4MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 2.18% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.63% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:20.766Z
+rpgt-g6nl-02-gameserver 8.98% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.48% 12.45MiB / 128MiB
+rpgt-g6nl-02-nakama 0.07% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.56% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.66% 5.258MiB / 256MiB
+rpgt-g6nl-02-postgres 4.54% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:22.820Z
+rpgt-g6nl-02-gameserver 8.85% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.13% 12.45MiB / 128MiB
+rpgt-g6nl-02-nakama 0.15% 28.89MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.54% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 0.04% 31.29MiB / 512MiB
+# t=2026-12-24T19:55:24.852Z
+rpgt-g6nl-02-gameserver 8.84% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.18% 12.73MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.86% 36.07MiB / 512MiB
+rpgt-g6nl-02-redis 0.57% 5.254MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:26.884Z
+rpgt-g6nl-02-gameserver 8.30% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.47% 12.78MiB / 128MiB
+rpgt-g6nl-02-nakama 0.08% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.08% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 5.04% 5.504MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:28.944Z
+rpgt-g6nl-02-gameserver 7.92% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.11% 12.79MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.57% 5.5MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:30.962Z
+rpgt-g6nl-02-gameserver 8.56% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.16% 12.54MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 1.45% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.63% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 4.67% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:33.009Z
+rpgt-g6nl-02-gameserver 9.10% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.42% 12.57MiB / 128MiB
+rpgt-g6nl-02-nakama 0.11% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.09% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.60% 5.258MiB / 256MiB
+rpgt-g6nl-02-postgres 0.03% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:35.026Z
+rpgt-g6nl-02-gameserver 8.21% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.13% 12.56MiB / 128MiB
+rpgt-g6nl-02-nakama 0.02% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 1.09% 39.73MiB / 512MiB
+rpgt-g6nl-02-redis 0.56% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:37.061Z
+rpgt-g6nl-02-gameserver 8.35% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.14% 12.81MiB / 128MiB
+rpgt-g6nl-02-nakama 0.02% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.12% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 5.22% 5.387MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:39.133Z
+rpgt-g6nl-02-gameserver 8.84% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.41% 12.57MiB / 128MiB
+rpgt-g6nl-02-nakama 0.09% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.10% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.61% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:41.151Z
+rpgt-g6nl-02-gameserver 8.67% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.12% 12.57MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 2.83% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.50% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 4.56% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:43.283Z
+rpgt-g6nl-02-gameserver 8.36% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.12% 12.82MiB / 128MiB
+rpgt-g6nl-02-nakama 0.03% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.02% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.53% 5.25MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:45.302Z
+rpgt-g6nl-02-gameserver 7.89% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.16% 12.57MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 4.87% 35.87MiB / 512MiB
+rpgt-g6nl-02-redis 0.60% 5.25MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:47.339Z
+rpgt-g6nl-02-gameserver 8.89% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.44% 12.58MiB / 128MiB
+rpgt-g6nl-02-nakama 0.08% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.09% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 4.81% 5.5MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:49.382Z
+rpgt-g6nl-02-gameserver 8.64% 90.78MiB / 256MiB
+rpgt-g6nl-02-gateway 0.10% 12.58MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 35.85MiB / 512MiB
+rpgt-g6nl-02-redis 0.48% 5.246MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:51.403Z
+rpgt-g6nl-02-gameserver 2.69% 90.53MiB / 256MiB
+rpgt-g6nl-02-gateway 0.04% 12.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 5.60% 35.86MiB / 512MiB
+rpgt-g6nl-02-redis 0.62% 5.355MiB / 256MiB
+rpgt-g6nl-02-postgres 4.83% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:53.504Z
+rpgt-g6nl-02-gameserver 2.01% 90.52MiB / 256MiB
+rpgt-g6nl-02-gateway 0.09% 12.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.12% 28.64MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.84% 29.7MiB / 512MiB
+rpgt-g6nl-02-redis 0.57% 5.367MiB / 256MiB
+rpgt-g6nl-02-postgres 0.02% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:55.518Z
+rpgt-g6nl-02-gameserver 1.74% 90.52MiB / 256MiB
+rpgt-g6nl-02-gateway 0.06% 12.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 25.79MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 29.46MiB / 512MiB
+rpgt-g6nl-02-redis 0.56% 5.363MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:57.553Z
+rpgt-g6nl-02-gameserver 1.51% 90.52MiB / 256MiB
+rpgt-g6nl-02-gateway 0.06% 12.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 25.79MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 29.46MiB / 512MiB
+rpgt-g6nl-02-redis 4.87% 5.613MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:55:59.579Z
+rpgt-g6nl-02-gameserver 1.64% 90.52MiB / 256MiB
+rpgt-g6nl-02-gateway 0.05% 12.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 25.79MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.00% 29.46MiB / 512MiB
+rpgt-g6nl-02-redis 0.50% 5.367MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB
+# t=2026-12-24T19:56:01.606Z
+rpgt-g6nl-02-gameserver 1.55% 90.52MiB / 256MiB
+rpgt-g6nl-02-gateway 0.06% 12.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.01% 25.79MiB / 1GiB
+rpgt-g6nl-02-postgres-game 5.02% 29.46MiB / 512MiB
+rpgt-g6nl-02-redis 0.50% 5.359MiB / 256MiB
+rpgt-g6nl-02-postgres 4.99% 31.28MiB / 512MiB
+# t=2026-12-24T19:56:03.679Z
+rpgt-g6nl-02-gameserver 1.53% 90.55MiB / 256MiB
+rpgt-g6nl-02-gateway 0.06% 12.61MiB / 128MiB
+rpgt-g6nl-02-nakama 0.03% 25.79MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.01% 29.46MiB / 512MiB
+rpgt-g6nl-02-redis 0.54% 5.613MiB / 256MiB
+rpgt-g6nl-02-postgres 0.01% 31.28MiB / 512MiB
+# t=2026-12-24T19:56:05.702Z
+rpgt-g6nl-02-gameserver 1.69% 90.6MiB / 256MiB
+rpgt-g6nl-02-gateway 0.23% 12.64MiB / 128MiB
+rpgt-g6nl-02-nakama 0.18% 25.79MiB / 1GiB
+rpgt-g6nl-02-postgres-game 0.00% 29.46MiB / 512MiB
+rpgt-g6nl-02-redis 0.50% 5.363MiB / 256MiB
+rpgt-g6nl-02-postgres 0.00% 31.28MiB / 512MiB

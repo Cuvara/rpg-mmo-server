@@ -1,0 +1,2 @@
+tenant-containers=0 tenant-volumes=0 tenant-networks=0
+tenant-purged

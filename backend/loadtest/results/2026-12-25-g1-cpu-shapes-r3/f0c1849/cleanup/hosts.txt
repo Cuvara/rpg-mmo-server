@@ -1,0 +1,12 @@
+## shared
+container-absent
+env-files-shredded
+session-dir-absent
+
+## separate
+container-absent
+env-files-shredded
+session-dir-absent
+udp-9600-free
+image-tag-absent
+

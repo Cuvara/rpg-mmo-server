@@ -1,0 +1,32 @@
+{
+  "run": "g6n2-nak-churn-p25-r2-20261224T195307Z",
+  "start_utc": "2026-12-24T19:53:07Z",
+  "end_utc": "2026-12-24T19:56:08Z",
+  "runner": {
+    "before": "observed_utc=2026-12-24T19:53:13Z\nunit=actions.runner.Cuvara.cuvara-vm-1.service active=active paused_marker=no\nunit=actions.runner.Cuvara.cuvara-vm-2.service active=inactive paused_marker=no\nrunner_worker_processes=1\nload=3.39 3.46 3.72\n",
+    "hold_set": false,
+    "note": "Runner.Worker count 1: no marker set, cell runs without our hold"
+  },
+  "workstation": {
+    "pid": 15888,
+    "python": "3.14.4",
+    "platform": "win32",
+    "max_cells_budget": "3",
+    "sampled_utc": "2026-12-24T19:53:07Z",
+    "memory_load_percent": 55,
+    "free_mb": 14488,
+    "total_mb": 32546
+  },
+  "workstation_after": {
+    "pid": 15888,
+    "python": "3.14.4",
+    "platform": "win32",
+    "max_cells_budget": "3",
+    "sampled_utc": "2026-12-24T19:56:11Z",
+    "memory_load_percent": 72,
+    "free_mb": 9021,
+    "total_mb": 32546
+  },
+  "ci_busy": [],
+  "ci_busy_after": []
+}
