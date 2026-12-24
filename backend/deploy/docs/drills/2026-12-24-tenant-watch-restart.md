@@ -74,15 +74,15 @@ Under a short deploy hold, one container only (no compose, no volume or config c
 
 | Commit | Change |
 |---|---|
-| `<commit>` | `tenant-watch.sh` survives a failed run in loop mode; tests in `watch_test.sh` and `test_monitoring_config.py`. |
-| `<commit>` | This drill record and the `rpg-tenant-watch exited` entry in `RUNBOOK-CLOUD-VM.md`. |
+| `a1ff2c5d` | `tenant-watch.sh` survives a failed run in loop mode; tests in `watch_test.sh` and `test_monitoring_config.py`. |
+| `cf8ba5d3` | This drill record and the `rpg-tenant-watch exited` entry in `RUNBOOK-CLOUD-VM.md`. |
 
 ## Tests
 
 | Suite | Result |
 |---|---|
-| `tests/tenant/watch_test.sh` | `<count>` |
-| `tests/test_monitoring_config.py` | `<count>` |
+| `tests/tenant/watch_test.sh` (WSL, dash; busybox not installed there) | PASS, 25 cases, 0 failures (3 new: loop survives failed mv, once-mode failure exits 1 with no partial file, loop retries when the out dir cannot be created) |
+| `tests/test_monitoring_config.py` (pytest) | 9 passed, 8 subtests passed |
 
 ## Windows
 
