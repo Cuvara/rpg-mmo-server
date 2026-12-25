@@ -3,6 +3,8 @@
 # Run from the repository root: bash backend/deploy/tests/tenant/tenant_test.sh
 set -uo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# PATH before the id/stat shim dir is prepended: standalone suites run on this one.
+ORIGINAL_PATH=$PATH
 DEPLOY=$(cd -- "$HERE/../.." && pwd)
 PROVISION=$DEPLOY/tenant/provision-tenant.sh
 DEPROVISION=$DEPLOY/tenant/deprovision-tenant.sh
@@ -1788,6 +1790,10 @@ deploy_suite() {
 run_case 'deploy and history verbs: deploy_test.sh passes (good, rollback, dry run, lock, retention, history, usage)' deploy_suite
 run_case 'public endpoint and firewall contracts: endpoint_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/endpoint_test.sh"
 run_case 'encrypted tenant storage and runtime contracts: secrets_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/secrets_test.sh"
+# Standalone suites that build their own fixtures run in a clean environment: no
+# exported TENANT_* / TENANT_TEST_* variable (TENANT_TEST_UID=0) and no id/stat shims.
+run_case 'tenant entrypoint tolerates old analytics mounts: entrypoint_compat_test.sh passes' env -i HOME="$HOME" PATH="$ORIGINAL_PATH" ${TMPDIR:+TMPDIR="$TMPDIR"} bash "$HERE/entrypoint_compat_test.sh"
+run_case 'tenant tree sync contracts: sync_tree_test.sh passes' env -i HOME="$HOME" PATH="$ORIGINAL_PATH" ${TMPDIR:+TMPDIR="$TMPDIR"} bash "$HERE/sync_tree_test.sh"
 run_case 'secret class rotation and rollback contracts: rotate_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/rotate_test.sh"
 
 backup_suite() {
