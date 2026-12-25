@@ -1,4 +1,4 @@
-PENDING: PR and CI not yet run
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/668, CI green (15 of 15 checks pass)
 
 # Run report - s23-p6-server-fixes / server (integration)
 
@@ -31,7 +31,7 @@ Plan-named checks, run under WSL bash:
 | backend/deploy/tests/tenant/tenant_test.sh | PASS | `RESULT=PASS (195 cases, 0 failures)`, exit 0; includes backup_test.sh 47/0, watch_test.sh 25/0, entrypoint_compat (nakama TLS ON line printed once, equals Compose line), offsite 187/0 |
 | python3 -m unittest discover -s backend/deploy/tests -p "test_*.py" (host unit tests, same command as ci.yml) | PASS | `Ran 703 tests`, `OK (skipped=13)`, exit 0 |
 | per-module: test_disk_hygiene / test_disk_hygiene_install / test_tenant_watch_probe / test_tenant_watch_registration / test_monitoring_config | PASS | 138 / 25 / 11 / 31 / 12 tests, all OK |
-| CI green (both tasks) | NOT_RUN at QA | branch not yet pushed; graded after the PR in the run report |
+| CI green (both tasks) | PASS | PR #668: 15 of 15 checks pass (see CI below) |
 
 ## Regressions
 - Whole backend/deploy/tests Python suite (703 tests, 13 skipped) and the whole tenant_test.sh aggregate (195 cases) ran, covering suites outside the owned paths: 0 failures.
@@ -49,7 +49,7 @@ Fixed: none
 - Dry run mutates nothing, takes no lock - test_dry_run_is_default_and_calls_no_mutating_command, test_a_dry_run_takes_no_lock_and_never_opens_the_lock_file - ok
 
 ## NOT_RUN
-- CI - `gh pr checks <pr> --watch` - branch not pushed at QA time; runs after the gate in step 4
+- CI - not run at QA time (branch not pushed); ran after the gate on PR #668: 15 of 15 pass
 - flow-check / monitoring-up - `make flow-up && make flow-check` - external, no local docker (owner note)
 
 ## Findings
@@ -62,7 +62,7 @@ Command: `factory-pipeline.py gate s23-p6-server-fixes.plan.json`   Result: READ
 - Commands the gate printed: `git push -u origin fix/deploy/s23-p6-server-fixes`; `gh pr create --base origin/develop --head fix/deploy/s23-p6-server-fixes --title 'P6 dry-run fixes in rpg-mmo-server deploy: watch mount, backup tree, nakama TLS log, disk hygiene' --body-file <report>` (run with `--base develop`)
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/668
 - Title: P6 dry-run fixes in rpg-mmo-server deploy: watch mount, backup tree, nakama TLS log, disk hygiene
 - Base: develop   Head: fix/deploy/s23-p6-server-fixes
 
@@ -70,9 +70,23 @@ Command: `factory-pipeline.py gate s23-p6-server-fixes.plan.json`   Result: READ
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | - | - |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269090/job/160097714360 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160096761771 |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160096761867 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160095175082 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160094453625 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160094453612 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160094453619 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160094453595 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160094453630 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160093880920 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269090/job/160093880543 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160093881221 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160093881367 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269127/job/160093881352 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51785269067/job/160093880508 |
 
-Final state: pending
+Final state: green - 15 of 15 checks pass (including Test deploy shell scripts offline and Test deploy contracts offline, which run tenant_test.sh and the backend/deploy/tests unittest suite)
 
 ## Cost
 - Sessions: 1 integrator session (QA, gate, report, PR, CI); task lead and verify sessions not counted here
