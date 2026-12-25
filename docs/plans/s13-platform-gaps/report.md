@@ -1,12 +1,12 @@
-PASS: https://github.com/Cuvara/rpg-mmo-server/pull/660, CI pending (gate NOT_READY on other repos at QA time)
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/660, CI_STATE_PENDING
 
 # Run report - s13-platform-gaps / server (integration, after srv-develop-merge)
 
-Candidate SHA: a7570d09812998bce837e820160af1495e3d0466   (`git rev-parse HEAD` in the QA tree: a7570d09812998bce837e820160af1495e3d0466 - equal)
+Candidate SHA: fa25d2a0fa15b5d3bebccf88155d6a4596a647dc   (`git rev-parse HEAD` in the QA tree: fa25d2a0fa15b5d3bebccf88155d6a4596a647dc - equal)
 QA agent: claude (claude-opus-5-5)   Implementers: srv-tenant-preflight, srv-backup-sudo, srv-lgtm-healthcheck, srv-secrets-test-uid, srv-tenant-watch-restart, srv-node-exporter-textfile, srv-vm-disk-retention, srv-watch-reg-test-sudo, srv-develop-merge: claude (per task lead reports)
-Tree: the integration worktree of feat/platform/s13-platform-gaps. WSL suites ran on a `git archive` copy of the candidate (`backend/` and `.github/`) under /tmp. Base comparison (shellcheck counts): the same archive of origin/develop (763e2c15).
+Tree: the integration worktree of feat/platform/s13-platform-gaps. WSL suites ran on a `git archive` copy of the candidate (`backend/` and `.github/`) under /tmp, RPG_FACTORY_WORKSPACE set.
 Local Docker: off by owner decision (WSL dockerd not running). Container-based checks are NOT_RUN locally and left to PR CI.
-Delta since the previous integration QA PASS (29aa5272): the srv-develop-merge task (merge commit f962a92a of origin/develop 763e2c15, integrated as a7570d09). `git merge-tree --write-tree` of the merge parents conflicts only in `backend/deploy/CHANGELOG.md` and `backend/deploy/tests/tenant/secrets_test.sh`; the merge commit differs from that auto-merge tree only in those two paths (12 lines: the conflict markers and their duplicate sides); a7570d09 and f962a92a have identical trees.
+Delta since the previous integration QA PASS (a7570d09): fa25d2a0 only, which rewrites `docs/plans/s13-platform-gaps/report.md` without machine-specific paths (1 file, 45+/49-). All checks were re-run on fa25d2a0 regardless.
 
 ## Acceptance criteria
 | Task | Criterion | State | Evidence |
@@ -37,14 +37,13 @@ Delta since the previous integration QA PASS (29aa5272): the srv-develop-merge t
 | srv-watch-reg-test-sudo | test_tenant_watch_registration.py 7/7 pass | PASS | WSL pytest -v: 8 passed (the 7 original tests plus the new precheck test), 0 failed |
 | srv-watch-reg-test-sudo | the precheck refusal path is pinned by a test | PASS | `test_provision_refused_when_sudo_listing_refused PASSED` |
 | srv-watch-reg-test-sudo | no product code change | PASS | b9e70b34 touches `backend/deploy/tests/test_tenant_watch_registration.py` only |
-
 | srv-develop-merge | git merge-base --is-ancestor origin/develop HEAD | PASS | exit 0 (origin/develop 763e2c15, fetched in this session) |
 | srv-develop-merge | secrets_test.sh passes with both sides' cases present | PASS | `RESULT=PASS (71 cases, 0 failures)` (66 s13 cases + develop's 5 ANALYTICS_PLAYER_KEY cases) |
 | srv-develop-merge | CHANGELOG.md keeps all entries of both sides | PASS | every line of origin/develop's `backend/deploy/CHANGELOG.md` is present in HEAD's (sorted line diff: 0 missing) |
 | srv-develop-merge | no other conflict resolution | PASS | merge-tree comparison above: only the two conflicted paths differ |
 
 ## Checks
-`run-checks.py --repo server --tier fast` (run server-20261225T022659-32276-b1cf1ef8):
+`run-checks.py --repo server --tier fast` (run server-20261225T065257-1684-11793070):
 | Tier | Check | State | Evidence |
 |---|---|---|---|
 | fast | server.deploy-compose shell-syntax | PASS | exit 0 |
@@ -54,26 +53,30 @@ Delta since the previous integration QA PASS (29aa5272): the srv-develop-merge t
 | extended | compose-passthrough-tests | HUMAN_REQUIRED | not approved; not a plan check |
 | external | flow-check, publish-images, monitoring-up | HUMAN_REQUIRED | external |
 
-Plan checks (WSL, /tmp copy, RPG_FACTORY_WORKSPACE set):
+Plan checks (WSL, /tmp copy):
 | Tier | Check | State | Evidence |
 |---|---|---|---|
-| plan | tests/tenant/tenant_test.sh | PASS | `RESULT=PASS (193 cases, 0 failures)`, rc=0, 288 s; case 167 PASS, case 189 PASS; no docker-only case skipped |
-| plan | tests/tenant/secrets_test.sh | PASS | 71 cases, 0 failures |
+| plan | tests/tenant/tenant_test.sh | PASS | `RESULT=PASS (193 cases, 0 failures)`, rc=0, 373 s; case 167 PASS, case 189 PASS |
+| plan | tests/tenant/secrets_test.sh | PASS | `RESULT=PASS (71 cases, 0 failures)` |
 | plan | tests/tenant/backup_test.sh | PASS | 37 cases, 0 failures |
-| plan | tests/tenant/watch_test.sh | PASS | 25 cases, 0 failures |
-| plan | tests/tenant/sync_tree_test.sh, rotate_test, deploy_test, labels_test, tier_provision_test | PASS | 78/0, 31/0, 80/0, 6/0, 19/0 |
-| plan | python -m pytest backend/deploy/tests | PASS | 622 passed, 24 skipped, 850 subtests passed; skips: 11 test_sudoers_backup Docker (local docker off by owner decision), 12 test_build_offline (archive is not a git work tree / in-tree SGL), 1 promtool missing |
+| plan | tests/tenant/watch_test.sh | PASS | 25 cases, 0 failures (incl. `ok 25 - loop retries when the out dir cannot be created`) |
+| plan | tests/tenant/sync_tree_test.sh, rotate_test, deploy_test, labels_test | PASS | 78/0, 31/0, 80/0, 6/0 |
+| plan | python -m pytest backend/deploy/tests | PASS | 622 passed, 24 skipped, 850 subtests passed; skips: 11 test_sudoers_backup Docker (local docker off by owner decision), 12 test_build_offline (archive is not a git work tree / sgl-identity tool absent), 1 promtool missing |
 | plan | python -m unittest discover -s backend/deploy/tests (as CI) | PASS | `Ran 646 tests`, `OK (skipped=24)` |
-| plan | pytest test_tenant_watch_registration, test_disk_hygiene, test_disk_hygiene_install, test_monitoring_config, test_sudoers_backup | PASS | 195 passed, 11 skipped (Docker), 70 subtests passed |
+| plan | pytest test_tenant_watch_registration.py -v | PASS | 23 passed, 5 subtests passed (incl. `test_provision_refused_when_sudo_listing_refused`) |
+| plan | pytest test_disk_hygiene, test_disk_hygiene_install, test_monitoring_config, test_sudoers_backup | PASS | 172 passed, 11 skipped (Docker), 65 subtests passed |
 | plan | bash -n on 23 changed shell scripts | PASS | 0 failures |
-| plan | shellcheck -S warning on changed scripts | PASS | every file at or below its origin/develop count except watch_test.sh 5 vs 2 (nit, test file); secrets_test.sh 0, tenant_test.sh 0 (base 4), disk-hygiene.sh 0; new files rpg-tenant-backup, sync-tenant-tree.sh, sync_tree_test.sh 0 |
+| plan | shellcheck -S warning | PASS | secrets_test.sh 0, tenant_test.sh 0, disk-hygiene.sh 0, tenant-watch.sh 0; watch_test.sh 5 (base 2, nit, test file) |
 | plan | docker compose -f backend/deploy/docker-compose.yml config --quiet | PASS | run-checks compose-config exit 0 |
-| plan | aws/bootstrap/test/run-dry-run.sh | NOT_RUN | local docker off by owner decision; PASS at attempt 1 (3320efea) |
+| plan | git merge-base --is-ancestor origin/develop HEAD | PASS | exit 0 (origin/develop 763e2c15, fetched this session) |
+| plan | CHANGELOG keeps develop entries | PASS | sorted line diff of origin/develop vs HEAD `backend/deploy/CHANGELOG.md`: 0 missing |
+| plan | secret / path grep on added lines vs origin/develop | PASS | one hit, the `1.1.1.1` DNS fixture in a test; no host names, keys or local absolute paths |
+| plan | aws/bootstrap/test/run-dry-run.sh | NOT_RUN | local docker off by owner decision; PASS at attempt 1 (3320efea), unchanged since |
 | plan | tests/isolation/isolation_test.sh | NOT_RUN | local docker off by owner decision; attempt 1: identical failures at base (FAIL_AT_BASE) |
 | plan | live checks (preflight, stack ops, sudo -n, tenant-watch, node-exporter, disk apply) | PASS (recorded) | task drill docs; not re-run by integration QA (no VM window) |
 
 ## Regressions
-- All tenant suites wrapped by tenant_test.sh pass (193/0). The develop side's new cases (5 ANALYTICS_PLAYER_KEY secrets cases, analytics/burn-in deploy tests in the 646 unittest run) pass in the merged tree.
+- All tenant suites wrapped by tenant_test.sh pass (193/0). Counts are identical to attempt 4 at a7570d09.
 
 Failing at base: isolation_test.sh (FAIL_AT_BASE per attempt 1; not re-run, Docker off)
 Fixed: none new in this attempt (tenant_test case 167 and test_tenant_watch_registration stay fixed)
@@ -92,25 +95,33 @@ Fixed: none new in this attempt (tenant_test case 167 and test_tenant_watch_regi
 
 ## Findings
 - backend/deploy/tests/tenant/watch_test.sh nit: shellcheck -S warning 5 against 2 at base (SC2034, SC2010). Test file only.
-- docs/plans/s13-platform-gaps/report.md nit: the committed report (19972be7) carries a local absolute path; replaced in this run's report commit.
+
+## Owner steps and follow-ups
+- srv-tenant-preflight: release and rollback live proof is still open. Create the private drill repository (layout from `tools/sgl-template export.sh`), install the builder GitHub App on it with read-only contents, then re-run release and rollback on a fresh registered platform tenant after the s13 deploy.
+- srv-tenant-preflight: `backend/deploy/docs/PILOT-ONBOARDING.md` still names the old `sudo -n true` precheck; the default runtime dir `/dev/shm/rpg-mmo-tenants` is shared between host users; `sync-tenant-tree.sh` nits (`commit_dir` not in the EXIT trap, a comment implies an atomic rename across filesystems).
+- srv-lgtm-healthcheck: `RUNBOOK-CLOUD-VM.md` says one dead component turns lgtm unhealthy, but only Grafana and Prometheus are probed (Loki and OTLP not covered); alloy waits on lgtm healthy, so a slow WAL replay can fail the alloy start. The healthcheck reaches the VM with the next normal deploy.
+- srv-vm-disk-retention (medium): `aws/bootstrap/bootstrap.sh` copies only `/etc/rpg-mmo`, `/usr/local/sbin` and `/etc/systemd/system` from the staged installer tree, so the journald drop-in and the Docker log caps are lost on a fresh or rebuilt VM until `install-disk-hygiene.sh` runs again. The Docker log caps apply to containers created after the next planned dockerd restart.
+- Local Docker was off by owner decision during integration QA: `run-dry-run.sh`, the isolation suites and the Docker cases of `test_sudoers_backup.py` were not re-run locally (they passed or were FAIL_AT_BASE at attempt 1); PR CI covers the CI-listed suites.
+- origin/develop moved after QA (031079fc, PR #661 s15-mvp-gaps: measurement records and docs). `git merge-tree --write-tree HEAD origin/develop` is clean (no conflicts); GitHub CI runs on the merge ref.
 
 ## Gate
-Command: `factory-pipeline.py gate <plan>`   Result: NOT READY (at QA time)
-- Blockers: integration:hub and integration:platform qa verdicts STALE (plan changed); hp-repo-setup-state, hp-runbooks-check, hp-failed-stack-retry, hp-stack-health reviews STALE; hub-main-merge no review verdict; server: committed report.md carries a local absolute path (fixed by this report)
-- Commands the gate printed: not printed - gate NOT_READY
+Command: `factory-pipeline.py gate s13-platform-gaps.plan.json`   Result: READY (Gate: READY_FOR_PR, deliver: pr)
+- Blockers: none. Notes: server open checks compose-passthrough-tests STALE, flow-check, publish-images and monitoring-up HUMAN_REQUIRED; every task reviewed SAME_MODEL (Codex unavailable by owner decision)
+- Commands the gate printed: `git push -u origin feat/platform/s13-platform-gaps`; `gh pr create --base develop --head feat/platform/s13-platform-gaps --title '...' --body-file <report.md>`; `gh pr checks <pr> --watch`
 
 ## PR
-- URL: https://github.com/Cuvara/rpg-mmo-server/pull/660 (existing; reuse)
-- Title: S13: close the platform MVP gaps from the s12 inventory
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/660 (existing PR reused; body updated from this report)
+- Title: S13: close the platform MVP gaps from the s12 inventory - StudioHub SMTP mail and /docs, customer repository connection, builder steps and image publish, SDK Editor CI, runbook checks and walks, live metrics read
 - Base: develop   Head: feat/platform/s13-platform-gaps
 
 ## CI
 Command: `gh pr checks 660 --watch`
-Final state: not run - push waits on the plan gate
+
+CI_PENDING
 
 ## Cost
-- Sessions: integrator (this attempt) plus the task leads and verify sessions listed in the task lead reports
-- Models: claude-opus-5-5 throughout (Codex off by owner decision)
+- Sessions: 9 server task leads with their verify sessions (per task lead reports), 6 server integrator sessions (attempts 1, 2 and 4 BLOCKED, attempt 3 PR opened with conflicts, attempt 5 QA PASS waiting on gate, this session gate + push + CI)
+- Models: task leads, implementers, reviewers and integrator claude (claude-opus-5-5 and sonnet per task); no Codex (owner decision)
 - Tokens: not recorded
 
 VERDICT: PASS
