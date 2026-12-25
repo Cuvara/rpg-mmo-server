@@ -41,6 +41,7 @@ type dropCase struct {
 	preNoHP, noWall, reconnectFailed        bool
 	noReconnected                           bool // keep the rejoin_state, drop the reconnected event
 	sessionClosedBefore, attemptBefore      bool
+	closeCause                              string // the cause of the sessionClosedBefore event
 	holdKind                                string
 	afterID                                 string
 }
@@ -101,7 +102,11 @@ func abruptRun(n int, mut func(i int, d *dropCase)) (events, log string) {
 		rec := uint64(1000 + 10000*i)
 		wall := !d.noWall
 		if d.sessionClosedBefore {
-			eb.add(t0, at.Add(-10*time.Second), "session_closed", obj{"reason": "x"}, true)
+			closed := obj{"reason": "x"}
+			if d.closeCause != "" {
+				closed["cause"] = d.closeCause
+			}
+			eb.add(t0, at.Add(-10*time.Second), "session_closed", closed, true)
 		}
 		if d.attemptBefore {
 			eb.add(t0, at.Add(-9*time.Second), "reconnect_attempt", obj{"attempt": 1}, true)
@@ -693,21 +698,48 @@ func TestU1ReconnectFailedAndUnplannedEvents(t *testing.T) {
 
 }
 
-// An unplanned session_closed or reconnect_attempt outside the client's own drop
-// intervals makes the cell INVALID for attribution in every cell (prereg 6.1, 8.2).
+// An unplanned reconnect_attempt outside the client's own drop intervals makes the cell
+// INVALID for attribution in every cell (prereg 6.1, 8.2); an unplanned session_closed
+// without a client-side cause makes it FAIL (prereg 8.2 as amended 2026-12-25).
 func TestUnplannedEventsInvalidateDropCells(t *testing.T) {
 	for _, tc := range []struct {
 		cell string
 		n    int
 	}{{"u1", 24}, {"u3", 24}} {
-		j := judgeAbrupt(t, tc.cell, tc.n, func(i int, d *dropCase) { d.sessionClosedBefore = i == 7 }, nil)
-		expectVerdict(t, j, VerdictInvalid)
+		// The client closes on its own, then goes on to rejoin and finish normally: no
+		// client-side cause, so FAIL, not INVALID.
+		j := judgeAbrupt(t, tc.cell, tc.n, func(i int, d *dropCase) { d.sessionClosedBefore = i == 7; d.closeCause = "HeartbeatTimeout" }, nil)
+		expectVerdict(t, j, VerdictFail)
 		expectInt(t, tc.cell+" unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
-		if !hasReason(j, "invalid for attribution") || !hasReason(j, "session_closed") {
+		expectInt(t, tc.cell+" unplanned session_closed fail", j.ObserverUnplannedSessionClosedFail, 1)
+		expectInt(t, tc.cell+" unplanned session_closed client side", j.ObserverUnplannedSessionClosedClientSide, 0)
+		if !hasReason(j, "without a client-side cause") || !hasReason(j, "session_closed") || hasReason(j, "invalid for attribution") {
 			t.Errorf("%s reasons %v", tc.cell, j.Reasons)
+		}
+		if len(j.UnplannedSessionCloses) != 1 || j.UnplannedSessionCloses[0].ClientSide || j.UnplannedSessionCloses[0].Cause != "HeartbeatTimeout" ||
+			j.UnplannedSessionCloses[0].User != user || j.UnplannedSessionCloses[0].Line == 0 || j.UnplannedSessionCloses[0].ExitEvidence != "" {
+			t.Errorf("%s closes %+v", tc.cell, j.UnplannedSessionCloses)
 		}
 		if j.ExitCode() != 3 {
 			t.Errorf("%s exit code %d", tc.cell, j.ExitCode())
+		}
+
+		// A close with an absent cause counts as no server reason too.
+		j = judgeAbrupt(t, tc.cell, tc.n, func(i int, d *dropCase) { d.sessionClosedBefore = i == 7 }, nil)
+		expectVerdict(t, j, VerdictFail)
+		expectInt(t, tc.cell+" unplanned session_closed fail (no cause)", j.ObserverUnplannedSessionClosedFail, 1)
+
+		// The reconnect_attempt right after the close is the client's recovery from it:
+		// judged with the close, no reason of its own.
+		j = judgeAbrupt(t, tc.cell, tc.n, func(i int, d *dropCase) {
+			d.sessionClosedBefore, d.attemptBefore, d.closeCause = i == 7, i == 7, "TransportError"
+		}, nil)
+		expectVerdict(t, j, VerdictFail)
+		expectInt(t, tc.cell+" unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
+		expectInt(t, tc.cell+" unplanned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 1)
+		expectInt(t, tc.cell+" unplanned reconnect_attempt after close", j.ObserverUnplannedReconnectAttemptAfterClose, 1)
+		if hasReason(j, "invalid for attribution") || hasReason(j, "unplanned reconnect_attempt") {
+			t.Errorf("%s: a reconnect_attempt after a close must not add a reason: %v", tc.cell, j.Reasons)
 		}
 
 		j = judgeAbrupt(t, tc.cell, tc.n, func(i int, d *dropCase) { d.attemptBefore = i == 7 }, nil)
@@ -1005,13 +1037,166 @@ func TestU0Control(t *testing.T) {
 			t.Errorf("header %+v", j)
 		}
 	})
-	t.Run("session_closed makes it invalid", func(t *testing.T) {
+	t.Run("session_closed without a client-side cause fails it", func(t *testing.T) {
 		var mid evb
-		mid.add(t0, t0.Add(100*time.Second), "session_closed", obj{"reason": "net"}, true)
+		mid.add(t0, t0.Add(100*time.Second), "session_closed", obj{"reason": "net", "cause": "HeartbeatTimeout"}, true)
+		ev, lg := controlRun(mid.lines, nil)
+		j := judge(t, "u0", []string{ev}, lg, nil)
+		expectVerdict(t, j, VerdictFail)
+		expectInt(t, "unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
+		expectInt(t, "unplanned session_closed fail", j.ObserverUnplannedSessionClosedFail, 1)
+		expectInt(t, "unplanned session_closed client side", j.ObserverUnplannedSessionClosedClientSide, 0)
+		if !hasReason(j, "without a client-side cause") || hasReason(j, "invalid for attribution") || j.ExitCode() != 3 {
+			t.Errorf("reasons %v exit %d", j.Reasons, j.ExitCode())
+		}
+		var out bytes.Buffer
+		WriteSummary(&out, j)
+		if !strings.Contains(out.String(), "CHURNJUDGE-UNITY FAIL") || !strings.Contains(out.String(), "cause=HeartbeatTimeout") {
+			t.Errorf("summary: %s", out.String())
+		}
+	})
+	t.Run("a reconnect_attempt after the unplanned close is judged with it", func(t *testing.T) {
+		var mid evb
+		mid.add(t0, t0.Add(100*time.Second), "session_closed", obj{"cause": "TransportError"}, true)
+		mid.add(t0, t0.Add(101*time.Second), "reconnect_attempt", obj{"attempt": 1}, true)
+		mid.add(t0, t0.Add(102*time.Second), "reconnect_attempt", obj{"attempt": 2}, true)
+		ev, lg := controlRun(mid.lines, nil)
+		j := judge(t, "u0", []string{ev}, lg, nil)
+		expectVerdict(t, j, VerdictFail)
+		expectInt(t, "unplanned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 2)
+		expectInt(t, "unplanned reconnect_attempt after close", j.ObserverUnplannedReconnectAttemptAfterClose, 2)
+		if hasReason(j, "invalid for attribution") || hasReason(j, "reconnected on its own") {
+			t.Errorf("reasons %v", j.Reasons)
+		}
+	})
+	t.Run("a reconnect_attempt after a reconnected is standalone again", func(t *testing.T) {
+		var mid evb
+		mid.add(t0, t0.Add(100*time.Second), "session_closed", obj{"cause": "TransportError"}, true)
+		mid.add(t0, t0.Add(101*time.Second), "reconnect_attempt", obj{"attempt": 1}, true)
+		mid.add(t0, t0.Add(105*time.Second), "reconnected", obj{"generation": 2}, true)
+		mid.add(t0, t0.Add(200*time.Second), "reconnect_attempt", obj{"attempt": 1}, true)
 		ev, lg := controlRun(mid.lines, nil)
 		j := judge(t, "u0", []string{ev}, lg, nil)
 		expectVerdict(t, j, VerdictInvalid)
-		expectInt(t, "unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
+		expectInt(t, "unplanned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 2)
+		expectInt(t, "unplanned reconnect_attempt after close", j.ObserverUnplannedReconnectAttemptAfterClose, 1)
+		if !hasReason(j, "1 unplanned reconnect_attempt") || !hasReason(j, "without a client-side cause") {
+			t.Errorf("reasons %v", j.Reasons)
+		}
+	})
+	t.Run("a close with a client-side cause is invalid", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			cause    string // empty: no cause field
+			tail     func(eb *evb)
+			verdict  string
+			evidence string
+		}{
+			{"LocalClose then finish error", "LocalClose", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "finish", obj{"outcome": "error"}, true)
+			}, VerdictInvalid, "finish outcome=error"},
+			{"absent cause then finish aborted", "", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "finish", obj{"outcome": "aborted"}, true)
+			}, VerdictInvalid, "finish outcome=aborted"},
+			{"HeartbeatTimeout then error event", "HeartbeatTimeout", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "error", obj{"message": "boom"}, true)
+				eb.add(t0, t0.Add(102*time.Second), "finish", obj{"outcome": "left"}, true)
+			}, VerdictInvalid, "error event"},
+			{"LocalClose then the file ends (crash)", "LocalClose", func(eb *evb) {}, VerdictInvalid, "no finish event"},
+			{"LocalClose then reconnect_attempt then the file ends", "LocalClose", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "reconnect_attempt", obj{"attempt": 1}, true)
+			}, VerdictInvalid, "no finish event"},
+			{"LocalClose then finish completed", "LocalClose", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "finish", obj{"outcome": "completed"}, true)
+			}, VerdictFail, ""},
+			{"LocalClose then finish left", "LocalClose", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "finish", obj{"outcome": "left"}, true)
+			}, VerdictFail, ""},
+			{"LocalClose, reconnected, then finish error", "LocalClose", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "reconnected", obj{"generation": 2}, true)
+				eb.add(t0, t0.Add(102*time.Second), "finish", obj{"outcome": "error"}, true)
+			}, VerdictFail, ""},
+			{"LocalClose, in_world, then the file ends", "LocalClose", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "in_world", obj{"user_id": user}, true)
+			}, VerdictFail, ""},
+			// A server-initiated reason is never client-side, whatever happens to the process.
+			{"Kicked then finish error", "Kicked", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "finish", obj{"outcome": "error"}, true)
+			}, VerdictFail, "finish outcome=error"},
+			{"ServerDisconnect then the file ends", "ServerDisconnect", func(eb *evb) {}, VerdictFail, "no finish event"},
+			{"PeerClosed then error event", "PeerClosed", func(eb *evb) {
+				eb.add(t0, t0.Add(101*time.Second), "error", obj{"message": "boom"}, true)
+			}, VerdictFail, "error event"},
+		} {
+			var eb evb
+			eb.add(t0, t0, "in_world", obj{"user_id": user}, true)
+			eb.add(t0, t0.Add(3*time.Second), "rejoin_state", obj{"entity_id": user, "present": true, "keyframe": true, "tick": 300, "x": 1, "y": 2, "hp": 100}, true)
+			closed := obj{"reason": "net"}
+			if tc.cause != "" {
+				closed["cause"] = tc.cause
+			}
+			eb.add(t0, t0.Add(100*time.Second), "session_closed", closed, true)
+			tc.tail(&eb)
+			j := judge(t, "u0", []string{eb.text()}, "\n", nil)
+			if j.Verdict != tc.verdict {
+				t.Errorf("%s: verdict %s, want %s; reasons %v", tc.name, j.Verdict, tc.verdict, j.Reasons)
+				continue
+			}
+			expectInt(t, tc.name+": unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
+			if len(j.UnplannedSessionCloses) != 1 {
+				t.Errorf("%s: closes %+v", tc.name, j.UnplannedSessionCloses)
+				continue
+			}
+			c := j.UnplannedSessionCloses[0]
+			wantClient := tc.verdict == VerdictInvalid
+			if c.ClientSide != wantClient || c.ExitEvidence != tc.evidence || c.Cause != tc.cause || c.Reason != "net" {
+				t.Errorf("%s: close %+v, want client_side %t evidence %q", tc.name, c, wantClient, tc.evidence)
+			}
+			if wantClient {
+				expectInt(t, tc.name+": client side", j.ObserverUnplannedSessionClosedClientSide, 1)
+				expectInt(t, tc.name+": fail", j.ObserverUnplannedSessionClosedFail, 0)
+				if !hasReason(j, "invalid for attribution") || !hasReason(j, "with a client-side cause") {
+					t.Errorf("%s: reasons %v", tc.name, j.Reasons)
+				}
+			} else {
+				expectInt(t, tc.name+": client side", j.ObserverUnplannedSessionClosedClientSide, 0)
+				expectInt(t, tc.name+": fail", j.ObserverUnplannedSessionClosedFail, 1)
+				if !hasReason(j, "without a client-side cause") || hasReason(j, "invalid for attribution") {
+					t.Errorf("%s: reasons %v", tc.name, j.Reasons)
+				}
+			}
+		}
+	})
+	t.Run("a close with a client-side cause outranks a close without one", func(t *testing.T) {
+		var eb evb
+		eb.add(t0, t0, "in_world", obj{"user_id": user}, true)
+		eb.add(t0, t0.Add(50*time.Second), "session_closed", obj{"cause": "Kicked"}, true)
+		eb.add(t0, t0.Add(60*time.Second), "reconnected", obj{"generation": 2}, true)
+		eb.add(t0, t0.Add(100*time.Second), "session_closed", obj{"cause": "LocalClose"}, true)
+		j := judge(t, "u0", []string{eb.text()}, "\n", nil)
+		expectVerdict(t, j, VerdictInvalid)
+		expectInt(t, "unplanned session_closed", j.ObserverUnplannedSessionClosed, 2)
+		expectInt(t, "client side", j.ObserverUnplannedSessionClosedClientSide, 1)
+		expectInt(t, "fail", j.ObserverUnplannedSessionClosedFail, 1)
+		if !hasReason(j, "without a client-side cause") || !hasReason(j, "with a client-side cause") {
+			t.Errorf("both reasons must stay listed: %v", j.Reasons)
+		}
+	})
+	t.Run("a close in a drop cell with a client-side cause is invalid", func(t *testing.T) {
+		// The crash case: the file never reaches a finish after the close.
+		ev, lg := abruptRun(24, nil)
+		var tail evb
+		tail.add(t0, t0.Add(5000*time.Second), "session_closed", obj{"cause": "LocalClose"}, true)
+		lines := strings.Split(strings.TrimSpace(ev), "\n")
+		// Splice the close before the end-of-run quit and cut the quit, close and finish
+		// that follow, so the process ends without a finish after the unplanned close.
+		kept := append(append([]string(nil), lines[:len(lines)-3]...), tail.lines[0])
+		j := judge(t, "u1", []string{strings.Join(kept, "\n") + "\n"}, lg, nil)
+		expectVerdict(t, j, VerdictInvalid)
+		expectInt(t, "client side", j.ObserverUnplannedSessionClosedClientSide, 1)
+		if len(j.UnplannedSessionCloses) != 1 || j.UnplannedSessionCloses[0].ExitEvidence != "no finish event" {
+			t.Errorf("closes %+v", j.UnplannedSessionCloses)
+		}
 	})
 	t.Run("reconnect_attempt makes it invalid", func(t *testing.T) {
 		var mid evb
@@ -1096,5 +1281,30 @@ func TestJudgeInputs(t *testing.T) {
 	}
 	if j.RunID != "g5u-u1-x" {
 		t.Errorf("run id %q", j.RunID)
+	}
+}
+
+// ParseEvents reads the cause and reason of a session_closed and the outcome of a finish,
+// and the error kind is known; a field of another JSON type is ignored, not a bad line.
+func TestParseEventsCloseFields(t *testing.T) {
+	f, err := ParseEvents(strings.NewReader(
+		`{"t":1,"event":"session_closed","user_id":"a","cause":"Kicked","reason":"kick"}`+"\n"+
+			`{"t":2,"event":"session_closed","user_id":"a","cause":3,"reason":{"x":1}}`+"\n"+
+			`{"t":3,"event":"error","user_id":"a","message":"boom"}`+"\n"+
+			`{"t":4,"event":"finish","user_id":"a","outcome":"error"}`+"\n"), "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.NonJSON != 0 || len(f.Events) != 4 || len(f.Unknown) != 0 {
+		t.Fatalf("file %+v", f)
+	}
+	if e := f.Events[0]; e.Cause != "Kicked" || e.Reason != "kick" {
+		t.Errorf("event %+v", e)
+	}
+	if e := f.Events[1]; e.Cause != "" || e.Reason != "" {
+		t.Errorf("event %+v", e)
+	}
+	if f.Events[2].Kind != "error" || f.Events[3].Outcome != "error" {
+		t.Errorf("events %+v %+v", f.Events[2], f.Events[3])
 	}
 }

@@ -57,8 +57,11 @@ const (
 	VerdictFail         = "FAIL"
 	VerdictInconclusive = "INCONCLUSIVE"
 	// VerdictInvalid is a cell excluded for attribution (prereg 6.1 and 8.2): a client
-	// reconnected or closed on its own outside every injected drop, so the cell cannot
-	// say what the drop did. It outranks FAIL and INCONCLUSIVE.
+	// reconnected on its own outside every injected drop, or closed its session outside
+	// every drop with a client-side cause (its own process exited or crashed and the
+	// server gave no close reason), so the cell cannot say what the drop did. An
+	// unplanned session close without a client-side cause is FAIL instead (the
+	// 2026-12-25 amendment of prereg 8.2). INVALID outranks FAIL and INCONCLUSIVE.
 	VerdictInvalid    = "INVALID"
 	VerdictNotCounted = "NOT_COUNTED"
 )
@@ -114,12 +117,34 @@ const (
 	kindSessionClosed    = "session_closed"
 	kindQuitRequested    = "quit_requested"
 	kindFinish           = "finish"
+	kindError            = "error"
 )
 
 var knownKinds = map[string]bool{
 	kindInWorld: true, kindPreDrop: true, kindRejoinState: true, kindReconnectAttempt: true,
 	kindReconnected: true, kindReconnectFailed: true, kindSessionClosed: true,
-	kindQuitRequested: true, kindFinish: true,
+	kindQuitRequested: true, kindFinish: true, kindError: true,
+}
+
+// Finish outcomes of TestLabRunner that end a run normally. Any other outcome (error,
+// aborted, destroyed, quit) is a process that stopped on its own.
+const (
+	outcomeCompleted = "completed"
+	outcomeLeft      = "left"
+)
+
+// serverCloseCauses are the Netcode DisconnectCause names of a session_closed event
+// that the server caused. Any other cause (LocalClose, HeartbeatTimeout, TransportError,
+// ProtocolError) or none at all is not a server-initiated close reason.
+var serverCloseCauses = []string{"Kicked", "ServerDisconnect", "PeerClosed"}
+
+func serverInitiatedCause(cause string) bool {
+	for _, c := range serverCloseCauses {
+		if strings.EqualFold(cause, c) {
+			return true
+		}
+	}
+	return false
 }
 
 // NotJudgedHere lists what this judge leaves to the harness and the server
@@ -192,6 +217,12 @@ type Event struct {
 	Present *bool `json:"present,omitempty"`
 	// Keyframe is the rejoin_state's "keyframe" field, false when absent.
 	Keyframe bool `json:"keyframe,omitempty"`
+	// Cause and Reason are the session_closed event's "cause" (Netcode DisconnectCause
+	// name) and "reason" fields; Outcome is the finish event's "outcome". Empty when
+	// absent.
+	Cause   string `json:"cause,omitempty"`
+	Reason  string `json:"reason,omitempty"`
+	Outcome string `json:"outcome,omitempty"`
 }
 
 // EventFile is one parsed TestLab events file: one player process.
@@ -221,20 +252,35 @@ type EventFile struct {
 }
 
 type rawEvent struct {
-	T          *float64 `json:"t"`
-	Event      string   `json:"event"`
-	UnixMS     *float64 `json:"unix_ms"`
-	UTC        string   `json:"utc"`
-	UserID     string   `json:"user_id"`
-	EntityID   string   `json:"entity_id"`
-	ID         string   `json:"id"`
-	Tick       *float64 `json:"tick"`
-	X          *float64 `json:"x"`
-	Y          *float64 `json:"y"`
-	HP         *float64 `json:"hp"`
-	Present    *bool    `json:"present"`
-	Keyframe   *bool    `json:"keyframe"`
-	Generation *float64 `json:"generation"`
+	T          *float64    `json:"t"`
+	Event      string      `json:"event"`
+	UnixMS     *float64    `json:"unix_ms"`
+	UTC        string      `json:"utc"`
+	UserID     string      `json:"user_id"`
+	EntityID   string      `json:"entity_id"`
+	ID         string      `json:"id"`
+	Tick       *float64    `json:"tick"`
+	X          *float64    `json:"x"`
+	Y          *float64    `json:"y"`
+	HP         *float64    `json:"hp"`
+	Present    *bool       `json:"present"`
+	Keyframe   *bool       `json:"keyframe"`
+	Generation *float64    `json:"generation"`
+	Cause      looseString `json:"cause"`
+	Reason     looseString `json:"reason"`
+	Outcome    looseString `json:"outcome"`
+}
+
+// looseString reads a JSON string and ignores any other JSON value, so a field of an
+// unexpected type never turns a whole event line into a non-JSON line.
+type looseString string
+
+func (s *looseString) UnmarshalJSON(b []byte) error {
+	var v string
+	if err := json.Unmarshal(b, &v); err == nil {
+		*s = looseString(v)
+	}
+	return nil
 }
 
 func finite(p *float64) bool { return p != nil && !math.IsNaN(*p) && !math.IsInf(*p, 0) }
@@ -283,7 +329,10 @@ func (f *EventFile) add(lineNo int, raw string) {
 			f.anyUser = r.UserID
 		}
 	}
-	e := &Event{Line: lineNo, Kind: r.Event, UserID: r.UserID, EntityID: r.EntityID, Present: r.Present}
+	e := &Event{
+		Line: lineNo, Kind: r.Event, UserID: r.UserID, EntityID: r.EntityID, Present: r.Present,
+		Cause: string(r.Cause), Reason: string(r.Reason), Outcome: string(r.Outcome),
+	}
 	if e.EntityID == "" {
 		e.EntityID = r.ID
 	}
@@ -586,9 +635,21 @@ type Judgement struct {
 	UnevaluableShare    float64        `json:"unevaluable_share"`
 	MaxPreDropDistance  float64        `json:"max_pre_drop_distance_units"`
 
-	ObserverUnplannedSessionClosed    int `json:"observer_unplanned_session_closed"`
-	ObserverUnplannedReconnectAttempt int `json:"observer_unplanned_reconnect_attempt"`
-	TeardownEventsExcluded            int `json:"teardown_events_excluded"`
+	// ObserverUnplannedSessionClosed counts every session_closed outside every drop
+	// interval of its client and before its teardown. ...ClientSide are those with a
+	// client-side cause (INVALID); ...Fail the others (FAIL, prereg 8.2 as amended
+	// 2026-12-25). ObserverUnplannedReconnectAttempt counts every such reconnect_attempt;
+	// ...AfterClose those that follow an unplanned session_closed of the same client
+	// with no reconnected in between: they are the client's recovery from that close
+	// and are judged with it.
+	ObserverUnplannedSessionClosed              int `json:"observer_unplanned_session_closed"`
+	ObserverUnplannedSessionClosedClientSide    int `json:"observer_unplanned_session_closed_client_side"`
+	ObserverUnplannedSessionClosedFail          int `json:"observer_unplanned_session_closed_fail"`
+	ObserverUnplannedReconnectAttempt           int `json:"observer_unplanned_reconnect_attempt"`
+	ObserverUnplannedReconnectAttemptAfterClose int `json:"observer_unplanned_reconnect_attempt_after_close"`
+	// UnplannedSessionCloses lists every unplanned session_closed with its evidence.
+	UnplannedSessionCloses []UnplannedClose `json:"unplanned_session_closes,omitempty"`
+	TeardownEventsExcluded int              `json:"teardown_events_excluded"`
 	// DropsWithoutRejoin names every attempted drop whose rejoin did not land: no
 	// `reconnected` (abrupt) or no `in_world` of a relaunched process (graceful).
 	DropsWithoutRejoin []string `json:"drops_without_rejoin,omitempty"`
@@ -647,6 +708,59 @@ func buildSeq(files []*EventFile) []seqEv {
 		}
 	}
 	return seq
+}
+
+// UnplannedClose is one session_closed of a client outside every drop interval of that
+// client and before its teardown, with the evidence that decides FAIL or INVALID.
+type UnplannedClose struct {
+	User       string `json:"user"`
+	EventsFile string `json:"events_file"`
+	Line       int    `json:"line"`
+	Cause      string `json:"cause,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	// ServerReason is true when the close carries a server-initiated cause (Kicked,
+	// ServerDisconnect, PeerClosed).
+	ServerReason bool `json:"server_reason"`
+	// ExitEvidence says how the client's process ended after the close ("error event",
+	// "finish outcome=error", "no finish event"); empty when it did not end.
+	ExitEvidence string `json:"exit_evidence,omitempty"`
+	// ClientSide is true when there is no server reason and the process ended: the cell
+	// is INVALID for attribution. Otherwise the close is a FAIL.
+	ClientSide bool `json:"client_side"`
+}
+
+// classifyClose decides whether the unplanned session_closed at seq[i] has a client-side
+// cause (prereg 8.2 as amended 2026-12-25): no server-initiated close reason, and the
+// client's own process ended afterwards (an error event, a finish whose outcome is not
+// completed or left, or the file ending with no finish) with no reconnected or in_world
+// event in between. Only the close's own events file is read.
+func classifyClose(user string, seq []seqEv, i int) UnplannedClose {
+	e := seq[i].ev
+	uc := UnplannedClose{
+		User: user, EventsFile: seq[i].path, Line: e.Line, Cause: e.Cause, Reason: e.Reason,
+		ServerReason: serverInitiatedCause(e.Cause),
+	}
+	uc.ExitEvidence = "no finish event"
+scan:
+	for k := i + 1; k < len(seq) && seq[k].file == seq[i].file; k++ {
+		switch f := seq[k].ev; f.Kind {
+		case kindReconnected, kindInWorld:
+			uc.ExitEvidence = ""
+			break scan
+		case kindError:
+			uc.ExitEvidence = "error event"
+			break scan
+		case kindFinish:
+			if strings.EqualFold(f.Outcome, outcomeCompleted) || strings.EqualFold(f.Outcome, outcomeLeft) {
+				uc.ExitEvidence = ""
+			} else {
+				uc.ExitEvidence = "finish outcome=" + orNone(f.Outcome)
+			}
+			break scan
+		}
+	}
+	uc.ClientSide = !uc.ServerReason && uc.ExitEvidence != ""
+	return uc
 }
 
 // ---------------------------------------------------------------- drops
@@ -993,8 +1107,14 @@ func Judge(files []*EventFile, log *load.HoldStateLog, opt Options) (*Judgement,
 		}
 		tear := teardownStart(seq, ud)
 		windows[user] = userWindow(seq, tear)
+		// afterClose is true from an unplanned session_closed of this client until its
+		// next reconnected (or the in_world of a relaunched process): a reconnect_attempt
+		// in that span is the client's own recovery from the close.
+		afterClose := false
 		for i, s := range seq {
 			switch s.ev.Kind {
+			case kindReconnected, kindInWorld:
+				afterClose = false
 			case kindReconnectFailed:
 				j.ReconnectFailed++
 			case kindSessionClosed, kindReconnectAttempt:
@@ -1011,8 +1131,19 @@ func Judge(files []*EventFile, log *load.HoldStateLog, opt Options) (*Judgement,
 					j.TeardownEventsExcluded++
 				case s.ev.Kind == kindSessionClosed:
 					j.ObserverUnplannedSessionClosed++
+					uc := classifyClose(user, seq, i)
+					if uc.ClientSide {
+						j.ObserverUnplannedSessionClosedClientSide++
+					} else {
+						j.ObserverUnplannedSessionClosedFail++
+					}
+					j.UnplannedSessionCloses = append(j.UnplannedSessionCloses, uc)
+					afterClose = true
 				default:
 					j.ObserverUnplannedReconnectAttempt++
+					if afterClose {
+						j.ObserverUnplannedReconnectAttemptAfterClose++
+					}
 				}
 			}
 		}
@@ -1238,12 +1369,8 @@ func (j *Judgement) decide(spec CellSpec, opt Options) {
 		if n := j.HoldLines + j.ReleaseLines; n > 0 {
 			fail = append(fail, fmt.Sprintf("%d hold_state line(s) of the run's users inside the run window (hold %d, release %d)", n, j.HoldLines, j.ReleaseLines))
 		}
-		if j.ObserverUnplannedSessionClosed > 0 {
-			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned session_closed event(s) on a control client", j.ObserverUnplannedSessionClosed))
-		}
-		if j.ObserverUnplannedReconnectAttempt > 0 {
-			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned reconnect_attempt event(s) on a control client (it reconnected on its own)", j.ObserverUnplannedReconnectAttempt))
-		}
+		inv, fl := j.unplannedReasons("on a control client", "on a control client (it reconnected on its own)")
+		invalid, fail = append(invalid, inv...), append(fail, fl...)
 		if j.UnwindowedLines > 0 {
 			inc = append(inc, fmt.Sprintf("%d hold_state line(s) of user(s) %s cannot be windowed (no wall clock in their events), so the control's silence is unproven",
 				j.UnwindowedLines, strings.Join(j.UnwindowedUsers, ", ")))
@@ -1264,12 +1391,8 @@ func (j *Judgement) decide(spec CellSpec, opt Options) {
 		if j.WrongKindLines > 0 {
 			fail = append(fail, fmt.Sprintf("%d hold_state line(s) of the wrong kind (want %s)", j.WrongKindLines, spec.ExpectedKind))
 		}
-		if j.ObserverUnplannedSessionClosed > 0 {
-			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned session_closed event(s) outside a drop interval of the same client", j.ObserverUnplannedSessionClosed))
-		}
-		if j.ObserverUnplannedReconnectAttempt > 0 {
-			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned reconnect_attempt event(s) outside a drop interval of the same client", j.ObserverUnplannedReconnectAttempt))
-		}
+		inv, fl := j.unplannedReasons("outside a drop interval of the same client", "outside a drop interval of the same client")
+		invalid, fail = append(invalid, inv...), append(fail, fl...)
 		if n := len(j.DropsWithoutRejoin); n > 0 {
 			fail = append(fail, fmt.Sprintf("%d of %d attempted drop(s) had no rejoin (%s): %s",
 				n, j.DropsAttempted, rejoinWord(spec.Mode), nameList(j.DropsWithoutRejoin, 5)))
@@ -1331,6 +1454,42 @@ func (j *Judgement) decide(spec CellSpec, opt Options) {
 		return
 	}
 	j.Verdict = VerdictNotCounted
+}
+
+// unplannedReasons turns the unplanned session_closed and reconnect_attempt counts into
+// reasons (prereg 6.1 and 8.2 as amended 2026-12-25). A session_closed without a
+// client-side cause fails the cell; one with a client-side cause makes it INVALID. A
+// reconnect_attempt that follows such a close is judged with it and adds no reason; any
+// other reconnect_attempt is INVALID. where and attemptWhere place the events in the text.
+func (j *Judgement) unplannedReasons(where, attemptWhere string) (invalid, fail []string) {
+	if n := j.ObserverUnplannedSessionClosedFail; n > 0 {
+		fail = append(fail, fmt.Sprintf("%d unplanned session_closed event(s) without a client-side cause (non-dropped client disturbed, prereg 8.2 as amended 2026-12-25) %s: %s",
+			n, where, closeNames(j.UnplannedSessionCloses, false)))
+	}
+	if n := j.ObserverUnplannedSessionClosedClientSide; n > 0 {
+		invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned session_closed event(s) with a client-side cause (no server close reason and the client process ended, prereg 8.2 as amended 2026-12-25) %s: %s",
+			n, where, closeNames(j.UnplannedSessionCloses, true)))
+	}
+	if n := j.ObserverUnplannedReconnectAttempt - j.ObserverUnplannedReconnectAttemptAfterClose; n > 0 {
+		invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned reconnect_attempt event(s) %s", n, attemptWhere))
+	}
+	return invalid, fail
+}
+
+// closeNames names up to 5 unplanned closes whose ClientSide equals clientSide.
+func closeNames(cs []UnplannedClose, clientSide bool) string {
+	var names []string
+	for _, c := range cs {
+		if c.ClientSide != clientSide {
+			continue
+		}
+		n := fmt.Sprintf("%s %s:%d cause=%s", c.User, c.EventsFile, c.Line, orNone(c.Cause))
+		if c.ExitEvidence != "" {
+			n += " (" + c.ExitEvidence + ")"
+		}
+		names = append(names, n)
+	}
+	return nameList(names, 5)
 }
 
 func reasonSummary(m map[string]int) string {
@@ -1397,8 +1556,16 @@ func WriteSummary(w io.Writer, j *Judgement) {
 	fmt.Fprintf(w, "  same entity %d/%d   clean pass %d/%d   damaged_before_hold %d (restored %d / not restored %d)   explained %d   MISS %d   unevaluable %d (%s, %.1f%%)\n",
 		j.SameEntity, j.SameEntity+j.SameEntityFailures, j.CleanPass, j.Clean, j.DamagedBeforeHold, j.DamagedRestored, j.DamagedNotRestored,
 		j.ExplainedPostResume, j.Miss, j.Unevaluable, reasonSummary(j.UnevaluableReasons), j.UnevaluableShare*100)
-	fmt.Fprintf(w, "  unplanned session_closed %d, reconnect_attempt %d (teardown events excluded %d)   max pre-drop distance %.3f units (tolerance %.1f)\n",
-		j.ObserverUnplannedSessionClosed, j.ObserverUnplannedReconnectAttempt, j.TeardownEventsExcluded, j.MaxPreDropDistance, j.PreDropTolerance)
+	fmt.Fprintf(w, "  unplanned session_closed %d (client-side cause %d, without %d), reconnect_attempt %d (after a close %d) (teardown events excluded %d)   max pre-drop distance %.3f units (tolerance %.1f)\n",
+		j.ObserverUnplannedSessionClosed, j.ObserverUnplannedSessionClosedClientSide, j.ObserverUnplannedSessionClosedFail,
+		j.ObserverUnplannedReconnectAttempt, j.ObserverUnplannedReconnectAttemptAfterClose, j.TeardownEventsExcluded, j.MaxPreDropDistance, j.PreDropTolerance)
+	for i, c := range j.UnplannedSessionCloses {
+		if i >= 10 {
+			break
+		}
+		fmt.Fprintf(w, "  unplanned session_closed: %s %s:%d cause=%s reason=%s client_side=%t exit=%s\n",
+			c.User, c.EventsFile, c.Line, orNone(c.Cause), orNone(c.Reason), c.ClientSide, orNone(c.ExitEvidence))
+	}
 	for _, p := range j.FilesWithoutUser {
 		fmt.Fprintf(w, "  input error: events file without user id: %s\n", p)
 	}

@@ -704,10 +704,10 @@ every condition that holds is listed in `reasons`.
      `Kicked`, `ServerDisconnect` or `PeerClosed` (an absent `cause` counts as none); and (b) process
      exit or crash, so in the same events file, after the close and with no `reconnected` or `in_world`
      event between, there is an `error` event, or a `finish` event with an outcome other than
-     `completed` or `left`, or the file ends with no `finish` event. Count:
+     `completed` or `left` (an absent outcome counts as exit), or the file ends with no `finish` event. Count:
      `observer_unplanned_session_closed_client_side`.
   2. An unplanned `reconnect_attempt` that does **not** follow an unplanned `session_closed` of the
-     same client (no `reconnected` between): the control reconnected on its own. In `u0` this is the
+     same client (no `reconnected` or `in_world` between): the control reconnected on its own. In `u0` this is the
      control reconnecting by itself. Count: `observer_unplanned_reconnect_attempt`.
   The reason reads "invalid for attribution".
 - **Unplanned `session_closed` without a client-side cause is FAIL** (8.2: a non-dropped client

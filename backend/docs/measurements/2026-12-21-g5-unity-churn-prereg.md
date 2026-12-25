@@ -438,7 +438,7 @@ of the same client and before that client's teardown (its first `quit_requested`
     counts as none.
   - (b) **Process exit or crash.** In the same events file, after the close and with no
     `reconnected` or `in_world` event between, there is an `error` event, or a `finish` event whose
-    outcome is not `completed` or `left` (`error`, `aborted`, `destroyed`, `quit`), or the file ends
+    outcome is not `completed` or `left` (`error`, `aborted`, `destroyed`, `quit`, or no outcome), or the file ends
     with no `finish` event (a crash).
 - INVALID still outranks FAIL when both hold in one cell.
 
@@ -448,7 +448,7 @@ Netcode reconnects after every non-local close, so an unplanned `session_closed`
 followed by a `reconnect_attempt`. If that attempt were judged alone it would be INVALID ("the
 control reconnects on its own") and INVALID would outrank every FAIL of this rule, which would make
 the rule dead. Therefore an unplanned `reconnect_attempt` that follows an unplanned
-`session_closed` of the same client, with no `reconnected` event between, is **judged with that
+`session_closed` of the same client, with no `reconnected` event (or `in_world` of a relaunched process) between, is **judged with that
 close** (FAIL or INVALID by 15.2). Any other unplanned `reconnect_attempt` stays INVALID: it is the
 case "the control reconnects on its own" of 6.1 and 8.2.
 
