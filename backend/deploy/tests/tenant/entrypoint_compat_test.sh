@@ -226,6 +226,25 @@ else
     skip 'nakama unreadable REDIS_PASSWORD' 'file stays readable here (root, or no POSIX permission bits)'
 fi
 
+# TLS log line (plan item 3.7b): the tenant entrypoint prints the same line as
+# the shared Compose nakama entrypoint when TLS is configured, nothing otherwise.
+# The expected line is read from docker-compose.yml so the two cannot drift.
+TLS_LINE=$(grep -F 'nakama: TLS ON' "$DEPLOY/docker-compose.yml" | sed -e 's/^[[:space:]]*echo "//' -e 's/"[[:space:]]*$//')
+tls_count() { printf '%s\n' "$OUT" | grep -cF -x -- "$TLS_LINE" || true; }
+check 'TLS line: read from docker-compose.yml' "$([[ $TLS_LINE == 'nakama: TLS ON for :7350 '* ]]; echo $?)" "line=$TLS_LINE"
+fixture "${NAKAMA_KEYS[@]}"
+run_entry nakama "${ANALYTICS_ENV[@]}" NAKAMA_TLS_CERT=/nakama/tls/tls.crt NAKAMA_TLS_KEY=/nakama/tls/tls.key
+check 'nakama TLS on: exits 0, line printed once, equals the Compose line' "$([[ $RC == 0 && $(tls_count) == 1 && $(printf '%s\n' "$OUT" | wc -l) == 1 ]]; echo $?)" "rc=$RC out=$OUT"
+check 'nakama TLS on: ssl flags passed to the server' "$(has "$(server_call)" '[--socket.ssl_certificate] [/nakama/tls/tls.crt]' &&
+    has "$(server_call)" '[--socket.ssl_private_key] [/nakama/tls/tls.key]'; echo $?)" "call=$(server_call)"
+check 'nakama TLS on: no secret value in stdout or stderr' "$(no_leak; echo $?)"
+fixture "${NAKAMA_KEYS[@]}"
+run_entry nakama "${ANALYTICS_ENV[@]}"
+check 'nakama TLS off: exits 0, nothing on stdout' "$([[ $RC == 0 && -z $OUT ]]; echo $?)" "rc=$RC out=$OUT"
+fixture "${NAKAMA_KEYS[@]}"
+run_entry nakama "${ANALYTICS_ENV[@]}" NAKAMA_TLS_CERT=/nakama/tls/tls.crt
+check 'nakama TLS half-set: exits 1, no TLS line' "$([[ $RC == 1 && $(tls_count) == 0 ]]; echo $?)" "rc=$RC out=$OUT err=$ERR"
+
 # --- gameserver-dotnet ------------------------------------------------------
 fixture "${GAME_KEYS[@]}"
 run_entry gameserver-dotnet --addr :9000
