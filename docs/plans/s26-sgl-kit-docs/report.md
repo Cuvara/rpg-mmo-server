@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/669, CI green (19 of 19 checks pass on bbfc859f)
 
 # Run report - s26-sgl-kit-docs / server (integration)
 
@@ -60,7 +60,7 @@ Command: `factory-pipeline.py gate s26-sgl-kit-docs.plan.json`   Result: READY (
 - Commands the gate printed: `git push -u origin fix/sgl/s26-sgl-kit-docs`, `gh pr create --base develop --head fix/sgl/s26-sgl-kit-docs --title 'SGL template kit vector coverage + package compatibility docs'`, `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/669
 - Title: SGL template kit vector coverage + package compatibility docs
 - Base: develop   Head: fix/sgl/s26-sgl-kit-docs
 
@@ -68,9 +68,27 @@ Command: `factory-pipeline.py gate s26-sgl-kit-docs.plan.json`   Result: READY (
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | pending | - |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795707918/job/160131110563 |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160130304444 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160130304482 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160128239422 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127685169 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127685020 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127685089 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127685155 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127685105 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127121118 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127121123 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127121140 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708043/job/160127120851 |
+| Shared.GameLogic changes are covered by a version bump | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708019/job/160127120466 |
+| Shared.GameLogic files all have .meta | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708019/job/160127120770 |
+| SglIdentity.cs is fresh | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795708018/job/160127120059 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795707918/job/160127120070 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795707957/job/160127120115 |
+| SglIdentity.cs is fresh | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51795697900/job/160127085349 |
 
-Final state: pending
+Final state: green - all 19 checks pass on bbfc859f. Not merged: merging develop deploys to the shared VM, so the parent decides.
 
 ## Release
 - Shared.GameLogic is tag-ready at 0.14.1 (READY_TO_TAG `sgl-v0.14.1` after merge). The tag and the client pin move stay human gates.
