@@ -1,4 +1,4 @@
-PENDING: QA PASS at 3de60eca; gate, PR and CI follow this commit
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/671, CI green (15/15 checks pass)
 
 # Run report - s31-management-features / server (integration)
 
@@ -52,16 +52,36 @@ Fixed: none
 - Run 2 (integrator re-run, 2026-12-25): HEAD unchanged at 3de60eca, so QA was not re-run and the run 1 evidence above stands. This run refreshed this report, removed local paths from it and committed it under the integrate lock.
 
 ## Gate
-Command: `factory-pipeline.py gate <plan>`   Result: pending - run 2 runs the gate after this report commit
+Command: `factory-pipeline.py gate <plan>`   Result: READY (Gate: READY_FOR_PR, deliver: pr, exit 0) at a0b49ac2 (report commit)
+- Blockers: none. NOTE lines: server QA at 3de60eca covers HEAD a0b49ac2 (only run lead files changed since); SAME_MODEL verify notes for mgmt-inventory, demo-stack-cleanup and disk-hygiene-gaps (codex unavailable)
+- Commands the gate printed: `git push -u origin docs/mgmt/s31-management-features`, `gh pr create --base develop --head docs/mgmt/s31-management-features --title '...' --body-file <final report.md>`, `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending - opened after gate READY
-- Title: docs(deploy): disk hygiene gaps for s31-management-features
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/671
+- Title: Management features for operators and customers: gap inventory, tenant/stack delete, demo stack cleanup
 - Base: develop   Head: docs/mgmt/s31-management-features
 
 ## CI
 Command: `gh pr checks <pr> --watch`
-Final state: pending
+| Check | State | Link |
+|---|---|---|
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160196371505 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160196371516 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160194688900 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543868/job/160193472648 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193473791 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543956/job/160197170034 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543956/job/160193473091 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193473505 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193473783 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193966189 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193966074 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193966011 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193474037 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193966107 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51816543931/job/160193966170 |
+
+Final state: green - 15 of 15 checks pass, 0 fail, 0 pending
 
 ## Cost
 From `factory-pipeline.py cost <plan>` (all transcripts; no price date, so weighted tokens: in=1 cached=0.1 write=1.25 out=5):
