@@ -320,7 +320,7 @@ movement, basic-attack damage (`CombatLogic.CalculateDamage`), validation, proje
 calls `AbilityLogic` or the ability hooks, so new content and a new effect formula leave them as they are. If your hook
 change also touched a rule the vectors cover (for example `CombatLogic.CalculateDamage`, or a movement value in
 `GameConstants`), the replay tests in step 4 fail on the stale vectors and the first command rewrites them. Review that
-diff: it says client prediction changed. Then commit the vectors with the code. `aoi.json` and `snapshot_merger.json` have
+diff: it says client prediction changed. Then commit the vectors with the code. `aoi.json`, `snapshot_merger.json`, `command_opcodes.json` and `custom_fields.json` have
 no generator and are not part of `--check`.
 
 ## Step 6: regenerate and check the SGL content id

@@ -240,7 +240,7 @@ identical)`, or names the files that differ and exits 1.
 
 For a new item the vectors do not move: they replay movement, combat formulas, validation, projectiles and hitbox
 rewind, none of which reads `items.json`. The empty `git diff --stat` and the passing `--check` are the expected result,
-and they prove you did not disturb the prediction maths. `aoi.json` and `snapshot_merger.json` have no generator and
+and they prove you did not disturb the prediction maths. `aoi.json`, `snapshot_merger.json`, `command_opcodes.json` and `custom_fields.json` have no generator and
 are not part of `--check`.
 
 ## Step 5: check the SGL content id
