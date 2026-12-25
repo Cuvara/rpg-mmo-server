@@ -19,6 +19,7 @@ HOLD=$WORK/hold
 RT=$WORK/runtime
 SHIMS=$WORK/shims
 ARCHIVE=$WORK/repo.tar
+CALLS=$WORK/tenant-calls
 PASS=0
 FAIL=0
 
@@ -37,10 +38,30 @@ lacks() { [[ $OUTPUT != *"$1"* ]]; }
 # Host tool shims so the prerequisite report is deterministic everywhere. Real
 # age-keygen is used on Linux when present; otherwise a shim that writes a fake key.
 mkdir -p "$SHIMS"
-for tool in age docker python3 openssl curl go; do
+for tool in age python3 openssl curl go; do
     printf '#!/usr/bin/env bash\nexit 0\n' > "$SHIMS/$tool"
     chmod +x "$SHIMS/$tool"
 done
+# docker: `docker ps -q --filter label=com.docker.compose.project=<p>` prints a container id
+# when <p> is one of the space-separated projects in FAKE_RUNNING; anything else exits 0 silently.
+# It fails (exit 1) for the project named in FAKE_DOCKER_FAIL.
+cat > "$SHIMS/docker" <<'SHIM'
+#!/usr/bin/env bash
+if [ "${1:-}" = ps ]; then
+    for arg in "$@"; do
+        case "$arg" in
+            label=com.docker.compose.project=*)
+                project=${arg#label=com.docker.compose.project=}
+                [ "$project" != "${FAKE_DOCKER_FAIL:-}" ] || { echo "fake docker failed" >&2; exit 1; }
+                for running in ${FAKE_RUNNING:-}; do
+                    [ "$running" != "$project" ] || { echo "c0ffee-$project"; exit 0; }
+                done ;;
+        esac
+    done
+fi
+exit 0
+SHIM
+chmod +x "$SHIMS/docker"
 REAL_ID=$(command -v id)
 cat > "$SHIMS/id" <<SHIM
 #!/usr/bin/env bash
@@ -63,6 +84,28 @@ SHIM
     chmod +x "$SHIMS/age-keygen"
 fi
 
+# A fake tenant.sh. `list` prints the registry listing (three tenants: alpha, beta and gamma);
+# `start` appends "<argv>|<cwd basename>|<TENANT_RUNTIME_DIR>" to $TENANT_CALLS and fails for
+# the tenant named in $FAKE_FAIL. `list` fails when $FAKE_LIST_FAIL is set.
+fake_tenant_sh() { # fake_tenant_sh <path> <version>
+    cat > "$1" <<'FAKE'
+#!/usr/bin/env bash
+# fake tenant.sh VERSION
+case "${1:-}" in
+    list)
+        [ -z "${FAKE_LIST_FAIL:-}" ] || { echo "fake list failed" >&2; exit 1; }
+        printf 'TENANT\tPROJECT\tPORT_BLOCK\tGATEWAY\tGAME_UDP\tNAKAMA_HTTP\tTIER\n'
+        for t in alpha beta gamma; do printf '%s\trpg-t-%s\t10000-10009\t1\t2\t3\tstarter\n' "$t" "$t"; done ;;
+    start)
+        printf '%s|%s|%s\n' "$*" "${PWD##*/}" "${TENANT_RUNTIME_DIR:-}" >> "$TENANT_CALLS"
+        [ "${2:-}" != "${FAKE_FAIL:-}" ] || { echo "fake start failed: $2" >&2; exit 1; } ;;
+    *) exit 2 ;;
+esac
+FAKE
+    sed -i "s/VERSION/$2/" "$1"
+    chmod 755 "$1"
+}
+
 # A tiny "repository": tracked files only. The archive also carries paths the overlay must
 # never write (a state file, a .so, a .env) to prove the exclusion holds.
 make_archive() { # make_archive <file> [with-tenant-sh|without-tenant-sh] [extras]
@@ -78,6 +121,13 @@ make_archive() { # make_archive <file> [with-tenant-sh|without-tenant-sh] [extra
     printf 'lib v2\n' > "$REPO/backend/deploy/tenant/lib.sh"
     printf 'new tracked file\n' > "$REPO/backend/deploy/tenant/added-later.txt"
     printf 'example\n' > "$REPO/backend/deploy/.env.example"
+    if [[ ${4:-} == overlay ]]; then
+        fake_tenant_sh "$REPO/backend/deploy/tenant/tenant.sh" v2
+        printf 'services: v2\n' > "$REPO/backend/deploy/docker-compose.yml"
+        printf 'tls: v2\n' > "$REPO/backend/deploy/docker-compose.tls.yml"
+        printf 'map02: v2\n' > "$REPO/backend/deploy/tenant/compose.map02.yml"
+        printf '#!/bin/sh\necho entrypoint v2\n' > "$REPO/backend/deploy/tenant/tenant-secret-entrypoint.sh"
+    fi
     if [[ $extras == 1 ]]; then
         mkdir -p "$REPO/backend/deploy/tenant/state/env"
         printf 'INJECTED\n' > "$REPO/backend/deploy/tenant/state/env/injected.env"
@@ -102,6 +152,19 @@ make_target() {
     printf 'built-plugin\n' > "$TARGET/backend/deploy/modules/x.so"
     printf 'SECRET=local-env\n' > "$TARGET/backend/deploy/.env"
     printf 'untracked runtime note\n' > "$TARGET/backend/deploy/tenant/watch-note.txt"
+    # make_target overlay-old|overlay-same: a tree with a fake tenant.sh and the overlay files,
+    # at the old content (the archive changes them) or at the archive's content (it does not).
+    case "${1:-}" in
+        overlay-old|overlay-same)
+            local v=v1
+            [[ $1 == overlay-same ]] && v=v2
+            fake_tenant_sh "$TARGET/backend/deploy/tenant/tenant.sh" v1
+            printf 'services: %s\n' "$v" > "$TARGET/backend/deploy/docker-compose.yml"
+            printf 'tls: %s\n' "$v" > "$TARGET/backend/deploy/docker-compose.tls.yml"
+            printf 'map02: %s\n' "$v" > "$TARGET/backend/deploy/tenant/compose.map02.yml"
+            printf '#!/bin/sh\necho entrypoint %s\n' "$v" > "$TARGET/backend/deploy/tenant/tenant-secret-entrypoint.sh"
+            ;;
+    esac
 }
 
 snapshot() {
@@ -116,6 +179,8 @@ run_sync() {
     STATUS=0
     OUTPUT=$(env SYNC_TREE_ALLOW_NONROOT=1 SYNC_TREE_HOLD_FILES="$HOLD" SYNC_TREE_OWNER_HOME="$HOME_DIR" \
         TENANT_RUNTIME_DIR="$RT" TENANT_RUNTIME_FS_CHECK=skip PATH="$SHIMS:$PATH" \
+        TENANT_CALLS="$CALLS" FAKE_RUNNING="${FAKE_RUNNING:-}" FAKE_FAIL="${FAKE_FAIL:-}" \
+        FAKE_LIST_FAIL="${FAKE_LIST_FAIL:-}" FAKE_DOCKER_FAIL="${FAKE_DOCKER_FAIL:-}" \
         bash "$SYNC" "$@" 2>&1) || STATUS=$?
 }
 sync_args() { # the common argument set; extra arguments are appended
@@ -306,6 +371,155 @@ rm -f -- "$TARGET/COMMIT"
 sync_args --apply --create-identity
 check "COMMIT written as a regular file" test -f "$TARGET/COMMIT" -a ! -L "$TARGET/COMMIT"
 check "COMMIT mode 0644" test "$(stat -c %a "$TARGET/COMMIT")" = 644
+
+# 13. running tenants are recreated after an overlay change (compose files, entrypoint)
+# alpha and beta run, gamma is registered but stopped. The fake tenant.sh records every start.
+recreate_case() { # recreate_case <overlay-old|overlay-same> <running projects> <sync args...>
+    local variant=$1 running=$2
+    shift 2
+    rm -f -- "$CALLS"
+    make_archive "$ARCHIVE" with-tenant-sh 0 overlay
+    make_target "$variant"
+    FAKE_RUNNING=$running sync_args "$@"
+}
+calls() { [[ -f $CALLS ]] && cat "$CALLS"; }
+no_calls() { [[ ! -s $CALLS ]]; }
+BOTH=$(printf 'start alpha --apply|deploy|%s\nstart beta --apply|deploy|%s' "$RT" "$RT")
+
+recreate_case overlay-old "rpg-t-alpha rpg-t-beta" --apply --create-identity
+check "recreate: exit 0" test "$STATUS" -eq 0
+check "recreate: overlay change reported" contains 'backend/deploy/docker-compose.yml'
+check "recreate: running tenants recreated in order, from deploy dir, with TENANT_RUNTIME_DIR" test "$(calls)" = "$BOTH"
+check "recreate: alpha reported ok" contains 'start alpha --apply: ok'
+check "recreate: beta reported ok" contains 'start beta --apply: ok'
+check "recreate: stopped tenant left alone" lacks 'gamma'
+check "recreate: overlay file written before recreate" grep -q 'services: v2' "$TARGET/backend/deploy/docker-compose.yml"
+
+# the entrypoint alone is enough
+rm -f -- "$CALLS"
+make_target overlay-same
+printf '#!/bin/sh\necho entrypoint v1\n' > "$TARGET/backend/deploy/tenant/tenant-secret-entrypoint.sh"
+FAKE_RUNNING="rpg-t-beta" sync_args --apply --create-identity
+check "recreate: entrypoint change alone recreates" test "$(calls)" = "$(printf 'start beta --apply|deploy|%s' "$RT")"
+check "recreate: entrypoint change is named" contains 'tenant-secret-entrypoint.sh'
+
+# docker-compose.tls.yml alone is enough (tenant_compose_args loads it for every TLS tenant)
+rm -f -- "$CALLS"
+make_target overlay-same
+printf 'tls: v1\n' > "$TARGET/backend/deploy/docker-compose.tls.yml"
+FAKE_RUNNING="rpg-t-alpha" sync_args --apply --create-identity
+check "recreate: tls compose change alone recreates" test "$(calls)" = "$(printf 'start alpha --apply|deploy|%s' "$RT")"
+check "recreate: tls compose change is named" contains 'backend/deploy/docker-compose.tls.yml'
+check "recreate: tls compose change names only that file" lacks 'docker-compose.yml'
+# a tls compose file that the target never had is also a change
+rm -f -- "$CALLS"
+make_target overlay-same
+rm -f -- "$TARGET/backend/deploy/docker-compose.tls.yml"
+FAKE_RUNNING="rpg-t-alpha" sync_args --apply --create-identity
+check "recreate: new tls compose file recreates" test "$(calls)" = "$(printf 'start alpha --apply|deploy|%s' "$RT")"
+
+# unchanged overlay: nothing recreated, tenant.sh is not even asked
+recreate_case overlay-same "rpg-t-alpha rpg-t-beta" --apply --create-identity
+check "no overlay change: exit 0" test "$STATUS" -eq 0
+check "no overlay change: nothing recreated" no_calls
+check "no overlay change: says so" contains 'unchanged, no tenant recreate needed'
+check "no overlay change: no recreate line" lacks 'recreate alpha'
+
+# --no-recreate: nothing started; the needed recreates and the exact command are printed
+recreate_case overlay-old "rpg-t-alpha rpg-t-beta" --apply --create-identity --no-recreate
+check "--no-recreate: exit 0" test "$STATUS" -eq 0
+check "--no-recreate: nothing recreated" no_calls
+check "--no-recreate: alpha needed" contains 'recreate-needed alpha'
+check "--no-recreate: beta needed" contains 'recreate-needed beta'
+check "--no-recreate: stopped tenant not listed" lacks 'recreate-needed gamma'
+check "--no-recreate: exact command printed" contains "bash tenant/tenant.sh start alpha --apply"
+check "--no-recreate: the tree is still refreshed" grep -q 'services: v2' "$TARGET/backend/deploy/docker-compose.yml"
+
+# dry run: reports what it would do, recreates nothing, writes nothing
+recreate_case overlay-old "rpg-t-alpha rpg-t-beta"
+check "dry run recreate: exit 0" test "$STATUS" -eq 0
+check "dry run recreate: nothing recreated" no_calls
+check "dry run recreate: alpha planned" contains 'plan: would start alpha --apply'
+check "dry run recreate: beta planned" contains 'plan: would start beta --apply'
+check "dry run recreate: overlay file not written" grep -q 'services: v1' "$TARGET/backend/deploy/docker-compose.yml"
+recreate_case overlay-old "rpg-t-alpha" --no-recreate
+check "dry run --no-recreate: nothing recreated" no_calls
+check "dry run --no-recreate: prints recreate-needed" contains 'plan: recreate-needed alpha'
+recreate_case overlay-same "rpg-t-alpha"
+check "dry run, overlay unchanged: nothing planned" lacks 'would start'
+
+# a failed recreate: the rest are still tried, then exit 5
+rm -f -- "$CALLS"
+make_archive "$ARCHIVE" with-tenant-sh 0 overlay
+make_target overlay-old
+FAKE_FAIL=alpha FAKE_RUNNING="rpg-t-alpha rpg-t-beta" sync_args --apply --create-identity
+check "failed recreate exits 5" test "$STATUS" -eq 5
+check "failed recreate is reported" contains 'start alpha --apply: failed'
+check "failed recreate gives the retry command" contains 'tenant/tenant.sh start alpha --apply'
+check "failed recreate does not stop the others" contains 'start beta --apply: ok'
+check "failed recreate tried both tenants" test "$(calls)" = "$BOTH"
+check "failed recreate still applied the tree" test "$(cat "$TARGET/COMMIT")" = "$SHA"
+
+# tenant.sh list fails: no tenant is touched, a clear message, the manual command, exit 5
+rm -f -- "$CALLS"
+make_archive "$ARCHIVE" with-tenant-sh 0 overlay
+make_target overlay-old
+FAKE_LIST_FAIL=1 FAKE_RUNNING="rpg-t-alpha rpg-t-beta" sync_args --apply --create-identity
+check "list failure exits 5" test "$STATUS" -eq 5
+check "list failure recreates nothing" no_calls
+check "list failure is reported" contains 'cannot list tenants'
+check "list failure prints the manual command" contains 'bash tenant/tenant.sh start'
+check "list failure still applied the tree" test "$(cat "$TARGET/COMMIT")" = "$SHA"
+make_target overlay-old
+FAKE_LIST_FAIL=1 FAKE_RUNNING="rpg-t-alpha" sync_args
+check "list failure in a dry run exits 0" test "$STATUS" -eq 0
+check "list failure in a dry run recreates nothing" no_calls
+
+# docker ps fails for one tenant: that tenant is not touched, the message names it and the
+# manual command, exit 5; the other running tenant is still started
+rm -f -- "$CALLS"
+make_target overlay-old
+FAKE_DOCKER_FAIL=rpg-t-alpha FAKE_RUNNING="rpg-t-alpha rpg-t-beta" sync_args --apply --create-identity
+check "inspect failure exits 5" test "$STATUS" -eq 5
+check "inspect failure is reported for the tenant" contains 'recreate alpha: failed (cannot inspect its containers'
+check "inspect failure prints the manual command" contains 'bash tenant/tenant.sh start alpha --apply'
+check "inspect failure does not touch that tenant" test "$(calls)" = "$(printf 'start beta --apply|deploy|%s' "$RT")"
+rm -f -- "$CALLS"
+make_target overlay-old
+FAKE_DOCKER_FAIL=rpg-t-alpha FAKE_RUNNING="rpg-t-alpha" sync_args --apply --create-identity
+check "inspect failure, nothing else running: exits 5" test "$STATUS" -eq 5
+check "inspect failure, nothing else running: recreates nothing" no_calls
+
+# no running tenant: nothing to do
+recreate_case overlay-old "" --apply --create-identity
+check "no running tenant: exit 0" test "$STATUS" -eq 0
+check "no running tenant: nothing recreated" no_calls
+check "no running tenant: says so" contains 'no running tenant to recreate'
+
+# a missing prerequisite wins over recreate: skipped with the commands printed, exit 4
+export TENANT_AGE_CMD=no-such-age-tool-for-sync-test
+recreate_case overlay-old "rpg-t-alpha" --apply --create-identity
+unset TENANT_AGE_CMD
+check "missing prerequisite: exit 4" test "$STATUS" -eq 4
+check "missing prerequisite: nothing recreated" no_calls
+check "missing prerequisite: recreate skipped, command printed" contains 'recreate-needed alpha'
+
+# the refusals come before any recreate
+rm -f -- "$CALLS"
+make_archive "$ARCHIVE" with-tenant-sh 0 overlay
+make_target overlay-old
+mkdir -p "$TARGET/backend/deploy/tenant/state/.lock"
+printf '%s\n' "$$" > "$TARGET/backend/deploy/tenant/state/.lock/pid"
+FAKE_RUNNING="rpg-t-alpha" sync_args --apply --create-identity
+check "lock refusal exits 3 before any recreate" test "$STATUS" -eq 3
+check "lock refusal recreates nothing" no_calls
+rm -f -- "$CALLS"
+make_target overlay-old
+printf 'owner=test\nexpires=%s\n' "$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)" > "$HOLD"
+FAKE_RUNNING="rpg-t-alpha" sync_args --apply --create-identity
+check "hold refusal exits 3 before any recreate" test "$STATUS" -eq 3
+check "hold refusal recreates nothing" no_calls
+rm -f -- "$HOLD"
 
 printf '\nsync_tree_test: %d passed, %d failed\n' "$PASS" "$FAIL"
 [[ $FAIL -eq 0 ]]

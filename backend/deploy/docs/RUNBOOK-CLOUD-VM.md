@@ -2169,8 +2169,39 @@ The script refuses (exit 3) while a tenant state lock exists at
 `<target>/backend/deploy/tenant/state/.lock`, and while a valid deploy hold exists unless
 you pass `--hold-ok`. A lock is never bypassed: wait for the tenant operation, or inspect a
 stale lock by hand. Exit codes: 0 ok, 2 usage, 3 refused, 4 a prerequisite is still missing
-after `--apply`, 1 other (not root, unreadable archive, an archive that lacks
-`backend/deploy/tenant/tenant.sh` or `backend/deploy/preflight-isolation.sh`).
+after `--apply`, 5 at least one tenant recreate failed (the others were still tried), 1 other (not
+root, unreadable archive, an archive that lacks `backend/deploy/tenant/tenant.sh` or
+`backend/deploy/preflight-isolation.sh`).
+
+**Running tenants are re-applied after an overlay change.** A tenant container keeps the compose
+config and the bind-mounted `tenant/tenant-secret-entrypoint.sh` it was created with, so after a
+refresh that changes `backend/deploy/docker-compose.yml`, `backend/deploy/docker-compose.tls.yml`,
+any `backend/deploy/tenant/compose.*.yml` (the files `tenant_compose_args` in `tenant/lib.sh`
+loads) or `tenant/tenant-secret-entrypoint.sh`, a running tenant can break on its next stop/start
+(on 2026-12-25 the tenant `bklaunch` crash-looped this way). The script hashes those files in the
+target before and after `--apply`. When they differ, it finds the running tenants (`tenant.sh list`
+for the registry, then a running container with the `com.docker.compose.project` label of each
+tenant's project) and runs `tenant/tenant.sh start <id> --apply` for each one, one after the other,
+as `--owner`, from `<target>/backend/deploy`, passing `TENANT_RUNTIME_DIR` when it is set. That is
+`docker compose up -d`: it recreates a container whose compose config changed (a new mount, port or
+env var), which restarts that game server and drops its players. It does **not** pass
+`--force-recreate`, so an entrypoint-only change recreates nothing: the running containers keep
+working, and the next container start re-reads the bind-mounted file (safe, because the mount set
+is unchanged). The script prints `start <id> --apply: ok` or `start <id> --apply: failed` per tenant,
+tries the rest after a failure and exits 5. If `tenant.sh list` fails, it starts nothing, prints the
+manual command and exits 5; if `docker ps` fails for one tenant, that tenant is skipped with a
+message and the manual command, the others are still started, and the script exits 5. Stopped
+tenants are left alone: their next `start` creates fresh containers. Unchanged overlay files start
+nothing. The dry run prints `plan: would start <id> --apply` and starts nothing. This step runs
+after the prerequisite report: while a prerequisite is missing it is skipped and the script exits 4.
+
+`--no-recreate` skips it and prints `recreate-needed <id>` plus the exact command per running
+tenant; use it to apply on your own schedule. The script compares file contents, so a second run
+after a skipped or failed step sees no change and starts nothing: run the printed command
+(`cd <target>/backend/deploy && sudo -u <owner> bash tenant/tenant.sh start <id> --apply`)
+instead. **A config change restarts the tenant's game server and drops its players.** Never run the
+refresh inside a measurement window or against a tenant that is being measured: take the deploy
+hold below first, and use `--no-recreate` when a tenant must not restart yet.
 
 Take your own short deploy hold first (the "Measurement deploy hold" procedure in §12, with
 an `expires=` of at most 60 minutes), so no CD deploy or runner job runs against the tree
