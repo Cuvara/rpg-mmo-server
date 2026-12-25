@@ -12,9 +12,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `tenant/tenant-secret-entrypoint.sh` tolerates old mounts for the analytics-only secrets. When the file is not
     mounted, it prints a warning that names the key and the fix, then starts with analytics disabled. Every other
     secret, and a symlinked or unreadable analytics file, still fails closed (`tests/tenant/entrypoint_compat_test.sh`).
-  - `host/sync-tenant-tree.sh` compares the compose overlays and the entrypoint before and after `--apply`. When they
-    changed, it recreates each running tenant with `tenant/tenant.sh start <id> --apply` as `--owner`. `--no-recreate`
-    prints the commands instead (`tests/tenant/sync_tree_test.sh`, `docs/RUNBOOK-CLOUD-VM.md` section 15).
+  - `host/sync-tenant-tree.sh` compares the compose files a tenant loads (`docker-compose.yml`, `docker-compose.tls.yml`,
+    `tenant/compose.*.yml`) and the entrypoint before and after `--apply`. When they changed, it runs
+    `tenant/tenant.sh start <id> --apply` (`docker compose up -d`) for each running tenant as `--owner`; compose recreates a
+    container only when its config changed, so an entrypoint-only change recreates nothing. A failed list, inspect or start
+    exits 5. `--no-recreate` prints the commands instead (`tests/tenant/sync_tree_test.sh`, `docs/RUNBOOK-CLOUD-VM.md`
+    section 15).
     `tests/tenant/tenant_test.sh` now also runs `sync_tree_test.sh`, so CI covers it.
 
 ### Added
