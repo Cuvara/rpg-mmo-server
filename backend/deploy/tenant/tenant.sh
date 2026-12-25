@@ -394,6 +394,9 @@ else
 fi
 if [[ $VERB == stop ]]; then
     tenant_runtime_tls_remove || tenant_fail 'Cannot remove tenant runtime TLS directory'
+    # A tenant started before the per-account default also left files in the
+    # legacy shared root; the containers are gone, so remove them too.
+    tenant_runtime_legacy_cleanup || tenant_fail 'Cannot remove the legacy tenant runtime directory; containers already stopped'
     tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; tenant containers already stopped.\n' >&2
 fi
 if [[ $VERB == start ]]; then
@@ -403,6 +406,11 @@ if [[ $VERB == start ]]; then
     fi
 fi
 if [[ $VERB == start ]]; then tenant_internal_ports live; fi
+# `up -d` recreated every container whose runtime mount moved from the legacy
+# shared root to the per-account root; drop the legacy copy once unmounted.
+if [[ $VERB == start ]] && ! tenant_runtime_legacy_cleanup; then
+    printf 'WARNING: the legacy runtime directory of %s was kept; see the message above.\n' "$TENANT_ID" >&2
+fi
 if [[ $VERB == start ]]; then TENANT_RUNTIME_KEEP=1; fi
 if [[ $VERB == start ]]; then printf 'APPLIED: started %s\n' "$PROJECT"; else printf 'APPLIED: stopped %s\n' "$PROJECT"; fi
 if [[ $VERB == start ]]; then tenant_watch_warn; fi

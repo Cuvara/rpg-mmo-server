@@ -8,9 +8,11 @@ It contains no IP address, host name, key path or cloud resource id: the VM is `
 
 On 2026-12-23 at about 17:00Z the root disk reached 0 bytes free. That killed Prometheus and `rpg-tenant-watch`. The
 run lead pruned unused images older than 24 h at 17:05Z (4.0 GB) as a stopgap. By 2026-12-24 08:28Z the disk was
-filling again: 48 GB, 42 GB used, 5.9 GB free (88%), inodes 12%.
+filling again: 48 GiB, 42 GiB used, 5.9 GiB free (88%), inodes 12%.
 
 ## Measurement (read-only)
+
+Units: every size uses the unit its source tool printed. Docker (`docker system df`, `image ls`, `buildx du`) prints decimal units (GB, MB: powers of 1000). The disk figures from `df`, the `avail_*` fields of the `disk-hygiene.sh` summary line (bytes divided by 2^30, printed with a `G` suffix) and the journald size are binary, so this record writes them GiB and MiB. The `du` figures in the table below were transcribed as GB and MB without recording the tool's unit and are left as captured; read them as approximate (a binary figure is about 7% larger than the decimal one it resembles).
 
 Window 1, 08:27:30Z-08:33:01Z. No deploy hold, nothing changed, no `Runner.Worker` running at 08:28Z.
 
@@ -30,7 +32,7 @@ Top level: `/home` 17 GB, `/var` 17 GB, `/usr` 3.4 GB, `/opt` 430 MB, `/srv` 388
 | CI user caches (`.cache` 834 MB incl. ms-playwright 701 MB, `.dotnet` 629 MB, `.nuget` 524 MB, `.npm` 255 MB) | about 2.2 GB | out of scope |
 | Runner `_work` | 734 MB, 696 MB, 440 MB | three runners |
 | Runner `_diag` | 37 MB (124 of 169 files under 7 days), 165 MB (448 of 680 files under 7 days), 12 KB | the 7-day workspace age kept most of it |
-| journald | 238.8 MB | no `journald.conf.d`, no `SystemMaxUse`; only the daily `--vacuum-size=200M` |
+| journald | 238.8 MiB | no `journald.conf.d`, no `SystemMaxUse`; only the daily `--vacuum-size=200M` |
 | Tenant backup roots | 284 KB, 2.5 MB, 9.5 MB | small |
 | Tenant trees | 184 MB, 135 MB | |
 
@@ -80,10 +82,10 @@ matched nothing (the `\t` bug above). Window 3 installed the fix `e67558b5` and 
 
 | Item | Window 2 (`0a253e10`) | Window 3 (`e67558b5`) |
 |---|---|---|
-| Free disk before | 5.85 GB (88%) | 11.83 GB (77%) |
-| Free disk after | 11.05 GB (77%) | 13.18 GB (75%) |
+| Free disk before | 5.9 GiB (88%) | 11.0 GiB (77%) |
+| Free disk after | 11.0 GiB (77%) | 12.3 GiB (75%) |
 | Deploy hold | 10:06:53Z - 10:08:22Z | 11:31:11Z - 11:35:49Z |
-| Installer | script, service and timer updated; env kept; journald drop-in installed and journald restarted (journal 238.8 MB to 198.3 MB); `daemon.json` created with the json-file caps; dockerd not restarted | script updated; service, timer, journald drop-in unchanged; `daemon.json` kept (log settings already present); env kept |
+| Installer | script, service and timer updated; env kept; journald drop-in installed and journald restarted (journal 238.8 MiB to 198.3 MiB); `daemon.json` created with the json-file caps; dockerd not restarted | script updated; service, timer, journald drop-in unchanged; `daemon.json` kept (log settings already present); env kept |
 | Images removed | 11 (41 images to 30) | 0 |
 | Build cache | 3.477 GB to 1.209 GB | 1.209 GB (44 records) |
 | Container logs | `container_logs_over_cap=0` (bug), 1.4 GB stayed | `container_logs_over_cap=1 container_logs_truncated=1`; `/var/lib/docker/containers` 1.4 GB to 76 MB; `rpg-docker-proxy` still up and logging |
@@ -109,9 +111,9 @@ runner_entries_removed=10 runner_entries_skipped=0 runners_fenced=1 runner_resta
 step_failures=0 journal_max=200M images_kept_rollback=1 buildx_builders=2 container_logs_over_cap=1
 container_logs_truncated=1`
 
-The window 3 dry run printed `buildx_builders=0`: the buildx step runs only in `--apply`, like every prune step.
+The window 3 dry run printed `buildx_builders=0` because the two `docker-container` builders live in the rootless daemon, and `disk-hygiene.sh` visits a rootless daemon only in `--apply`. The buildx step of the system daemon does list and count builders in a dry run (only the `buildx prune` calls are gated on `--apply`); that daemon has none.
 
-Across both applies the root disk went from 5.85 GB to 13.18 GB free. Volumes stayed at 61 and containers at 41.
+Across both applies the root disk went from 5.9 GiB to 12.3 GiB free. Volumes stayed at 61 and containers at 41.
 
 No tenant data, backup or in-use volume is removed by the script or the installer.
 

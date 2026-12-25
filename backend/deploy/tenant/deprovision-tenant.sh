@@ -63,6 +63,15 @@ if [[ $APPLY == 1 ]]; then
         exit 1
     fi
     tenant_assert_locked
+    # Before any retirement step: decrypted files a pre-per-account start left
+    # in the legacy shared root must not outlive the tenant.
+    if ! tenant_runtime_legacy_cleanup; then
+        if [[ $FORCE == 1 ]]; then
+            printf 'WARNING: --force retires the tenant with its legacy runtime directory left in place; remove it as shown above once its containers are gone.\n' >&2
+        else
+            tenant_fail 'Cannot remove the legacy tenant runtime directory; nothing retired'
+        fi
+    fi
     if [[ $FORCE == 1 && $DOCKER_FAILED == 0 && -n $CONTAINERS ]]; then
         if ! tenant_anon_volumes_record "$TENANT_ID" "$PROJECT"; then
             printf 'WARNING: cannot record remaining tenant anonymous volumes; existing ledger retained.\n' >&2

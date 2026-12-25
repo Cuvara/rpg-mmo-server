@@ -322,6 +322,26 @@ analytics_key_erased() {
     [[ ! -e $TENANT_STATE_DIR/retired/alpha.secrets.age && ! -e $TENANT_RUNTIME_DIR/alpha ]] || return 1
     ! grep -rlF -- "$key" "$PURGE_FX" "$WORK/stdout" "$WORK/stderr" && ! grep -rlF -- "$cipher" "$PURGE_FX" && isolated
 }
+# Default runtime root (TENANT_RUNTIME_DIR unset, here empty): purge removes the
+# tenant from the per-account root <prefix>-<uid> and from the legacy shared
+# root <prefix> it may still have files in, and leaves other tenants there.
+legacy_runtime_purged() {
+    local prefix uid
+    new_case || return 1
+    # The uid purge-state.py uses (os.geteuid), not `id -u`: a calling harness
+    # such as tenant_test.sh puts a fake-root `id` on PATH.
+    uid=$(python3 -c 'import os; print(os.geteuid())') || return 1
+    prefix=$PURGE_FX/shm/rpg-mmo-tenants
+    mkdir -p "$PURGE_FX/shm" && mv "$TENANT_RUNTIME_DIR" "$prefix" || return 1
+    mkdir -m 700 "$prefix-$uid" && mkdir -p "$prefix-$uid/alpha/secrets" "$prefix/beta" || return 1
+    printf 'runtime-password\n' > "$prefix-$uid/alpha/secrets/REDIS_PASSWORD"
+    printf 'beta-runtime\n' > "$prefix/beta/keep"
+    export TENANT_RUNTIME_DIR='' TENANT_RUNTIME_DEFAULT_PREFIX=$prefix
+    run --waiver legacy-runtime --apply --json
+    [[ $STATUS == 0 ]] || { cat "$WORK/stderr"; return 1; }
+    [[ ! -e $prefix/alpha && ! -e $prefix-$uid/alpha && -f $prefix/beta/keep ]] || return 1
+    grep -Fq "\"path\": \"$prefix/alpha\"" "$TENANT_STATE_DIR/purged/alpha.json" && isolated
+}
 cases=0 failures=0
 check() {
     local label=$1; shift; cases=$((cases+1))
@@ -341,6 +361,7 @@ check 'reprovisioned id archives its prior record on apply and can be purged aga
 check 'each volume records removed or absent from its inspect result' volume_results
 check 'purge accepts a retired env tombstone as proof and removes it' tombstone_proof
 check 'purge --apply leaves no file holding ANALYTICS_PLAYER_KEY or its ciphertext' analytics_key_erased
+check 'default runtime root: purge removes the per-account and the legacy shared copy, keeps other tenants' legacy_runtime_purged
 if ((failures != 0 || cases == 0)); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1
 fi

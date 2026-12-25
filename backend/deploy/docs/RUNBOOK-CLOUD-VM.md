@@ -193,13 +193,32 @@ Run the disable commands before `./stack.sh down`: `stack.sh` names only the
 network was not tested. `./stack.sh health` does not look at monitoring; a stack with
 monitoring on or off reads the same five OK lines.
 
-**`rpg-lgtm` unhealthy means a bundled component died.** The container healthcheck
-requires both Grafana (`http://localhost:3000/api/health`) and Prometheus
-(`http://localhost:9090/-/ready`), probed with `curl`. The image bundles Grafana,
-Prometheus, Loki and the OTLP collector in one container, so one dead component turns the
-container `unhealthy`. This was seen on 2026-12-23: the root disk filled, Prometheus died,
-and metrics were lost for about 7 hours because the old check probed Grafana only and the
-container stayed `healthy`.
+**`rpg-lgtm` unhealthy means Grafana or Prometheus died; it does not cover everything.**
+The container healthcheck probes only Grafana (`http://localhost:3000/api/health`) and
+Prometheus (`http://localhost:9090/-/ready`), both with `curl`. The image also bundles Loki
+and the OTLP collector, and the healthcheck does **not** probe them: a dead Loki or OTLP
+receiver leaves the container `healthy`. This was seen on 2026-12-23: the root disk filled,
+Prometheus died, and metrics were lost for about 7 hours because the old check probed
+Grafana only and the container stayed `healthy`.
+
+Check Loki and the OTLP receiver by hand (Loki publishes `127.0.0.1:3100` on the host;
+the OTLP ports are inside the container, so use `docker exec`):
+
+```bash
+curl -fsS http://127.0.0.1:3100/ready                     # Loki; expect "ready"
+docker exec rpg-lgtm curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:4318/   # OTLP HTTP; any HTTP code means the receiver listens, "000" means it is dead
+```
+
+The healthcheck window is `start_period: 30s` plus 12 retries every 10 s, about 150 s.
+`alloy` has `depends_on: lgtm: condition: service_healthy`. If `lgtm` needs longer than
+that to start (for example a long WAL replay after a crash), it is marked `unhealthy`
+and `alloy` fails to start with a dependency error. Recovery: wait until `lgtm` reports
+`healthy`, then start `alloy` again with the same `$DC` and `MON` variables as above:
+
+```bash
+docker inspect --format '{{.State.Health.Status}}' rpg-lgtm   # wait for "healthy"
+$DC up -d --no-recreate alloy
+```
 
 Recovery (no volume removal, no config change):
 
@@ -2140,8 +2159,10 @@ commit tracks one. It is a dry run unless you pass `--apply`. Both modes print a
 report for the tree's current needs (`prereq <name>: ok|missing (<fix>)`): the owner in the
 `docker` group, `docker`, `age` and `age-keygen`, the owner's age identity under
 `~<owner>/.config/rpg-mmo/tenant-secrets/identity` (regular file, owned by the owner,
-mode 0600, outside the tree), `TENANT_RUNTIME_DIR` (default `/dev/shm/rpg-mmo-tenants`,
-tmpfs, creatable by the owner), `python3`, `openssl`, `curl` and `go` (or a prebuilt
+mode 0600, outside the tree), `TENANT_RUNTIME_DIR` (default `/dev/shm/rpg-mmo-tenants-<uid>`
+with `<uid>` from `id -u` of the effective account; tmpfs, creatable by the owner; an explicit
+`TENANT_RUNTIME_DIR` is unchanged. The default is per account because a root created by another
+account made provisioning refuse), `python3`, `openssl`, `curl` and `go` (or a prebuilt
 `TENANT_SMOKETEST_BIN`, which the root environment of the script must export for the check to see it).
 
 The script refuses (exit 3) while a tenant state lock exists at

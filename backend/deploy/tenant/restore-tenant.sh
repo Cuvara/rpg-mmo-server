@@ -90,6 +90,9 @@ export META_CONTAINER=$PREFIX-postgres GAME_CONTAINER=$PREFIX-postgres-game REDI
 TENANT_RESTORE_DOCKER=$(type -P docker || type -P docker.exe || true)
 [[ -n $TENANT_RESTORE_DOCKER ]] || tenant_fail 'Docker CLI is required'
 export TENANT_RESTORE_DOCKER
+# Recreating only the writers must not split a tenant that still mounts the
+# legacy shared runtime root (secrets.sh).
+tenant_runtime_legacy_guard
 
 # Read only explicit keys, never source an env file or put credentials in argv.
 tenant_secrets_refuse_plain
@@ -254,7 +257,7 @@ tenant_assert_locked
 tenant_runtime_secrets_prepare
 if [[ -n $(tenant_env_get "$ENV_FILE" TLS_DIR || true) ]]; then
     tenant_runtime_root_validate
-    runtime_tls=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/tls
+    runtime_tls=$(tenant_runtime_root)/$TENANT_ID/tls
     if [[ -f $runtime_tls/tls.key && -f $runtime_tls/tls.crt ]]; then
         # Existing container bind mounts must keep their directory inode.
         [[ ! -L ${runtime_tls%/tls} && ! -L $runtime_tls && ! -L $runtime_tls/tls.key && ! -L $runtime_tls/tls.crt ]] || tenant_fail 'Unsafe runtime TLS path'

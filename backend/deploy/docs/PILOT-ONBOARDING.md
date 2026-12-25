@@ -241,9 +241,14 @@ dry run therefore cannot be fully removed through the Hub: record it as disabled
 
 ```bash
 test -s modules/nakama.so && echo plugin-present || echo plugin-MISSING   # built once per checkout
-sudo -n true && echo sudo-ok                                              # provision needs sudo -n chown 65532 for the key
+sudo -n -l /usr/bin/chown 65532:65532 -- /nonexistent-probe >/dev/null && echo chown-sudo-ok   # provision's own probe; needs sudo -n chown 65532 for the key (skip as root)
 command -v openssl curl                                                   # deploy needs curl; go unless TENANT_SMOKETEST_BIN is set
 ```
+
+The sudo line is the exact probe `tenant/provision-tenant.sh` runs: it asks the sudo policy whether that one
+`chown` is allowed, without running it. If it fails, `provision --apply` refuses with `Cannot set tenant runtime
+secret owner at start: sudo -n chown 65532:65532 is not permitted; nothing published`. A policy where
+`sudo -n true` passes but this chown is not allowed still fails, so do not use `sudo -n true` as the check.
 
 `start --apply` refuses without `modules/nakama.so` (#562). Build it once with
 `./tenant/tenant.sh start <tenant> --build-plugin --apply` at step 3.5, or the printed Docker command
