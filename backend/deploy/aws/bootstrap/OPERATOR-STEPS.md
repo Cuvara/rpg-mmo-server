@@ -350,5 +350,12 @@ existing host with `/etc/apt/sources.list.d/docker.list`, consolidate it with th
 new `docker.sources` before the Docker phase (the script refuses duplicates).
 Go is installed on the 1.26 line with its published release SHA-256; age defaults
 to the captured v1.4.0 release (not the older apt package), and AWS CLI v2 is
-installed only when missing. No Docker daemon config, custom limits, logrotate,
-journald overrides or extra cron jobs were present in the capture to recreate.
+installed only when missing. The capture had no custom limits, logrotate or extra
+cron jobs to recreate. The `files` phase does install the disk-hygiene log caps:
+`/etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf` (`SystemMaxUse=200M`, 0644;
+`systemd-journald` is restarted when it changed) and the json-file caps in
+`/etc/docker/daemon.json` (`max-size` 50m, `max-file` 3, 0644). The installer merges the caps
+into the host's existing `daemon.json` (it is staged first, never replaced), and
+`dockerd --validate` checks the result before it is copied. The `files` phase restarts Docker
+only when no container runs (a fresh VM); otherwise it prints a note and the caps apply to
+containers created after the next planned Docker restart.

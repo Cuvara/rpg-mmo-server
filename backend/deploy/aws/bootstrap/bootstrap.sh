@@ -285,6 +285,90 @@ phase_sudoers() {
   action visudo -c
 }
 
+# --- host installer staging (tests extract this block) ---
+# The installers are run with --root into a private staging tree, then their
+# public files are copied into the real host. HOST_ROOT is empty in production;
+# tests pass a fake root so the whole step runs without touching the machine.
+stage_host_installers() {
+  local staging=$1 host_root=${2:-}
+  # The installer merges the docker log caps into an existing daemon.json, so
+  # stage the host's current file first. Without it a rebuilt VM would receive a
+  # caps-only file and lose its own settings.
+  if [[ -f $host_root/etc/docker/daemon.json ]]; then
+    mkdir -p -- "$staging/etc/docker"
+    cp -- "$host_root/etc/docker/daemon.json" "$staging/etc/docker/daemon.json"
+  fi
+  bash "$REPO_ROOT/backend/deploy/host/install-disk-hygiene.sh" --root "$staging"
+  bash "$REPO_ROOT/backend/deploy/host/install-burn-in-collect.sh" --root "$staging"
+}
+
+# Copy the staged public files into the host. Existing behaviour is kept for
+# /etc/rpg-mmo (only when absent), /usr/local/sbin and /etc/systemd/system.
+# The journald drop-in and daemon.json are copied only when their content
+# differs, so a rerun restarts nothing.
+install_staged_host_files() {
+  local staging=$1 host_root=${2:-}
+  local file relative dest journald_changed=0 daemon_changed=0
+  while IFS= read -r file; do
+    relative=${file#"$staging"}
+    dest=$host_root$relative
+    case $relative in
+      /etc/rpg-mmo/*) [[ -e $dest ]] || copy_file "$file" "$dest" 0644 ;;
+      /usr/local/sbin/*) copy_file "$file" "$dest" 0755 ;;
+      /etc/systemd/system/*) copy_file "$file" "$dest" 0644 ;;
+      /etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf)
+        if ! cmp -s "$file" "$dest" 2>/dev/null; then
+          journald_changed=1
+          ensure_dir "$(dirname -- "$dest")" 0755 root root
+          copy_file "$file" "$dest" 0644
+        fi
+        ;;
+      /etc/docker/daemon.json)
+        if ! cmp -s "$file" "$dest" 2>/dev/null; then
+          # --root skips the installer's own dockerd --validate, so validate
+          # the staged file here before it replaces the host's.
+          if command -v dockerd >/dev/null 2>&1 && ! dockerd --validate --config-file "$file" >/dev/null 2>&1; then
+            die "dockerd --validate rejected the staged daemon.json; $dest left untouched"
+          fi
+          daemon_changed=1
+          ensure_dir "$(dirname -- "$dest")" 0755 root root
+          copy_file "$file" "$dest" 0644
+        fi
+        ;;
+    esac
+  done < <(find "$staging" -type f | sort)
+  if ((journald_changed)) && ! ((CONTAINER)); then
+    systemctl restart systemd-journald
+    note 'systemd-journald restarted: journal size cap applies'
+  fi
+  if ((daemon_changed)); then
+    restart_docker_if_idle
+  fi
+}
+
+# Docker reads log-driver/log-opts only at start, and live-restore is off on the
+# VM, so a restart stops every container. The phase order puts `docker` before
+# `files`, so on a fresh or rebuilt VM dockerd is already running with no
+# containers yet: restart it then, so the caps hold from the first container on.
+# When any container runs (a re-bootstrap of a live host, or a restored stack)
+# never restart: print a note, the caps apply after the next planned restart.
+restart_docker_if_idle() {
+  if ((CONTAINER)) || ! command -v docker >/dev/null 2>&1 || ! systemctl is-active --quiet docker.service; then
+    note 'docker not running here: log caps in /etc/docker/daemon.json apply when dockerd starts'
+    return 0
+  fi
+  local running
+  if ! running=$(docker ps -q 2>/dev/null); then
+    note 'docker ps failed: dockerd not restarted; log caps apply after the next dockerd restart'
+  elif [[ -n $running ]]; then
+    note 'containers are running: dockerd not restarted; log caps apply to containers created after the next dockerd restart'
+  else
+    systemctl restart docker.service
+    note 'no container running: dockerd restarted, log caps apply'
+  fi
+}
+# --- end host installer staging ---
+
 phase_files() {
   note 'phase host scripts, hooks, and control directories'
   ensure_root
@@ -311,20 +395,12 @@ phase_files() {
   # existing installers. Copy only their public files into the actual host.
   if ((APPLY)); then
     temp_dir
-    bash "$REPO_ROOT/backend/deploy/host/install-disk-hygiene.sh" --root "$TEMP_DIR/host-install"
-    bash "$REPO_ROOT/backend/deploy/host/install-burn-in-collect.sh" --root "$TEMP_DIR/host-install"
-    local file relative
-    while IFS= read -r file; do
-      relative=${file#"$TEMP_DIR/host-install"}
-      case $relative in
-        /etc/rpg-mmo/*) [[ -e $relative ]] || copy_file "$file" "$relative" 0644 ;;
-        /usr/local/sbin/*) copy_file "$file" "$relative" 0755 ;;
-        /etc/systemd/system/*) copy_file "$file" "$relative" 0644 ;;
-      esac
-    done < <(find "$TEMP_DIR/host-install" -type f | sort)
+    stage_host_installers "$TEMP_DIR/host-install"
+    install_staged_host_files "$TEMP_DIR/host-install"
   else
     note '[dry-run] run host/install-disk-hygiene.sh and host/install-burn-in-collect.sh --root <private-staging-directory>'
     note '[dry-run] install staged /usr/local/sbin/rpg-disk-hygiene and rpg-burn-in-collect (0755 root:root), their systemd unit pairs (0644), and absent env examples (0644); no service is started'
+    note '[dry-run] install staged /etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf (0644) and a merged /etc/docker/daemon.json (0644, json-file log caps); restart systemd-journald when the drop-in changed, restart docker only when no container runs'
   fi
   ensure_dir /home/ghrunner/hooks 0750 ghrunner ghrunner
   write_file /home/ghrunner/hooks/job-started.sh 0755 ghrunner ghrunner $'#!/bin/bash\n# Wait while a timed measurement holds the VM (deploy hold), up to 3 hours.\nfor i in $(seq 1 360); do\n  sudo -n /usr/local/bin/rpg-hold-check || exit 0\n  [ "$i" = 1 ] && echo "deploy hold present; waiting for the measurement to finish"\n  sleep 30\ndone\necho "deploy hold still present after 3 h; failing the job"; exit 1'
