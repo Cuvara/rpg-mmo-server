@@ -45,11 +45,20 @@ case "$1" in
     case "$2" in
       ls) cat "$F/images.txt" 2>/dev/null; exit 0 ;;
       rm) [[ -e $F/rm_fail ]] && exit 1; exit 0 ;;
+      inspect)
+        # docker image inspect --format {{.Size}} <id>: one size per id from sizes.txt ("<id> <bytes>").
+        awk -v i="$5" '$1 == i { print $2; f = 1 } END { exit !f }' "$F/sizes.txt" 2>/dev/null
+        exit $? ;;
     esac ;;
   builder) [[ -e $F/builder_fail ]] && exit 1; exit 0 ;;
   buildx)
     case "$2" in
-      du) cat "$F/buildx_du.txt" 2>/dev/null ;;
+      du)
+        if [[ "$*" == *--filter* ]]; then
+          [[ -e $F/buildx_du_filter_fail ]] && exit 1
+          if [[ -e $F/buildx_du_filter.txt ]]; then cat "$F/buildx_du_filter.txt"; exit 0; fi
+        fi
+        cat "$F/buildx_du.txt" 2>/dev/null ;;
       ls)
         [[ -e $F/buildx_ls_fail ]] && exit 1
         suffix=system; [[ -n ${DOCKER_HOST:-} ]] && suffix=rootless
@@ -62,6 +71,9 @@ esac
 exit 0
 ''',
     "journalctl": ('#!/usr/bin/env bash\necho "journalctl|$*" >> "$FAKE_LOG"\n'
+                   'if [[ "$*" == *--disk-usage* ]]; then\n'
+                   '  [[ -e $FAKE_DIR/journal_usage_fail ]] && exit 1\n'
+                   '  cat "$FAKE_DIR/journal_usage.txt" 2>/dev/null; exit 0\nfi\n'
                    '[[ -e $FAKE_DIR/journal_fail ]] && exit 1\nexit 0\n'),
     "flock": ('#!/usr/bin/env bash\necho "flock|$*" >> "$FAKE_LOG"\n'
               '[[ -e $FAKE_DIR/lock_busy ]] && exit 75\nexit 0\n'),
@@ -179,6 +191,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.docker_root = self.root / "docker-root"
         (self.docker_root / "containers").mkdir(parents=True)
         self.images = []
+        self.sizes = {}
         self.containers = []
         self.log_rows = []
         self.runners = []
@@ -194,6 +207,10 @@ class DiskHygieneTests(unittest.TestCase):
 
     def add_image(self, repo, tag, n, days):
         self.images.append(f"{repo}\t{tag}\t{image_id(n)}\t{created(days)}")
+
+    def add_size(self, n, size):
+        """Size in bytes that `docker image inspect --format {{.Size}}` reports for image n."""
+        self.sizes[image_id(n)] = size
 
     def add_container(self, cid, n):
         self.containers.append((cid, image_id(n)))
@@ -228,6 +245,8 @@ class DiskHygieneTests(unittest.TestCase):
     def flush_fixtures(self):
         (self.fake / "images.txt").write_text("\n".join(self.images) + ("\n" if self.images else ""),
                                               encoding="utf-8", newline="\n")
+        (self.fake / "sizes.txt").write_text("".join(f"{i} {b}\n" for i, b in self.sizes.items()),
+                                             encoding="utf-8", newline="\n")
         (self.fake / "ps.txt").write_text("".join(f"{c}\n" for c, _ in self.containers),
                                           encoding="utf-8", newline="\n")
         (self.fake / "containers.txt").write_text("".join(f"{c} {i}\n" for c, i in self.containers),
@@ -746,7 +765,10 @@ class DiskHygieneTests(unittest.TestCase):
                 "runner_entries_skipped", "runners_fenced", "runner_restart_failed", "hold_expired",
                 "step_failures", "journal_max"]
     NEW_KEYS = ["images_kept_rollback", "buildx_builders", "container_logs_over_cap",
-                "container_logs_truncated"]
+                "container_logs_truncated", "unused_images_removed", "unused_images_kept_in_use",
+                "unused_images_kept_newest", "unused_images_kept_young", "unused_images_kept_excluded",
+                "unused_images_rm_failed", "est_free_total", "est_images", "est_build_cache",
+                "est_journal", "est_container_logs", "est_runner"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))
@@ -756,7 +778,8 @@ class DiskHygieneTests(unittest.TestCase):
         _, kv = self.ok(self.run_script())
         renamed = {"images_removed": "images_would_remove",
                    "runner_entries_removed": "runner_entries_would_remove",
-                   "container_logs_truncated": "container_logs_would_truncate"}
+                   "container_logs_truncated": "container_logs_would_truncate",
+                   "unused_images_removed": "unused_images_would_remove"}
         self.assertEqual(list(kv), [renamed.get(k, k) for k in self.OLD_KEYS + self.NEW_KEYS])
 
     def test_a_held_run_prints_the_same_key_order(self):
@@ -771,7 +794,8 @@ class DiskHygieneTests(unittest.TestCase):
 
     def buildx_args(self, host=None):
         # "buildx du" is the existing build-cache record count, not part of the builder step.
-        return [a for a in self.docker_args(host) if a.startswith("buildx ") and a != "buildx du"]
+        return [a for a in self.docker_args(host)
+                if a.startswith("buildx ") and not a.startswith("buildx du")]
 
     def test_buildx_prune_runs_only_for_docker_container_builders_in_apply(self):
         (self.fake / "buildx_ls.txt").write_text(self.LISTING, encoding="utf-8", newline="\n")
@@ -1464,6 +1488,366 @@ class DiskHygieneTests(unittest.TestCase):
     def test_the_env_example_documents_the_systemctl_override(self):
         text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
         self.assertIn("# DISK_HYGIENE_SYSTEMCTL=systemctl\n", text)
+
+    # ---- unused images of other repositories and byte estimates (s23 host-disk-retention) --------
+    OTHER = "other/app"
+
+    def other_removed(self):
+        return [t for t in self.removed_tags() if t.startswith(self.OTHER + ":")]
+
+    def test_an_old_unused_image_of_another_repository_is_removed_by_repo_tag_in_apply(self):
+        self.add_image(self.OTHER, "v1", 1, 40)
+        self.add_image(self.OTHER, "v2", 2, 30)
+        self.add_image(self.OTHER, "v3", 3, 20)
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v1", f"{self.OTHER}:v2"])
+        self.assertEqual((kv["unused_images_removed"], kv["unused_images_kept_newest"],
+                          kv["unused_images_rm_failed"], kv["step_failures"]), ("2", "1", "0", "0"))
+        # By repo:tag only, never by bare image ID.
+        self.assertFalse([a for a in self.docker_args() if a.startswith("image rm ") and "sha256:" in a])
+        # After step 3 and before the dangling prune.
+        args = self.docker_args("")
+        first_rm = next(i for i, a in enumerate(args) if a.startswith("image rm "))
+        self.assertLess(first_rm, next(i for i, a in enumerate(args) if a.startswith("image prune")))
+
+    def test_the_unused_image_step_in_a_dry_run_only_counts(self):
+        self.add_image(self.OTHER, "v1", 1, 40)
+        self.add_image(self.OTHER, "v2", 2, 30)
+        self.add_image(self.OTHER, "v3", 3, 20)
+        _, kv = self.ok(self.run_script())
+        self.assertEqual(kv["unused_images_would_remove"], "2")
+        self.assertNotIn("unused_images_removed", kv)
+        self.assertEqual(self.mutating(), [])
+
+    def test_an_image_used_by_a_running_or_a_stopped_container_is_never_removed(self):
+        for n in range(1, 5):
+            self.add_image(self.OTHER, f"v{n}", n, 40 + n)
+        self.add_container("running1", 2)
+        self.add_container("stopped1", 3)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v1", f"{self.OTHER}:v4"])
+        self.assertEqual((kv["unused_images_kept_in_use"], kv["unused_images_removed"]), ("2", "2"))
+        # Containers in every state are looked up (ps -a), and only once for both image steps.
+        args = self.docker_args("")
+        self.assertEqual(args.count("ps -aq"), 1)
+        self.assertEqual(len([a for a in args if a.startswith("inspect --format {{.Image}}")]), 1)
+        self.assertNotIn("ps -q", args)
+        self.assertNotIn("ps", args)
+
+    def test_the_newest_n_images_per_repository_are_kept(self):
+        for n in range(1, 5):
+            self.add_image(self.OTHER, f"v{n}", n, 20 + n)
+            self.add_image("third/app", f"t{n}", 10 + n, 20 + n)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "2"}))
+        self.assertEqual(sorted(self.removed_tags()), sorted(
+            [f"{self.OTHER}:v3", f"{self.OTHER}:v4", "third/app:t3", "third/app:t4"]))
+        self.assertEqual((kv["unused_images_kept_newest"], kv["unused_images_removed"]), ("4", "4"))
+
+    def test_images_younger_than_the_unused_age_are_kept(self):
+        self.add_image(self.OTHER, "v1", 1, 5)
+        self.add_image(self.OTHER, "v2", 2, 20)
+        self.add_image(self.OTHER, "v3", 3, 30)
+        self.images.append(f"{self.OTHER}\tv4\t{image_id(4)}\tnot a date")
+        _, kv = self.ok(self.run_script("--apply", env={
+            "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0", "DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS": "10"}))
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v2", f"{self.OTHER}:v3"])
+        self.assertEqual(kv["unused_images_kept_young"], "2")
+
+    def test_an_excluded_repository_is_kept(self):
+        self.add_image(self.OTHER, "v1", 1, 40)
+        self.add_image("keep/me", "old", 2, 40)
+        self.add_image("keep/too", "old", 3, 40)
+        _, kv = self.ok(self.run_script("--apply", env={
+            "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0",
+            "DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS": "keep/me keep/too"}))
+        self.assertEqual(self.removed_tags(), [f"{self.OTHER}:v1"])
+        self.assertEqual(kv["unused_images_kept_excluded"], "2")
+
+    def test_the_cd_repositories_are_not_touched_by_the_unused_image_step(self):
+        # Non-CD tags of an IMAGE_REPOS repository: step 3 keeps them whole, so must step 3b.
+        self.add_image(REPO_A, "dev", 1, 60)
+        self.add_image(REPO_B, "latest", 2, 60)
+        self.add_image(self.OTHER, "v1", 3, 60)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [f"{self.OTHER}:v1"])
+        self.assertEqual(kv["images_kept_other_tags"], "2")
+        # A custom CD repository list moves the boundary.
+        self.log.unlink()
+        self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0",
+                                                "DISK_HYGIENE_IMAGE_REPOS": self.OTHER}))
+        self.assertEqual(sorted(self.removed_tags()), [f"{REPO_A}:dev", f"{REPO_B}:latest"])
+
+    def test_an_id_shared_with_a_cd_tag_is_kept_whole(self):
+        self.add_image(self.OTHER, "v1", 1, 40)
+        self.add_image(REPO_B, "dev", 1, 40)
+        self.add_image(self.OTHER, "v2", 2, 40)
+        self.add_image(REPO_A, sha(3), 3, 40)
+        self.add_image(self.OTHER, "v3", 3, 40)
+        self.add_image(self.OTHER, "v4", 4, 40)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertEqual(sorted(self.other_removed()), [f"{self.OTHER}:v2", f"{self.OTHER}:v4"])
+        self.assertEqual(kv["unused_images_kept_excluded"], "2")
+        self.assertNotIn(f"{self.OTHER}:v1", self.removed_tags())
+        self.assertNotIn(f"{self.OTHER}:v3", self.removed_tags())
+
+    def test_untagged_and_none_tag_images_are_kept(self):
+        self.images.append(f"{self.OTHER}\t<none>\t{image_id(1)}\t{created(60)}")
+        self.images.append(f"<none>\t<none>\t{image_id(2)}\t{created(60)}")
+        self.images.append(f"<none>\tv1\t{image_id(3)}\t{created(60)}")
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual(kv["unused_images_removed"], "0")
+
+    def test_an_unused_image_age_of_zero_disables_the_step(self):
+        self.add_image(self.OTHER, "v1", 1, 400)
+        self.add_image(self.OTHER, "v2", 2, 500)
+        self.add_size(1, 1000)
+        self.add_size(2, 2000)
+        _, kv = self.ok(self.run_script("--apply", env={
+            "DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS": "0", "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual((kv["unused_images_removed"], kv["unused_images_kept_newest"],
+                          kv["unused_images_kept_young"]), ("0", "0", "0"))
+        self.assertFalse([a for a in self.docker_args() if a.startswith("image inspect")])
+        self.assertEqual(kv["est_images"], "0.0G")
+
+    def test_a_failed_container_lookup_removes_no_unused_image_and_exits_three_in_apply(self):
+        self.add_image(self.OTHER, "v1", 1, 40)
+        self.add_image(self.OTHER, "v2", 2, 41)
+        self.add_container("c1", 1)
+        (self.fake / "inspect_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"})
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual((kv["unused_images_removed"], kv["images_step_skipped"], kv["step_failures"]),
+                         ("0", "1", "1"))
+        self.log.unlink()
+        _, kv = self.ok(self.run_script(env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertEqual((kv["unused_images_would_remove"], kv["step_failures"]), ("0", "0"))
+
+    def test_a_failed_unused_image_removal_is_counted_and_exits_three(self):
+        self.add_image(self.OTHER, "v1", 1, 40)
+        self.add_image(self.OTHER, "v1b", 1, 40)
+        self.add_image(self.OTHER, "v2", 2, 41)
+        (self.fake / "rm_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"})
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual((kv["unused_images_rm_failed"], kv["unused_images_removed"], kv["step_failures"]),
+                         ("2", "0", "2"))
+        # Both tags of ID 1 were tried, each by repo:tag.
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v1", f"{self.OTHER}:v1b", f"{self.OTHER}:v2"])
+
+    def test_no_command_ever_uses_a_wide_prune_force_or_volume(self):
+        self.full_scenario()
+        for n in range(1, 4):
+            self.add_image(self.OTHER, f"v{n}", 20 + n, 40 + n)
+            self.add_size(20 + n, 1000 * n)
+        self.add_container("c1", 21)
+        self.make_log(7, 5000)
+        for mode in (("--apply",), ()):
+            with self.subTest(mode=mode):
+                self.log.unlink(missing_ok=True)
+                self.ok(self.run_script(*mode, env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0",
+                                                    "DISK_HYGIENE_CONTAINER_LOG_MAX": "1K",
+                                                    "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}))
+                for call in (c for c in self.calls() if c[0] in ("docker", "journalctl")):
+                    text = call[2] if call[0] == "docker" else call[1]
+                    for banned in ("prune -a", "--all", "system prune", "image rm -f", "--force", "volume"):
+                        self.assertNotIn(banned, text)
+                    if text.startswith("image rm "):
+                        self.assertNotRegex(text, r"image rm (-|sha256:)")
+                    if "prune" in text:
+                        self.assertNotRegex(text, r"(^| )(-a|--all)( |$)")
+
+    def test_invalid_unused_image_values_are_usage_errors(self):
+        for name, value in (("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS", "x"),
+                            ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS", "-1"),
+                            ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS", "1.5"),
+                            ("DISK_HYGIENE_UNUSED_IMAGE_KEEP", "-1"),
+                            ("DISK_HYGIENE_UNUSED_IMAGE_KEEP", "two"),
+                            ("DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS", "a;b"),
+                            ("DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS", "a$(touch x)")):
+            with self.subTest(name=name, value=value):
+                proc = self.run_script("--apply", env={name: value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_the_unused_image_keys_are_documented_in_the_example(self):
+        text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
+        for line in ("# DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS=14\n", "# DISK_HYGIENE_UNUSED_IMAGE_KEEP=1\n",
+                     "# DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS=\n"):
+            self.assertIn(line, text)
+
+    def test_the_unused_image_defaults_are_pinned(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        for default in ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-14}", "DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}",
+                        "DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}"):
+            self.assertIn(default, text)
+        # Behavioural: 13 days old stays, 15 days old goes, the newest of the repository stays.
+        self.add_image(self.OTHER, "new", 1, 1)
+        self.add_image(self.OTHER, "mid", 2, 13)
+        self.add_image(self.OTHER, "old", 3, 15)
+        self.ok(self.run_script("--apply"))
+        self.assertEqual(self.removed_tags(), [f"{self.OTHER}:old"])
+
+    # Byte estimates. Fixture sizes are binary multiples so the human_bytes text is exact.
+    GIB = 1073741824
+
+    def estimate_scenario(self):
+        """Removed: other/app v1 (2 GiB) and v0 (1 GiB), CD image (0.5 GiB). Kept: v2 as newest."""
+        self.add_image(self.OTHER, "v2", 1, 30)
+        self.add_image(self.OTHER, "v1", 2, 40)
+        self.add_image(self.OTHER, "v0", 3, 50)
+        self.add_image(REPO_A, sha(10), 10, 20)
+        self.add_size(1, 5 * self.GIB)
+        self.add_size(2, 2 * self.GIB)
+        self.add_size(3, 1 * self.GIB)
+        self.add_size(10, self.GIB // 2)
+        (self.fake / "buildx_du_filter.txt").write_text(
+            "ID RECLAIMABLE SIZE LAST ACCESSED\naaaaaaaaaa true 1.2GB 4 days ago\n"
+            "Reclaimable:    3.2GB\nTotal:          9GB\n", encoding="utf-8", newline="\n")
+        (self.fake / "journal_usage.txt").write_text(
+            "Archived and active journals take up 1.5G in the file system.\n", encoding="utf-8", newline="\n")
+        self.make_log(1, 5000)
+        return {"DISK_HYGIENE_IMAGE_KEEP": "0", "DISK_HYGIENE_CONTAINER_LOG_MAX": "1K",
+                "DISK_HYGIENE_JOURNAL_MAX": "200M"}
+
+    # images 3 GiB + 0.5 GiB = 3758096384; build cache 3.2 GB = 3200000000; journal 1.5 GiB - 200 MiB
+    # = 1610612736 - 209715200 = 1400897536; logs 5000; runners 0. Total 8358998920 bytes = 7.78 GiB.
+    WOULD_FREE = ("disk-hygiene: dry run would free about 7.8G (images 3.5G, build cache 3.0G, "
+                  "journal 1.3G, container logs 0.0G, runner dirs 0.0G; images is an upper bound, "
+                  "shared layers)")
+
+    def test_the_dry_run_prints_the_exact_would_free_line_before_the_summary(self):
+        env = self.estimate_scenario()
+        proc = self.run_script(env=env)
+        _, kv = self.ok(proc)
+        lines = proc.stdout.splitlines()
+        self.assertEqual([ln for ln in lines if "would free" in ln], [self.WOULD_FREE])
+        self.assertEqual(lines.index(self.WOULD_FREE) + 1, len(lines) - 1)
+        self.assertTrue(lines[-1].startswith("disk-hygiene: mode=dry-run "))
+        self.assertEqual((kv["est_free_total"], kv["est_images"], kv["est_build_cache"], kv["est_journal"],
+                          kv["est_container_logs"], kv["est_runner"]),
+                         ("7.8G", "3.5G", "3.0G", "1.3G", "0.0G", "0.0G"))
+        self.assertEqual(kv["unused_images_would_remove"], "2")
+        self.assertEqual(kv["images_would_remove"], "1")
+        self.assertEqual(self.mutating(), [])
+        self.assertIn("buildx du --filter until=72h", self.docker_args(""))
+
+    def test_an_apply_run_has_the_same_estimates_but_no_would_free_line(self):
+        env = self.estimate_scenario()
+        proc = self.run_script("--apply", env=env)
+        _, kv = self.ok(proc)
+        self.assertNotIn("would free", proc.stdout)
+        self.assertEqual((kv["est_free_total"], kv["est_images"], kv["est_build_cache"], kv["est_journal"]),
+                         ("7.8G", "3.5G", "3.0G", "1.3G"))
+        self.assertEqual(sorted(self.removed_tags()), sorted(
+            [f"{self.OTHER}:v1", f"{self.OTHER}:v0", f"{REPO_A}:{sha(10)}"]))
+
+    def test_an_image_is_measured_before_it_is_removed(self):
+        env = self.estimate_scenario()
+        self.ok(self.run_script("--apply", env=env))
+        args = self.docker_args("")
+        for n, tag in ((2, "v1"), (3, "v0")):
+            measured = args.index(f"image inspect --format {{{{.Size}}}} {image_id(n)}")
+            removed = args.index(f"image rm {self.OTHER}:{tag}")
+            self.assertLess(measured, removed)
+        # Kept and in-use images are never measured.
+        self.assertFalse([a for a in args if a.endswith(image_id(1)) or a.endswith(image_id(901))])
+
+    def test_an_image_whose_size_is_unknown_makes_the_image_estimate_unknown(self):
+        env = self.estimate_scenario()
+        self.sizes.pop(image_id(3))
+        _, kv = self.ok(self.run_script(env=env))
+        self.assertEqual(kv["est_images"], "?")
+        # The unknown part is left out of the total: 3.0G + 1.3G + 5000 bytes.
+        self.assertEqual(kv["est_free_total"], "4.3G")
+
+    def test_the_journal_estimate_never_goes_below_zero_and_is_unknown_for_odd_output(self):
+        for text, expected in (("Archived and active journals take up 100.0M in the file system.\n", "0.0G"),
+                               ("Archived and active journals take up 200.0M in the file system.\n", "0.0G"),
+                               ("Archived and active journals take up 2.0G in the file system.\n", "1.8G"),
+                               ("Archived and active journals take up 0B in the file system.\n", "0.0G"),
+                               ("no usable number here\n", "?"), ("", "?")):
+            with self.subTest(text=text):
+                (self.fake / "journal_usage.txt").write_text(text, encoding="utf-8", newline="\n")
+                _, kv = self.ok(self.run_script())
+                self.assertEqual(kv["est_journal"], expected)
+        (self.fake / "journal_usage_fail").write_text("", encoding="utf-8")
+        _, kv = self.ok(self.run_script())
+        self.assertEqual(kv["est_journal"], "?")
+
+    def test_an_unknown_part_is_left_out_of_the_total(self):
+        (self.fake / "journal_usage.txt").write_text("garbage\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script())
+        # Default fixture: Reclaimable 1.5GB (1.4G); images, logs and runners are 0.
+        self.assertEqual((kv["est_journal"], kv["est_build_cache"], kv["est_free_total"]), ("?", "1.4G", "1.4G"))
+        (self.fake / "buildx_du_filter_fail").write_text("", encoding="utf-8")
+        (self.fake / "buildx_du.txt").write_text("nothing useful\n", encoding="utf-8", newline="\n")
+        proc = self.run_script()
+        _, kv = self.ok(proc)
+        self.assertEqual((kv["est_build_cache"], kv["est_free_total"]), ("?", "0.0G"))
+
+    def test_the_build_cache_estimate_reads_docker_decimal_units(self):
+        for reclaimable, expected in (("3.2GB", "3.0G"), ("1.5TB", "1397.0G"), ("2000000kB", "1.9G"),
+                                      ("2000000KB", "1.9G"), ("5000MB", "4.7G"), ("0B", "0.0G"),
+                                      ("1.5GiB", "?"), ("lots", "?")):
+            with self.subTest(reclaimable=reclaimable):
+                (self.fake / "buildx_du_filter.txt").write_text(
+                    f"ID RECLAIMABLE SIZE LAST ACCESSED\nReclaimable:  {reclaimable}\nTotal: 1GB\n",
+                    encoding="utf-8", newline="\n")
+                _, kv = self.ok(self.run_script())
+                self.assertEqual(kv["est_build_cache"], expected)
+
+    def test_the_build_cache_estimate_uses_the_prune_age(self):
+        self.ok(self.run_script(env={"DISK_HYGIENE_BUILD_CACHE_AGE": "48h"}))
+        self.assertIn("buildx du --filter until=48h", self.docker_args(""))
+
+    def test_the_runner_and_log_estimates_sum_what_would_be_removed(self):
+        runner = self.make_runner("r1")
+        self.stale_workspace(runner, "repo1")
+        self.stale_workspace(runner, "repo2")
+        fake_du = self.bin / "du"
+        fake_du.write_text("#!/usr/bin/env bash\necho \"du|$*\" >> \"$FAKE_LOG\"\n"
+                           "printf '%s\\t%s\\n' 1073741824 \"${@: -1}\"\n", encoding="utf-8", newline="\n")
+        fake_du.chmod(fake_du.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+        self.make_log(1, 3 * 1024)
+        self.make_log(2, 500)
+        proc = self.run_script(env={"DISK_HYGIENE_CONTAINER_LOG_MAX": "1K"})
+        _, kv = self.ok(proc)
+        self.assertEqual((kv["runner_entries_would_remove"], kv["est_runner"]), ("2", "2.0G"))
+        self.assertEqual((kv["container_logs_over_cap"], kv["est_container_logs"]), ("1", "0.0G"))
+        du_calls = [c[1] for c in self.calls() if c[0] == "du"]
+        self.assertEqual(len(du_calls), 2)
+        self.assertTrue(all(c.startswith("-sb --one-file-system -- ") for c in du_calls), du_calls)
+        self.assertIn("runner dirs 2.0G", proc.stdout)
+
+    def test_a_runner_entry_that_cannot_be_measured_makes_the_runner_estimate_unknown(self):
+        runner = self.make_runner("r1")
+        self.stale_workspace(runner)
+        fake_du = self.bin / "du"
+        fake_du.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8", newline="\n")
+        fake_du.chmod(fake_du.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+        _, kv = self.ok(self.run_script())
+        self.assertEqual(kv["est_runner"], "?")
+        self.assertEqual(kv["runner_entries_would_remove"], "1")
+
+    def test_a_held_run_reports_every_estimate_as_unknown_and_prints_no_would_free_line(self):
+        self.hold.write_text(f"expires={self.future()}\n", encoding="utf-8")
+        proc = self.run_script()
+        _, kv = self.ok(proc)
+        self.assertNotIn("would free", proc.stdout)
+        self.assertEqual([kv[k] for k in ("est_free_total", "est_images", "est_build_cache", "est_journal",
+                                          "est_container_logs", "est_runner")], ["?"] * 6)
+
+    def test_the_estimates_print_no_names_paths_or_addresses(self):
+        env = self.estimate_scenario()
+        proc = self.run_script(env=env)
+        everything = proc.stdout + proc.stderr
+        for secret in (self.OTHER, "rpg-mmo", sha(10), "sha256", self.root.name):
+            self.assertNotIn(secret, everything)
 
     # ---- output -----------------------------------------------------------------------
     def test_summary_is_counts_only_with_no_names_paths_or_addresses(self):
