@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/662, CI green (15/15 checks pass)
 
 # Run report - s17-s13-followups / server (integration)
 
@@ -20,7 +20,7 @@ Tree: integration checkout of chore/mvp/s17-s13-followups (linked worktree)
 | fast | `bash backend/deploy/tests/tenant/tenant_test.sh` | PASS | RESULT=PASS (193 cases, 0 failures), exit 0; inner suites include secrets 77/0, deploy 80/0, rotate 31/0, backup 37/0, restore 21/0, export 31/0, purge 29/0, prune_retired 18/0, watch 25/0 |
 | fast | `python3 -B -m unittest test_bootstrap_host_install test_disk_hygiene_install test_burn_in_collect_install test_disk_hygiene test_sudoers_backup` | PASS | Ran 202 tests, OK (skipped=11) |
 | fast | `bash -n` on bootstrap.sh, tenant/*.sh, host/sync-tenant-tree.sh, the two changed test scripts; `shellcheck -S error` on bootstrap.sh, tenant/secrets.sh, tenant/tenant.sh, tenant/lib.sh, host/sync-tenant-tree.sh; `py_compile tenant/purge-state.py` | PASS | no syntax error, shellcheck error level clean, py_compile ok |
-| external | CI green | NOT_RUN at QA time | PR not open yet; verified in the integrator's CI step (see run report) |
+| external | CI green | PASS | PR #662: 15 of 15 checks pass (see CI below) |
 
 ## Regressions
 - Suites outside the owned paths that ran, with counts: the whole `backend/deploy/tests` Python suite (657 tests, OK) and the whole tenant shell suite (193 cases, 0 failures).
@@ -38,7 +38,6 @@ Fixed: none
 - Purge covers the legacy subtree only when this account owns the legacy root - purge_test.sh 29/0 - PASS
 
 ## NOT_RUN
-- CI green - `gh pr checks <pr> --watch` - PR is opened after this QA; the integrator checks it.
 - Live VM bootstrap - no VM access in this plan; follow-up: re-bootstrap a VM and confirm `/etc/docker/daemon.json` log caps and the journald drop-in are present, and `docker info` shows the json-file log driver.
 
 ## Findings
@@ -50,7 +49,7 @@ Command: `factory-pipeline.py gate s17-s13-followups.plan.json`   Result: READY 
 - Commands the gate printed: `git push -u origin chore/mvp/s17-s13-followups`; `gh pr create --base origin/develop --head chore/mvp/s17-s13-followups --title 's13 follow-ups: StudioHub installation proof check, hub docs, VM bootstrap log caps, runbooks, drill EngineContract' --body-file <report.md>`; `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/662
 - Title: s13 follow-ups: StudioHub installation proof check, hub docs, VM bootstrap log caps, runbooks, drill EngineContract
 - Base: develop   Head: chore/mvp/s17-s13-followups
 
@@ -58,9 +57,23 @@ Command: `factory-pipeline.py gate s17-s13-followups.plan.json`   Result: READY 
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | pending | - |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697002/job/159906848859 |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159905874465 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159905874602 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159904051694 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159903359293 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159903359243 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159903359326 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159903359386 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159903359217 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159902677058 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159902677189 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159902677119 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697044/job/159902676867 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697002/job/159902676768 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51725697007/job/159902676231 |
 
-Final state: pending
+Final state: green - 15 of 15 checks pass at e17a01ff (the report-only commit after it touches docs/ only)
 
 ## Cost
 - Sessions: task leads and verify sessions per the plan state, plus this integrator session
