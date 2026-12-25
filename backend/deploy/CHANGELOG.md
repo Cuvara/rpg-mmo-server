@@ -5,6 +5,26 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Disk hygiene install env and image keep rules (s31 follow-up to the VM disk-hygiene window). A fresh
+  `install-disk-hygiene.sh` left `DISK_HYGIENE_TENANT_STATE_DIRS` at a default path that did not exist on the test VM
+  and `DISK_HYGIENE_CONTROL_PLANE_REPOS` empty, so the timer kept neither the per-tenant previous release nor the
+  control-plane rollback image until an operator set both by hand. The installer now appends an active line for each
+  key to `/etc/rpg-mmo/disk-hygiene.env` when the file has none, and never changes an active line (an empty value
+  included). The value is the new option `--tenant-state-dirs <dirs>` / `--control-plane-repos <repos>` or, without it,
+  what is detected: every existing directory holding `tenants.tsv` (this deploy tree, `tenant-backup.env`,
+  `/opt/rpg-mmo/deploy/tenant/state`, runner checkouts under `/home`), and the repository of the `control-plane`
+  container of the `hp-control-plane` compose project (read-only `docker ps -a`). It prints what it chose and why
+  nothing was chosen, and `--dry-run` writes nothing. `rpg-disk-hygiene` also (1) prunes the rootless runner daemons
+  (`DISK_HYGIENE_ROOTLESS_USERS`) with `image prune -a` for images unused longer than the new
+  `DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS` (24; `0` = dangling only), then the capped build cache, only while no
+  `Runner.Worker` process runs (re-checked per daemon, fail closed, never a volume); (2) keeps the rollback image of an
+  in-use image in every other repository, like the CD images, and `DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS` now defaults
+  to 1 (was 7). New summary keys: `unused_images_kept_rollback`, `rootless_skipped_busy` and `rootless_pruned`
+  (`rootless_would_prune` in dry run). Tests: `tests/test_disk_hygiene_install.py` (detection, option, never-overwrite,
+  dry run) and `tests/test_disk_hygiene.py` (rootless gate, rollback keep). Docs: `RUNBOOK-CLOUD-VM.md` "Disk hygiene
+  (timer)" and `host/disk-hygiene.env.example`. Installing or applying on the VM stays a human-gated step.
+
 ### Added
 - Disk hygiene gaps (s31, test VM at 3.45 GiB free of 47.39 with a 2.9 GB build cache and 3.8 GB of unused tagged
   images). `rpg-disk-hygiene` builds one keep set before any image step: every image a container uses, each tenant's

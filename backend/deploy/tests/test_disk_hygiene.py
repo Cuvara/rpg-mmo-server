@@ -559,8 +559,11 @@ class DiskHygieneTests(unittest.TestCase):
             self.assertNotIn("system", args)
             if args.startswith("image rm"):
                 self.assertNotRegex(args, r"( -f| --force)")
-            if "prune" in args:
+            # The only all-images prune is the rootless runner daemon's aged image prune.
+            if "prune" in args and not (call[1] and args == self.ROOTLESS_PRUNE_A):
                 self.assertNotRegex(args, r"(^| )(-a|--all)( |$)")
+        self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(self.rootless_host()))
+        self.assertNotIn(self.ROOTLESS_PRUNE_A, self.docker_args(""))
         self.assertTrue(self.removed_tags())
 
     # ---- images grouped by image ID (Revision 1) ---------------------------------------
@@ -654,11 +657,11 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(all(c[1].startswith("unix://") and c[1].endswith("/1002/docker.sock") for c in rootless))
         self.assertEqual(sorted(c[2] for c in rootless), sorted([
             "builder prune -f --filter until=72h", "builder prune -f --max-used-space 1gb",
-            "image prune -f --filter until=24h", r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"]))
+            "image prune -a -f --filter until=24h", r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"]))
         self.assertTrue([c for c in self.calls() if c[0] == "runuser" and c[1].startswith("-u ghrunner -- ")])
-        # Dangling images go before the build cache on the rootless daemon too.
+        # Unused images go before the build cache on the rootless daemon too.
         order = [c[2].split(" -f")[0] for c in rootless]
-        self.assertEqual(order[0], "image prune")
+        self.assertEqual(order[0], "image prune -a")
         self.assertEqual(order[1:3], ["builder prune", "builder prune"])
         self.assertTrue(order[3].startswith("buildx ls"))
 
@@ -667,6 +670,128 @@ class DiskHygieneTests(unittest.TestCase):
         _, kv = self.ok(self.run_script(env={"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}))
         self.assertEqual(kv["rootless_daemons"], "1")
         self.assertEqual([c for c in self.calls() if c[0] in ("runuser",) or (c[0] == "docker" and c[1])], [])
+
+    # ---- rootless runner daemons: aged all-images prune, gated on Runner.Worker (s31) ---------
+    ROOTLESS_PRUNE_A = "image prune -a -f --filter until=24h"
+    ROOTLESS_ENV = {"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}
+
+    def rootless_host(self):
+        return f"unix://{posix(self.run_user)}/1002/docker.sock"
+
+    def rootless_calls(self):
+        return [c for c in self.calls() if c[0] == "runuser" or (c[0] == "docker" and c[1])]
+
+    def worker_pgrep_calls(self):
+        return [c for c in self.calls() if c[0] == "pgrep" and "Runner.Worker" in c[1]]
+
+    def test_an_idle_rootless_daemon_gets_the_aged_all_images_prune_and_the_capped_cache_prune(self):
+        host = self.make_rootless_socket()
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        args = self.docker_args(host)
+        self.assertEqual([a for a in args if "prune" in a], [
+            self.ROOTLESS_PRUNE_A, "builder prune -f --filter until=72h",
+            "builder prune -f --max-used-space 1gb"])
+        self.assertEqual((kv["rootless_daemons"], kv["rootless_pruned"], kv["rootless_skipped_busy"],
+                          kv["step_failures"]), ("1", "1", "0", "0"))
+        # Gate for the step, then the re-check right before the daemon's prune.
+        self.assertEqual(len(self.worker_pgrep_calls()), 2)
+        # The system daemon never gets an all-images prune.
+        self.assertFalse([a for a in self.docker_args("") if re.search(r"prune.*(^| )(-a|--all)( |$)", a)])
+
+    def test_a_running_worker_skips_every_rootless_daemon_in_both_modes(self):
+        self.make_rootless_socket()
+        (self.fake / "pgrep.txt").write_text(
+            "4242 /home/ghrunner/actions-runner-1/bin/Runner.Worker spawnclient 3 4\n", encoding="utf-8")
+        for mode, key in ((("--apply",), "rootless_pruned"), ((), "rootless_would_prune")):
+            with self.subTest(mode=mode):
+                self.log.unlink(missing_ok=True)
+                _, kv = self.ok(self.run_script(*mode, env=self.ROOTLESS_ENV, runners=False))
+                self.assertEqual(self.rootless_calls(), [])
+                self.assertEqual((kv["rootless_daemons"], kv["rootless_skipped_busy"], kv[key],
+                                  kv["step_failures"]), ("1", "1", "0", "0"))
+
+    def test_a_pgrep_failure_skips_the_rootless_step_fail_closed(self):
+        self.make_rootless_socket()
+        for rc in ("2", "3"):
+            with self.subTest(rc=rc):
+                self.log.unlink(missing_ok=True)
+                (self.fake / "pgrep.rc").write_text(rc, encoding="utf-8")
+                _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+                self.assertEqual(self.rootless_calls(), [])
+                self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "0"))
+
+    def test_a_missing_pgrep_skips_the_rootless_step(self):
+        self.make_rootless_socket()
+        _, kv = self.ok(self.run_script("--apply", runners=False, env={
+            **self.ROOTLESS_ENV, "DISK_HYGIENE_PGREP": posix(self.root / "no-such-pgrep")}))
+        self.assertEqual(self.rootless_calls(), [])
+        self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "0"))
+
+    def test_a_worker_that_starts_after_the_gate_is_caught_by_the_re_check(self):
+        self.make_rootless_socket()
+        (self.fake / "pgrep.busy_from").write_text("2", encoding="utf-8")
+        (self.fake / "pgrep.busy.txt").write_text(
+            "4242 /home/ghrunner/actions-runner-1/bin/Runner.Worker spawnclient 3 4\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(self.rootless_calls(), [])
+        self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "0"))
+        self.assertEqual(len(self.worker_pgrep_calls()), 2)
+
+    def test_a_rootless_image_age_of_zero_keeps_the_dangling_only_prune(self):
+        host = self.make_rootless_socket()
+        _, kv = self.ok(self.run_script("--apply", runners=False, env={
+            **self.ROOTLESS_ENV, "DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS": "0",
+            "DISK_HYGIENE_IMAGE_AGE_DAYS": "2"}))
+        args = self.docker_args(host)
+        self.assertIn("image prune -f --filter until=48h", args)
+        self.assertFalse([a for a in args if re.search(r"(^| )(-a|--all)( |$)", a)])
+        self.assertIn("builder prune -f --max-used-space 1gb", args)
+        self.assertEqual(kv["rootless_pruned"], "1")
+
+    def test_the_rootless_image_age_is_configurable(self):
+        host = self.make_rootless_socket()
+        self.ok(self.run_script("--apply", runners=False, env={
+            **self.ROOTLESS_ENV, "DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS": "048",
+            "DISK_HYGIENE_BUILD_CACHE_MAX": "3gb"}))
+        args = self.docker_args(host)
+        self.assertIn("image prune -a -f --filter until=48h", args)
+        self.assertIn("builder prune -f --max-used-space 3gb", args)
+
+    def test_invalid_rootless_image_ages_are_usage_errors(self):
+        self.make_rootless_socket()
+        for value in ("x", "-1", "1.5", "24h", "1;2"):
+            with self.subTest(value=value):
+                proc = self.run_script("--apply", env={**self.ROOTLESS_ENV,
+                                                       "DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS": value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_a_rootless_dry_run_prunes_nothing_and_counts_the_idle_daemon(self):
+        self.make_rootless_socket()
+        _, kv = self.ok(self.run_script(env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(self.rootless_calls(), [])
+        self.assertEqual(self.mutating(), [])
+        self.assertEqual((kv["rootless_daemons"], kv["rootless_would_prune"], kv["rootless_skipped_busy"]),
+                         ("1", "1", "0"))
+        self.assertNotIn("rootless_pruned", kv)
+
+    def test_the_rootless_step_never_runs_a_volume_or_system_prune(self):
+        host = self.make_rootless_socket()
+        (self.fake / "buildx_ls_rootless.txt").write_text("b\tdocker-container\n", encoding="utf-8", newline="\n")
+        self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        rootless = self.docker_args(host)
+        self.assertTrue(rootless)
+        for args in rootless:
+            self.assertNotIn("volume", args)
+            self.assertNotIn("system", args)
+            self.assertNotRegex(args, r"^(container|network) ")
+        self.assertEqual([a for a in rootless if "-a" in a.split()], [self.ROOTLESS_PRUNE_A])
+
+    def test_without_a_rootless_socket_pgrep_is_not_asked_for_the_rootless_step(self):
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(self.worker_pgrep_calls(), [])
+        self.assertEqual((kv["rootless_daemons"], kv["rootless_skipped_busy"], kv["rootless_pruned"]),
+                         ("0", "0", "0"))
 
     # ---- keep-last-N with running and rollback protection (s13) --------------------------
     def test_the_rollback_image_of_an_in_use_id_is_kept_beyond_keep_and_age(self):
@@ -790,7 +915,8 @@ class DiskHygieneTests(unittest.TestCase):
                 "images_kept_tenant", "images_kept_control_plane", "tenant_refs_unresolved",
                 "tenant_state_dirs_read", "tenant_state_failed", "images_kept_by_rule",
                 "dangling_mode", "dangling_removed", "dangling_kept", "dangling_rm_failed",
-                "disk_alert", "disk_alert_reason"]
+                "disk_alert", "disk_alert_reason",
+                "unused_images_kept_rollback", "rootless_skipped_busy", "rootless_pruned"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))
@@ -802,7 +928,8 @@ class DiskHygieneTests(unittest.TestCase):
                    "runner_entries_removed": "runner_entries_would_remove",
                    "container_logs_truncated": "container_logs_would_truncate",
                    "unused_images_removed": "unused_images_would_remove",
-                   "dangling_removed": "dangling_would_remove"}
+                   "dangling_removed": "dangling_would_remove",
+                   "rootless_pruned": "rootless_would_prune"}
         self.assertEqual(list(kv), [renamed.get(k, k) for k in self.OLD_KEYS + self.NEW_KEYS])
 
     def test_a_held_run_prints_the_same_key_order(self):
@@ -1548,14 +1675,82 @@ class DiskHygieneTests(unittest.TestCase):
         self.add_container("running1", 2)
         self.add_container("stopped1", 3)
         _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
-        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v1", f"{self.OTHER}:v4"])
-        self.assertEqual((kv["unused_images_kept_in_use"], kv["unused_images_removed"]), ("2", "2"))
+        # v2 and v3 are in use, v4 is the rollback image of v3 (next older); only v1 goes.
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v1"])
+        self.assertEqual((kv["unused_images_kept_in_use"], kv["unused_images_kept_rollback"],
+                          kv["unused_images_removed"]), ("2", "1", "1"))
         # Containers in every state are looked up (ps -a), and only once for both image steps.
         args = self.docker_args("")
         self.assertEqual(args.count("ps -aq"), 1)
         self.assertEqual(len([a for a in args if a.startswith("inspect --format {{.Image}}")]), 1)
         self.assertNotIn("ps -q", args)
         self.assertNotIn("ps", args)
+
+    def test_the_rollback_image_of_an_in_use_id_in_another_repository_is_kept(self):
+        # v1 newest (never run), v2 in use, v3 its rollback image, v4 and v5 older: they go.
+        for n in range(1, 6):
+            self.add_image(self.OTHER, f"v{n}", n, 20 + n)
+        self.add_container("c1", 2)
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v4", f"{self.OTHER}:v5"])
+        self.assertEqual((kv["unused_images_kept_newest"], kv["unused_images_kept_in_use"],
+                          kv["unused_images_kept_rollback"], kv["unused_images_removed"]), ("1", "1", "1", "2"))
+
+    def test_an_in_use_newest_id_keeps_its_rollback_beyond_keep_and_age(self):
+        for n in range(1, 5):
+            self.add_image(self.OTHER, f"v{n}", n, 20 + n)
+            self.add_image(self.OTHER, f"v{n}-alias", n, 20 + n)
+        self.add_container("c1", 1)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        # v2 is the rollback image of v1 and keeps all of its tags; v3 and v4 go.
+        self.assertEqual(sorted(self.removed_tags()), sorted([
+            f"{self.OTHER}:v3", f"{self.OTHER}:v3-alias", f"{self.OTHER}:v4", f"{self.OTHER}:v4-alias"]))
+        self.assertEqual(kv["unused_images_kept_rollback"], "1")
+
+    def test_without_an_in_use_id_only_the_newest_is_kept(self):
+        for n in range(1, 4):
+            self.add_image(self.OTHER, f"v{n}", n, 20 + n)
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v2", f"{self.OTHER}:v3"])
+        self.assertEqual((kv["unused_images_kept_newest"], kv["unused_images_kept_rollback"]), ("1", "0"))
+
+    def test_a_rollback_kept_for_another_reason_is_not_counted_and_never_crosses_repositories(self):
+        # third/app: t1 in use, t2 newest-kept anyway. other/app: nothing in use, newest only.
+        self.add_image("third/app", "t1", 11, 10)
+        self.add_image("third/app", "t2", 12, 30)
+        self.add_image("third/app", "t3", 13, 40)
+        self.add_image(self.OTHER, "v1", 1, 20)
+        self.add_image(self.OTHER, "v2", 2, 25)
+        self.add_container("c1", 11)
+        _, kv = self.ok(self.run_script("--apply"))
+        # t2 is newest among candidates (t1 is in use, not a candidate): kept as newest, not rollback.
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.OTHER}:v2", "third/app:t3"])
+        self.assertEqual((kv["unused_images_kept_newest"], kv["unused_images_kept_rollback"]), ("2", "0"))
+
+    def test_an_unused_rollback_image_is_only_counted_in_a_dry_run(self):
+        for n in range(1, 5):
+            self.add_image(self.OTHER, f"v{n}", n, 20 + n)
+        self.add_container("c1", 2)
+        _, kv = self.ok(self.run_script())
+        self.assertEqual((kv["unused_images_would_remove"], kv["unused_images_kept_rollback"]), ("1", "1"))
+        self.assertEqual(self.mutating(), [])
+
+    def test_tenant_and_control_plane_ids_stay_kept_next_to_the_rollback_rule(self):
+        for n in range(1, 6):
+            self.add_image(self.OTHER, f"v{n}", n, 20 + n)
+        self.control_plane_images()
+        self.add_container("c1", 1)
+        self.add_container("cp-1", 41)
+        state = self.tenant_state()
+        self.add_tenant(state, "acme", current=self.tag_ref(self.OTHER, "v5", 5))
+        _, kv = self.ok(self.run_script("--apply", env=self.tenant_env(
+            state, DISK_HYGIENE_UNUSED_IMAGE_KEEP="0", DISK_HYGIENE_CONTROL_PLANE_REPOS=self.CP)))
+        # other/app: v1 in use, v2 rollback, v5 tenant; v3 and v4 go. control plane: v1 in use,
+        # v2 kept by the control-plane rule (absorbs the rollback), v3 and v4 go.
+        self.assertEqual(sorted(self.removed_tags()), sorted([
+            f"{self.OTHER}:v3", f"{self.OTHER}:v4", f"{self.CP}:v3", f"{self.CP}:v4"]))
+        self.assertEqual((kv["unused_images_kept_rollback"], kv["images_kept_by_rule"],
+                          kv["unused_images_kept_in_use"]), ("1", "2", "2"))
 
     def test_the_newest_n_images_per_repository_are_kept(self):
         for n in range(1, 5):
@@ -1677,6 +1872,8 @@ class DiskHygieneTests(unittest.TestCase):
                                                     "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}))
                 for call in (c for c in self.calls() if c[0] in ("docker", "journalctl")):
                     text = call[2] if call[0] == "docker" else call[1]
+                    if call[0] == "docker" and call[1] and text == self.ROOTLESS_PRUNE_A:
+                        continue  # the documented rootless runner exception, tested on its own
                     for banned in ("prune -a", "--all", "system prune", "image rm -f", "--force", "volume"):
                         self.assertNotIn(banned, text)
                     if text.startswith("image rm "):
@@ -1699,21 +1896,24 @@ class DiskHygieneTests(unittest.TestCase):
 
     def test_the_unused_image_keys_are_documented_in_the_example(self):
         text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
-        for line in ("# DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS=7\n", "# DISK_HYGIENE_UNUSED_IMAGE_KEEP=1\n",
-                     "# DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS=\n"):
+        for line in ("# DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS=1\n", "# DISK_HYGIENE_UNUSED_IMAGE_KEEP=1\n",
+                     "# DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS=\n",
+                     "# DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS=24\n"):
             self.assertIn(line, text)
 
     def test_the_unused_image_defaults_are_pinned(self):
         text = SCRIPT.read_text(encoding="utf-8")
-        for default in ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-7}", "DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}",
-                        "DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}"):
+        for default in ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-1}", "DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}",
+                        "DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}", "DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS:-24}"):
             self.assertIn(default, text)
-        # Behavioural: 6 days old stays, 8 days old goes, the newest of the repository stays.
-        self.add_image(self.OTHER, "new", 1, 1)
-        self.add_image(self.OTHER, "mid", 2, 6)
-        self.add_image(self.OTHER, "old", 3, 8)
-        self.ok(self.run_script("--apply"))
+        self.assertNotIn("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-7}", text)
+        # Behavioural: half a day old stays, 1.5 days old goes, the newest of the repository stays.
+        self.add_image(self.OTHER, "new", 1, 0.2)
+        self.add_image(self.OTHER, "mid", 2, 0.5)
+        self.add_image(self.OTHER, "old", 3, 1.5)
+        _, kv = self.ok(self.run_script("--apply"))
         self.assertEqual(self.removed_tags(), [f"{self.OTHER}:old"])
+        self.assertEqual((kv["unused_images_kept_newest"], kv["unused_images_kept_young"]), ("1", "1"))
 
     # Byte estimates. Fixture sizes are binary multiples so the human_bytes text is exact.
     GIB = 1073741824
@@ -2062,7 +2262,7 @@ class DiskHygieneTests(unittest.TestCase):
         # v2 runs, v3 is its rollback image; v1 (newer, never run) and v4 (older) go.
         self.assertEqual(sorted(self.removed_tags()), [f"{self.CP}:v1", f"{self.CP}:v4"])
         self.assertEqual((kv["images_kept_control_plane"], kv["images_kept_by_rule"],
-                          kv["unused_images_kept_in_use"]), ("2", "1", "1"))
+                          kv["unused_images_kept_in_use"], kv["unused_images_kept_rollback"]), ("2", "1", "1", "0"))
 
     def test_without_a_running_control_plane_the_newest_image_is_kept(self):
         self.control_plane_images()
@@ -2071,12 +2271,13 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(sorted(self.removed_tags()), [f"{self.CP}:v2", f"{self.CP}:v3", f"{self.CP}:v4"])
         self.assertEqual(kv["images_kept_control_plane"], "1")
 
-    def test_without_the_control_plane_setting_its_rollback_image_is_not_protected(self):
+    def test_without_the_control_plane_setting_the_generic_rollback_rule_still_keeps_it(self):
         self.control_plane_images()
         self.add_container("cp-1", 42)
         _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
-        self.assertIn(f"{self.CP}:v3", self.removed_tags())
-        self.assertEqual(kv["images_kept_control_plane"], "0")
+        # No control-plane rule, but step 3b keeps the next older ID of an in-use ID per repository.
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.CP}:v1", f"{self.CP}:v4"])
+        self.assertEqual((kv["images_kept_control_plane"], kv["unused_images_kept_rollback"]), ("0", "1"))
 
     def dangling_scenario(self):
         self.images.append(f"<none>\t<none>\t{image_id(50)}\t{created(30)}")   # tenant previous release

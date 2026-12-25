@@ -849,8 +849,11 @@ below 80%. Design:
    builder of the system daemon. Such a builder keeps its cache in a volume of its own that
    the default-builder prune does not reach. A builder and its volume are pruned, never
    removed.
-6. Does the same cache, buildx builder and dangling-image prune on the rootless Docker
-   daemon of `ghrunner`, when its socket exists.
+6. On the rootless Docker daemon of each `ROOTLESS_USERS` user (`ghrunner`, the CI runner
+   daemon), when its socket exists, and only while no `Runner.Worker` process runs: prunes
+   unused images older than `ROOTLESS_IMAGE_AGE_HOURS` (24) with `docker image prune -a`,
+   then the build cache (age, then the cap) and the buildx builders as in step 5. Never a
+   volume. See "Rootless runner daemons" below.
 7. Truncates to zero every container `json-file` log larger than `CONTAINER_LOG_MAX`
    (200M), only at the exact path `<DOCKER_ROOT>/containers/<id>/<id>-json.log`, and only
    for a regular file that is not a symlink. Rotated files and other paths are untouched.
@@ -880,15 +883,20 @@ counted in `images_kept_rollback`.
 
 **Unused-image step.** The CD-image step above only knows `IMAGE_REPOS`; images of other
 repositories pile up otherwise. This step is keyed on image ID, with a (repository, ID) pair
-as the unit, and is never an all-images prune (`docker image prune -a` and
-`docker system prune` are never run):
+as the unit, and is never an all-images prune on the system daemon (`docker image prune -a`
+and `docker system prune` are never run there; the only `image prune -a` is the rootless
+runner step below):
 
 - An ID that any container uses, in any state (running or exited), is never removed.
 - An ID that also carries a tag in `IMAGE_REPOS` or in `UNUSED_IMAGE_EXCLUDE_REPOS` is kept
   whole (`unused_images_kept_excluded`).
 - Per repository the newest `UNUSED_IMAGE_KEEP` IDs (by creation time) are kept, so the
-  latest image of a stopped stack survives. Every ID younger than `UNUSED_IMAGE_AGE_DAYS`,
-  or with an unreadable creation date, is kept too.
+  latest image of a stopped stack survives. Every ID younger than `UNUSED_IMAGE_AGE_DAYS`
+  (default 1), or with an unreadable creation date, is kept too.
+- The rollback image of an ID in use is kept: in each repository, the ID right after an
+  in-use ID when the IDs of that repository that are in use, kept by a rule or candidates are
+  sorted newest first by creation time. This is the same rule as for the CD images and is
+  counted in `unused_images_kept_rollback` (only when no earlier rule keeps that ID).
 - The rest is removed by `docker image rm <repo>:<tag>` for each tag of that ID in that
   repository: never by bare ID and never with `-f`. If a container started using the image
   meanwhile, the daemon refuses to remove its last tag and the run counts
@@ -924,10 +932,31 @@ closed: no tagged or dangling image is removed in that run. The summary shows
 `tenant_state_failed=1` and `images_step_skipped=1`, and an `--apply` run counts one failed
 step (exit 3). Nothing is guessed.
 
-`CONTROL_PLANE_REPOS` is empty by default: the control-plane image repository comes from
-`HP_CONTROL_PLANE_IMAGE` at run time and is not recorded in this repository. **Set it on any
-host that runs `hp-control-plane`** (the repository part of the image, no tag); otherwise
-the control-plane image gets no rollback protection beyond the in-use rule.
+The script's built-in default for `CONTROL_PLANE_REPOS` is empty: the control-plane image
+repository comes from `HP_CONTROL_PLANE_IMAGE` at run time and is not recorded in this
+repository. On a host that runs `hp-control-plane` the key must be set (the repository part
+of the image, no tag); otherwise the control-plane image gets no rollback protection beyond
+the in-use rule. `install-disk-hygiene.sh` sets it: it detects the repository from the
+running `hp-control-plane` container or takes `--control-plane-repos`, and appends it to
+`/etc/rpg-mmo/disk-hygiene.env` when the file has no active line for it (see "Install or
+update"). The same applies to `TENANT_STATE_DIRS` and `--tenant-state-dirs`.
+
+**Rootless runner daemons.** The rootless Docker daemons of `ROOTLESS_USERS` belong to the CI
+runners and hold build images only (on the test VM the home `.local` of `ghrunner` held
+7.3 GB). The step runs only while no `Runner.Worker` process exists:
+
+- With any worker running, or when `pgrep` fails (fail closed), no rootless daemon is
+  touched. Each daemon skipped counts in `rootless_skipped_busy`. The check is repeated right
+  before each daemon's prune, because a job may start meanwhile.
+- For an idle daemon `--apply` runs `docker image prune -a -f --filter
+  until=<ROOTLESS_IMAGE_AGE_HOURS>h` (default 24): unused images older than that. Docker
+  never prunes an image a container uses. With `ROOTLESS_IMAGE_AGE_HOURS=0` the step keeps
+  the earlier dangling-only prune (age `IMAGE_AGE_DAYS`).
+- Then `docker builder prune` by `BUILD_CACHE_AGE` and by the `BUILD_CACHE_MAX` cap, and the
+  buildx builders as for the system daemon. Never a volume command, never a system prune.
+- `rootless_pruned` counts the daemons pruned (in dry run `rootless_would_prune`: the idle
+  daemons an `--apply` run would prune). A dry run changes nothing. The rootless image prune
+  is not part of the `est_*` estimate.
 
 **Dangling step.** The dangling step honours the keep set. When no dangling (untagged) ID is
 in use or in the keep set, it runs the bulk `docker image prune -f --filter until=<age>`
@@ -969,7 +998,9 @@ without them.
 **What it never does:**
 
 - It never removes or prunes a volume, never removes a buildx builder (no `buildx rm`) or a
-  builder volume, and never runs `docker system prune`.
+  builder volume, and never runs `docker system prune`. It never runs `docker image prune -a`
+  on the system daemon; the only all-images prune is on the rootless runner daemons, with no
+  `Runner.Worker` running.
 - It never deletes tenant data or backups, and never touches `/etc/docker/daemon.json` (only
   the installer does) or restarts dockerd.
 - It never removes an image that any container uses, in any state (running or exited), nor
@@ -998,7 +1029,9 @@ notifier unit is installed. Until it is, the disk alerts (`HostRootFilesystemUsa
 
 **Configuration.** `/etc/rpg-mmo/disk-hygiene.env` (root, 0644, no secrets), read through
 `EnvironmentFile`. Every key is optional; the shipped file is `host/disk-hygiene.env.example`
-with all lines commented. `DISK_HYGIENE_` keys:
+with all lines commented (every value is the built-in default). The installer appends an
+active line for `TENANT_STATE_DIRS` and `CONTROL_PLANE_REPOS` when the file has none, see
+"Install or update". `DISK_HYGIENE_` keys:
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -1008,16 +1041,17 @@ with all lines commented. `DISK_HYGIENE_` keys:
 | `IMAGE_AGE_DAYS` | `1` | Candidate images must be older than this (default was `2` until 2026-12-24) |
 | `IMAGE_KEEP` | `3` | Newest candidate IDs kept per repository (the rollback image of a used ID is kept on top) |
 | `IMAGE_REPOS` | `rpg-mmo/gameserver-dotnet rpg-mmo/gateway` | Repositories whose CD images may be removed |
-| `UNUSED_IMAGE_AGE_DAYS` | `7` | Unused images of other repositories older than this many days are removed; `0` disables the step |
-| `UNUSED_IMAGE_KEEP` | `1` | Newest unused image IDs kept per repository by that step |
+| `UNUSED_IMAGE_AGE_DAYS` | `1` | Unused images of other repositories older than this many days are removed; `0` disables the step (default was `7` until s31) |
+| `UNUSED_IMAGE_KEEP` | `1` | Newest unused image IDs kept per repository by that step (the rollback image of an ID in use is kept on top) |
 | `UNUSED_IMAGE_EXCLUDE_REPOS` | empty | Repositories (space separated) that step never touches |
-| `TENANT_STATE_DIRS` | `/opt/rpg-mmo/deploy/tenant/state` | Tenant state directories (space separated, absolute; empty = none) read for each tenant's current and previous release |
-| `CONTROL_PLANE_REPOS` | empty | Control-plane image repositories (space separated, no tag). Must be set on a host that runs `hp-control-plane` |
+| `TENANT_STATE_DIRS` | `/opt/rpg-mmo/deploy/tenant/state` | Tenant state directories (space separated, absolute; empty = none) read for each tenant's current and previous release. The installer appends a detected or given value when the env file has none |
+| `CONTROL_PLANE_REPOS` | empty | Control-plane image repositories (space separated, no tag). Must be set on a host that runs `hp-control-plane`; the installer detects or takes it, see "Install or update" |
 | `ALERT_MIN_FREE` | `5G` | Disk is low below this much free space; bytes with optional `K`, `M` or `G` suffix; `0` disables |
 | `ALERT_MAX_USE_PCT` | `90` | Disk is low above this used percent (0-100); `0` disables |
 | `TEXTFILE` | empty | Absolute path ending in `.prom` for node-exporter textfile metrics (`--apply` only); empty = off |
 | `DF_PATH` | `/` | Path whose file system `df` reads for the summary and the alert |
-| `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd gets cache, buildx builder and dangling prune only |
+| `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd (runner daemon) gets the image, cache and buildx builder prune, only while no `Runner.Worker` runs; never a volume |
+| `ROOTLESS_IMAGE_AGE_HOURS` | `24` | Unused images of those daemons older than this many hours are pruned (`image prune -a`); `0` keeps the dangling-only prune |
 | `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
 | `WORKSPACE_AGE_DAYS` | `7` | Runner `_work` entries untouched for longer are removed |
 | `DIAG_AGE_DAYS` | `2` | Runner `_diag` files older than this are removed |
@@ -1028,12 +1062,18 @@ with all lines commented. `DISK_HYGIENE_` keys:
 | `LOCK_FILE` | `/run/rpg-disk-hygiene.lock` | Lock file of the single-instance lock (`--apply` only) |
 
 **Install or update** (from a checkout of this repo on the VM; idempotent, re-running with
-identical files reports `unchanged`; the env file is copied only when absent):
+identical files reports `unchanged`; the env file is copied only when absent, and two keys
+are added to it as described below):
 
 ```bash
 sudo bash backend/deploy/host/install-disk-hygiene.sh --dry-run   # show what would change
 sudo bash backend/deploy/host/install-disk-hygiene.sh
 systemctl list-timers rpg-disk-hygiene.timer
+
+# Name the two values instead of detecting them (each option takes ONE argument):
+sudo bash backend/deploy/host/install-disk-hygiene.sh \
+  --tenant-state-dirs "/opt/rpg-mmo/deploy/tenant/state" \
+  --control-plane-repos "registry.example/team/hp-control-plane"
 ```
 
 It copies the script to `/usr/local/sbin/rpg-disk-hygiene` (a copy, not a link into the
@@ -1058,6 +1098,46 @@ The installer also sets two host-level log caps (both idempotent):
   anything, a file that is not valid JSON or not a JSON object, and a missing python3 when
   the file exists. A real run validates the new file with `dockerd --validate` first.
   `--no-docker-log-caps` skips this step.
+
+**Env keys the installer sets (s31 follow-up).** A fresh install used to leave
+`DISK_HYGIENE_TENANT_STATE_DIRS` at a default path that need not exist on the host and
+`DISK_HYGIENE_CONTROL_PLANE_REPOS` empty, so the timer kept neither the per-tenant previous
+release nor the control-plane rollback image until an operator edited the file. Now, on
+every run, the installer checks the env file (the installed one, else the example it is
+about to copy) for an active `KEY=` line of each key, and appends one when there is none:
+
+- **Never overwritten.** An active line, an empty value included, is never changed, and an
+  option for that key is ignored with a warning. A commented line does not count as a value.
+  The rest of the file is untouched. Re-running the installer appends nothing a second time.
+- **Option.** `--tenant-state-dirs <dirs>`: absolute directories separated by spaces,
+  characters `A-Za-z0-9._/-` only, as ONE argument. `--control-plane-repos <repos>`: image
+  repositories separated by spaces, no tag or digest. `""` writes the key empty (explicitly
+  none). An invalid value exits 2 before anything is written. An option skips detection for
+  its key.
+- **Detection of the tenant state dirs.** Every existing directory that holds a regular
+  `tenants.tsv`, from these sources in order, each physical directory once: the deploy tree
+  the installer runs from (`host/../tenant/state`); `TENANT_STATE_DIR` and
+  `TENANT_PLATFORM_DIR` (`<dir>/tenant/state`) in `/etc/rpg-mmo/tenant-backup.env`, read as
+  data; `/opt/rpg-mmo/deploy/tenant/state`; and runner checkouts
+  `/home/*/actions-runner*/_work/*/*/backend/deploy/tenant/state`. A directory with
+  characters outside `A-Za-z0-9._/-` is skipped with a message.
+- **Detection of the control-plane repositories.** The images of the `control-plane`
+  service of the `hp-control-plane` compose project (not its database service), from a
+  read-only `docker ps -a`, with tag and digest cut; an ID-only image is skipped. This also
+  runs in a dry run and with `--root`. The installer stays read-only towards Docker.
+- **Nothing detected** appends nothing for that key and prints why; the built-in default then
+  applies (the default tenant path, an empty control-plane list) and the message names the
+  option to use.
+- **What it prints**, one `env:` line per key: `env: <KEY>=<value> (detected)`,
+  `env: <KEY>=<value> (option)` or `env: <KEY>=<value> (operator value kept)`, then
+  `env: installed`, `env: updated`, `env: would be installed|updated (dry run)` or
+  `env: kept (exists, never overwritten)`. `--dry-run` prints the same choices and writes
+  nothing. The file is written once, through a temporary file and a rename, and carries a
+  `# Set by install-disk-hygiene.sh (detected|option).` comment above each appended line.
+- After the run, `grep -E '^DISK_HYGIENE_(TENANT_STATE_DIRS|CONTROL_PLANE_REPOS)=' /etc/rpg-mmo/disk-hygiene.env`
+  shows the active values. The next timer run reads them; no restart is needed.
+
+Tests: `tests/test_disk_hygiene_install.py`.
 
 **dockerd is never restarted by the installer, and you must not restart it on the shared
 VM.** `live-restore` is off, so a dockerd restart stops or restarts every container
@@ -1094,7 +1174,8 @@ The new keys: `images_kept_rollback` (rollback image IDs kept), `buildx_builders
 
 The unused-image step adds, after those: `unused_images_removed` (in dry run
 `unused_images_would_remove`), `unused_images_kept_in_use`, `unused_images_kept_newest`,
-`unused_images_kept_young`, `unused_images_kept_excluded` and `unused_images_rm_failed`.
+`unused_images_kept_young`, `unused_images_kept_excluded` and `unused_images_rm_failed`
+(`unused_images_kept_rollback` is at the end of the line, below).
 The estimate keys follow: `est_free_total`, `est_images`, `est_build_cache`, `est_journal`,
 `est_container_logs` and `est_runner`. Each is a size such as `1.2G` (`4.8M` below 1 GiB, so a small
 estimate does not read `0.0G`), or `?` when it could
@@ -1105,8 +1186,11 @@ The keep set and the alert add the last keys: `images_kept_tenant`, `images_kept
 (IDs the tenant and control-plane rules add), `tenant_refs_unresolved`, `tenant_state_dirs_read`,
 `tenant_state_failed`, `images_kept_by_rule` (IDs an image step skipped because of a rule),
 `dangling_mode` (`none`, `bulk`, `per-id`, `skipped`), `dangling_removed` (in dry run
-`dangling_would_remove`), `dangling_kept`, `dangling_rm_failed`, and finally `disk_alert` and
-`disk_alert_reason`.
+`dangling_would_remove`), `dangling_kept`, `dangling_rm_failed`, `disk_alert` and
+`disk_alert_reason`. The s31 follow-up appends, at the very end: `unused_images_kept_rollback`
+(rollback IDs of other repositories kept), `rootless_skipped_busy` (rootless daemons skipped
+because a `Runner.Worker` runs or `pgrep` failed) and `rootless_pruned` (in dry run
+`rootless_would_prune`).
 
 **Dry run: how much would it free.** A dry run prints one extra line before the summary:
 
@@ -1197,22 +1281,38 @@ The probe only reports. Deleting anything it lists is a separate owner decision.
 2. In the summary line, check `disk_alert`, the `dry run would free about` line,
    `tenant_state_failed` (must be `0`: otherwise the image steps are skipped, fix the
    unreadable state first), `tenant_refs_unresolved`, `images_kept_tenant`,
-   `images_kept_control_plane` and `*_would_remove`. A host with `hp-control-plane` must have
-   `images_kept_control_plane` above `0` once `DISK_HYGIENE_CONTROL_PLANE_REPOS` is set.
+   `images_kept_control_plane`, `unused_images_kept_rollback`, `rootless_skipped_busy`,
+   `rootless_would_prune` and `*_would_remove`. A host with `hp-control-plane` must have
+   `images_kept_control_plane` above `0` once `DISK_HYGIENE_CONTROL_PLANE_REPOS` is set; the
+   installer sets it, so check the two active lines in `/etc/rpg-mmo/disk-hygiene.env` after
+   the install (`grep -E '^DISK_HYGIENE_(TENANT_STATE_DIRS|CONTROL_PLANE_REPOS)='`) and fix
+   them by hand only when the detected value is wrong. `rootless_skipped_busy` above `0`
+   means a runner job was running and the rootless daemons kept their images this run.
 3. Only then, in a window the run lead grants and under your own deploy hold, run
    `sudo rpg-disk-hygiene --apply` (or start the service) and read the summary again.
    Exit 4 means the cleanup worked but the disk is still low: free space by an owner
    decision (see below), do not repeat the run.
 
-Installing or updating the script on the VM, and any `--apply` run there, are human-gated
-steps. A worker session must not run them.
+Installing or updating the script on the VM (the env detection included), and any `--apply`
+run there, are human-gated steps. A worker session must not run them.
 
 **Limitations.**
 
 - `backend/deploy/aws/bootstrap/templates/disk-hygiene.env.example` is a second copy of the
   env example that lacks the keys added here (`TENANT_STATE_DIRS`, `CONTROL_PLANE_REPOS`,
-  `ALERT_MIN_FREE`, `ALERT_MAX_USE_PCT`, `TEXTFILE`). A host bootstrapped from it runs on the
-  defaults until the file is updated (follow-up).
+  `ALERT_MIN_FREE`, `ALERT_MAX_USE_PCT`, `TEXTFILE`, `ROOTLESS_IMAGE_AGE_HOURS`, and the
+  `UNUSED_IMAGE_AGE_DAYS` default of 1). A host bootstrapped from it runs on the defaults
+  until the file is updated (follow-up); the installer still appends the first two keys.
+- The installer detects only what exists when it runs: a tenant state directory created, or an
+  `hp-control-plane` container started, after the install is not picked up until the
+  installer runs again or an operator edits the active line (the installer never changes an
+  active line). A control-plane container that was removed is not detected (a stopped one is,
+  `docker ps -a`): pass `--control-plane-repos`.
+- A CI job can start between the `Runner.Worker` re-check and the rootless prune. `image prune
+  -a` never removes an image a container uses, but an image that was pulled and not yet run
+  can be removed; the job pulls it again.
+- The rootless image prune does not enter the `est_*` estimates, and it is skipped whenever any
+  `Runner.Worker` runs, so a host with permanently busy runners never gets it.
 - The tests (`tests/test_disk_hygiene.py`, `tests/test_disk_hygiene_install.py`) are
   Linux-only: they run the shell scripts. On Windows run them in WSL.
 - The probe lists sizes; it does not free anything, and `.local` is not part of the timer's
