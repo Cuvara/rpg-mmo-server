@@ -381,9 +381,13 @@ def cotenant_events(before, after):
     appeared or vanished (CI job containers) is recorded as churn and is not an event."""
     b, a = cotenant_rows(before), cotenant_rows(after)
     events = sorted(n for n in set(a) & set(b) if a[n] != b[n])
-    unhealthy = sorted(n for n, v in a.items() if v[1] == "health=unhealthy")
+    # Amendment B1 (record 3.13, written after the first run): a container that is `exited` in both snapshots
+    # with an identical row is a co-tenant this task stopped for the window (3.9 (k)); docker reports a stopped
+    # healthchecked container as `unhealthy`, which is not a health change. It is listed, not an event.
+    stopped = sorted(n for n, v in a.items() if n in b and b[n] == v and "exited" in v)
+    unhealthy = sorted(n for n, v in a.items() if v[1] == "health=unhealthy" and n not in stopped)
     churn = sorted(set(a) ^ set(b))
-    return events, unhealthy, churn
+    return events, unhealthy, churn, stopped
 
 
 # ---------------------------------------------------------------- one run
@@ -472,8 +476,9 @@ def load_run(root, rid, image=None):
     out["cotenants_unhealthy"] = unhealthy
     gb, ga = read(g / "cotenants-before.txt"), read(g / "cotenants-after.txt")
     out["gen_cotenants_recorded"] = bool(cotenant_rows(gb)) and bool(cotenant_rows(ga))
-    ev, gun, churn = cotenant_events(gb, ga)
+    ev, gun, churn, stopped = cotenant_events(gb, ga)
     out["gen_cotenant_events"], out["gen_cotenants_unhealthy"], out["gen_cotenant_churn"] = ev, gun, churn
+    out["gen_cotenants_stopped_unchanged"] = stopped
     rw = {}
     for tag in ("before", "paused", "after"):
         txt = read(root / ghost / "runners" / f"{rid}-{tag}.txt")
