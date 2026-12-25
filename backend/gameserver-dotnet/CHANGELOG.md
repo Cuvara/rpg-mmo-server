@@ -54,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `GameManifest.CompiledSharedGameLogicVersion` moves to `0.14.1` with the Shared.GameLogic 0.14.1 patch (the `sgl-template` customer test suite now replays `custom_fields.json`; no SGL source, API, vector or simulation change; engine contract stays `0.4`). `backend/content/game.json` `shared_gamelogic_version` stays `0.14.0`: only the major is compared, so existing content trees still boot. Guard test: `GameManifestTests.CompiledVersionMatchesPackage`. `docs/DESIGN.md` shows `SglIdentity.Version` `0.14.1`.
 - `GameManifest.CompiledSharedGameLogicVersion` and `backend/content/game.json` `shared_gamelogic_version` move to `0.14.0` with the Shared.GameLogic 0.14.0 bump (`AnalyticsHooks` custom-event hook, engine contract 0.4, additive). Same major, so existing content trees still boot. Guard test: `GameManifestTests.CompiledVersionMatchesPackage`. `docs/DESIGN.md` shows `SglIdentity.Version` `0.14.0` and `EngineContract` `0.4`.
 - Compiled engine contract version moves to `0.3` (`GameServer.Content.EngineContract.Version`; `Shared.GameLogic.SglIdentity.EngineContract` is regenerated from the same file) with the ADR-36 MINOR bump of `tools/sgl-template/engine-contract-version`, taken over develop's `0.2` at the s9-extensibility integration merge. Same major, so SGLs built against `0.1` and `0.2` stay compatible and `0.4` is refused; `GameServer.Tests/Sgl/EngineContractTests` follows.
 

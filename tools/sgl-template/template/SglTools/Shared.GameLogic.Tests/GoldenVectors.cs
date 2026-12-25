@@ -15,8 +15,9 @@ namespace Shared.GameLogic.Tests;
 /// from the current rules by <c>Generator/GoldenVectorRegenerator</c> (test
 /// <c>Regenerate</c>), which is skipped unless <c>SGL_GOLDEN_REGEN=1</c> and writes to
 /// <c>SGL_GOLDEN_OUT</c> when set, else to the package <c>GoldenVectors/</c>. Run it
-/// through <c>SglTools/sgl-golden.sh</c>. <c>aoi.json</c> and <c>snapshot_merger.json</c>
-/// have no generator and stay replay-only. A change to game logic that a vector covers
+/// through <c>SglTools/sgl-golden.sh</c>. <c>aoi.json</c>, <c>snapshot_merger.json</c>,
+/// <c>command_opcodes.json</c> and <c>custom_fields.json</c> have no generator and stay
+/// replay-only. A change to game logic that a vector covers
 /// makes the replay fail here, which is the point: client prediction and the
 /// authoritative simulation must keep producing the same bits. Regenerate the vectors,
 /// review the diff, and commit them with the rule change.

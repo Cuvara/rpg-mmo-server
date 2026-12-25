@@ -241,7 +241,7 @@ sandbox.
 - A customer `NuGet.config` or `global.json` above `SglTools/Shared.GameLogic.Tests/platform/` is not shadowed for
   local runs. The platform's own `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props`
   only cover files below `platform/`. The hosted platform build ignores customer build files anyway.
-- Golden vector generators are shipped for seven files (`vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile`, `hitbox_rewind`), run with `SglTools/sgl-golden.sh`. `aoi.json` and `snapshot_merger.json` have no generator and are replay-only.
+- Golden vector generators are shipped for seven files (`vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile`, `hitbox_rewind`), run with `SglTools/sgl-golden.sh`. `aoi.json`, `snapshot_merger.json`, `command_opcodes.json` and `custom_fields.json` have no generator and are replay-only.
 - The CI workflow has not run in real CI yet. The `sgl-scan` job fails until the image digest is published. The
   `unity-client` job needs a Unity license.
 - `Shared.GameLogic.csproj` inside the package is exported only to keep the tree id identical. Platform builds and

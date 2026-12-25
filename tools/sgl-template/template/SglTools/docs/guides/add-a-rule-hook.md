@@ -220,7 +220,7 @@ It rewrites `vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile` 
 changed, and it must contain only the cases you expected. A vector file you did not expect to change is a sign your
 edit reached further than you meant.
 
-`aoi.json` and `snapshot_merger.json` have no generator and are replay-only.
+`aoi.json`, `snapshot_merger.json`, `command_opcodes.json` and `custom_fields.json` have no generator and are replay-only.
 
 Then confirm the vectors are in sync:
 
