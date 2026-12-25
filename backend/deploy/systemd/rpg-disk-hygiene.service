@@ -1,6 +1,7 @@
 [Unit]
 Description=Disk hygiene for the RPG VM (images, build and buildx caches, container logs, idle runner workspaces, journal)
 After=docker.service
+OnFailure=rpg-notify-failure@%n.service
 
 [Service]
 Type=oneshot

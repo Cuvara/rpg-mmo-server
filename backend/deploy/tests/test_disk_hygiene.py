@@ -46,6 +46,12 @@ case "$1" in
       ls) cat "$F/images.txt" 2>/dev/null; exit 0 ;;
       rm) [[ -e $F/rm_fail ]] && exit 1; exit 0 ;;
       inspect)
+        # docker image inspect --format {{.Id}} <ref>: the image id of a tag or id from refs.txt
+        # ("<ref> <id>"); a ref that is not listed does not resolve.
+        if [[ $4 == '{{.Id}}' ]]; then
+          awk -v r="$5" '$1 == r { print $2; f = 1 } END { exit !f }' "$F/refs.txt" 2>/dev/null
+          exit $?
+        fi
         # docker image inspect --format {{.Size}} <id>: one size per id from sizes.txt ("<id> <bytes>").
         awk -v i="$5" '$1 == i { print $2; f = 1 } END { exit !f }' "$F/sizes.txt" 2>/dev/null
         exit $? ;;
@@ -195,6 +201,7 @@ class DiskHygieneTests(unittest.TestCase):
         (self.docker_root / "containers").mkdir(parents=True)
         self.images = []
         self.sizes = {}
+        self.refs = {}
         self.containers = []
         self.log_rows = []
         self.runners = []
@@ -250,6 +257,8 @@ class DiskHygieneTests(unittest.TestCase):
                                               encoding="utf-8", newline="\n")
         (self.fake / "sizes.txt").write_text("".join(f"{i} {b}\n" for i, b in self.sizes.items()),
                                              encoding="utf-8", newline="\n")
+        (self.fake / "refs.txt").write_text("".join(f"{r} {i}\n" for r, i in self.refs.items()),
+                                            encoding="utf-8", newline="\n")
         (self.fake / "ps.txt").write_text("".join(f"{c}\n" for c, _ in self.containers),
                                           encoding="utf-8", newline="\n")
         (self.fake / "containers.txt").write_text("".join(f"{c} {i}\n" for c, i in self.containers),
@@ -274,6 +283,12 @@ class DiskHygieneTests(unittest.TestCase):
             DISK_HYGIENE_RUN_USER_DIR=posix(self.run_user),
             DISK_HYGIENE_LOCK_FILE=posix(self.root / "disk-hygiene.lock"),
             DISK_HYGIENE_DOCKER_ROOT=posix(self.docker_root),
+            # New rules are off unless a test turns them on: no tenant state, no control plane,
+            # no disk alert (the default df fixture is below the 5G default).
+            DISK_HYGIENE_TENANT_STATE_DIRS="",
+            DISK_HYGIENE_CONTROL_PLANE_REPOS="",
+            DISK_HYGIENE_ALERT_MIN_FREE="0",
+            DISK_HYGIENE_ALERT_MAX_USE_PCT="0",
             FAKE_HOME=posix(self.home_dir),
             HOME=posix(self.root),
         )
@@ -771,7 +786,11 @@ class DiskHygieneTests(unittest.TestCase):
                 "container_logs_truncated", "unused_images_removed", "unused_images_kept_in_use",
                 "unused_images_kept_newest", "unused_images_kept_young", "unused_images_kept_excluded",
                 "unused_images_rm_failed", "est_free_total", "est_images", "est_build_cache",
-                "est_journal", "est_container_logs", "est_runner"]
+                "est_journal", "est_container_logs", "est_runner",
+                "images_kept_tenant", "images_kept_control_plane", "tenant_refs_unresolved",
+                "tenant_state_dirs_read", "tenant_state_failed", "images_kept_by_rule",
+                "dangling_mode", "dangling_removed", "dangling_kept", "dangling_rm_failed",
+                "disk_alert", "disk_alert_reason"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))
@@ -782,7 +801,8 @@ class DiskHygieneTests(unittest.TestCase):
         renamed = {"images_removed": "images_would_remove",
                    "runner_entries_removed": "runner_entries_would_remove",
                    "container_logs_truncated": "container_logs_would_truncate",
-                   "unused_images_removed": "unused_images_would_remove"}
+                   "unused_images_removed": "unused_images_would_remove",
+                   "dangling_removed": "dangling_would_remove"}
         self.assertEqual(list(kv), [renamed.get(k, k) for k in self.OLD_KEYS + self.NEW_KEYS])
 
     def test_a_held_run_prints_the_same_key_order(self):
@@ -1679,19 +1699,19 @@ class DiskHygieneTests(unittest.TestCase):
 
     def test_the_unused_image_keys_are_documented_in_the_example(self):
         text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
-        for line in ("# DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS=14\n", "# DISK_HYGIENE_UNUSED_IMAGE_KEEP=1\n",
+        for line in ("# DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS=7\n", "# DISK_HYGIENE_UNUSED_IMAGE_KEEP=1\n",
                      "# DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS=\n"):
             self.assertIn(line, text)
 
     def test_the_unused_image_defaults_are_pinned(self):
         text = SCRIPT.read_text(encoding="utf-8")
-        for default in ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-14}", "DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}",
+        for default in ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-7}", "DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}",
                         "DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}"):
             self.assertIn(default, text)
-        # Behavioural: 13 days old stays, 15 days old goes, the newest of the repository stays.
+        # Behavioural: 6 days old stays, 8 days old goes, the newest of the repository stays.
         self.add_image(self.OTHER, "new", 1, 1)
-        self.add_image(self.OTHER, "mid", 2, 13)
-        self.add_image(self.OTHER, "old", 3, 15)
+        self.add_image(self.OTHER, "mid", 2, 6)
+        self.add_image(self.OTHER, "old", 3, 8)
         self.ok(self.run_script("--apply"))
         self.assertEqual(self.removed_tags(), [f"{self.OTHER}:old"])
 
@@ -1892,6 +1912,363 @@ class DiskHygieneTests(unittest.TestCase):
         everything = proc.stdout + proc.stderr
         for secret in (self.OTHER, "rpg-mmo", sha(10), "sha256", self.root.name):
             self.assertNotIn(secret, everything)
+
+
+    # ---- keep rules: tenant and control-plane images (s31 disk-hygiene-gaps) ----------------
+    CP = "hp/control-plane"
+
+    def tenant_state(self, name="state"):
+        state = self.root / name
+        (state / "env").mkdir(parents=True, exist_ok=True)
+        (state / "history").mkdir(exist_ok=True)
+        reg = state / "tenants.tsv"
+        if not reg.exists():
+            reg.write_text("environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n",
+                           encoding="utf-8", newline="\n")
+        return state
+
+    def add_tenant(self, state, tid, current=None, history=()):
+        """history: (to_image, result) rows, oldest first."""
+        with (state / "tenants.tsv").open("a", encoding="utf-8", newline="\n") as f:
+            f.write(f"tenant-{tid}\t/srv/t/{tid}\trpg-t-{tid}\trpgt-{tid}\t20000\n")
+        if current is not None:
+            (state / "env" / f"{tid}.env").write_text(
+                f"TENANT_ID={tid}\n# GAMESERVER_IMAGE=commented/out:1\nGAMESERVER_IMAGE={current}\n",
+                encoding="utf-8", newline="\n")
+        if history:
+            rows = ["time\ttenant\tfrom_image\tto_image\tresult\treason"]
+            for i, (to, result) in enumerate(history):
+                rows.append(f"2026-12-{10 + i:02d}T00:00:00Z\t{tid}\t-\t{to}\t{result}\tdeploy")
+            (state / "history" / f"{tid}.tsv").write_text("\n".join(rows) + "\n",
+                                                           encoding="utf-8", newline="\n")
+
+    def tag_ref(self, repo, tag, n):
+        self.refs[f"{repo}:{tag}"] = image_id(n)
+        return f"{repo}:{tag}"
+
+    def id_ref(self, n):
+        self.refs[image_id(n)] = image_id(n)
+        return image_id(n)
+
+    def tenant_env(self, *states, **extra):
+        env = {"DISK_HYGIENE_TENANT_STATE_DIRS": " ".join(posix(s) for s in states)}
+        env.update(extra)
+        return env
+
+    def test_a_tenants_current_and_previous_release_are_kept_and_an_older_one_goes(self):
+        for n in range(1, 5):
+            self.add_image(REPO_A, sha(n), n, 9 + n)
+        state = self.tenant_state()
+        # Live deploys of 4, 3 and 2 (oldest first), then a failed deploy of 1: the last two
+        # distinct live images are 2 (current) and 3 (previous release).
+        self.add_tenant(state, "acme", current=self.tag_ref(REPO_A, sha(2), 2),
+                        history=[(self.tag_ref(REPO_A, sha(4), 4), "live"),
+                                 (self.tag_ref(REPO_A, sha(3), 3), "live"),
+                                 (f"{REPO_A}:{sha(2)}", "live"),
+                                 (self.tag_ref(REPO_A, sha(1), 1), "failed")])
+        _, kv = self.ok(self.run_script("--apply", env=self.tenant_env(state, DISK_HYGIENE_IMAGE_KEEP="0")))
+        self.assertEqual(sorted(self.removed_tags()), sorted([f"{REPO_A}:{sha(1)}", f"{REPO_A}:{sha(4)}"]))
+        self.assertEqual((kv["images_kept_tenant"], kv["images_kept_by_rule"], kv["tenant_state_dirs_read"],
+                          kv["tenant_refs_unresolved"], kv["tenant_state_failed"]), ("2", "2", "1", "0", "0"))
+
+    def test_tenant_images_of_other_repositories_are_kept_by_tag_or_by_id(self):
+        for n in range(1, 4):
+            self.add_image(self.OTHER, f"v{n}", n, 20 + n)
+        state = self.tenant_state()
+        self.add_tenant(state, "beta", current=self.tag_ref(self.OTHER, "v2", 2),
+                        history=[(self.id_ref(3), "live")])
+        _, kv = self.ok(self.run_script("--apply", env=self.tenant_env(
+            state, DISK_HYGIENE_UNUSED_IMAGE_KEEP="0")))
+        self.assertEqual(self.other_removed(), [f"{self.OTHER}:v1"])
+        self.assertEqual((kv["images_kept_tenant"], kv["images_kept_by_rule"], kv["unused_images_removed"]),
+                         ("2", "2", "1"))
+
+    def test_an_unresolvable_tenant_reference_is_skipped_and_counted_once(self):
+        self.add_image(REPO_A, sha(1), 1, 20)
+        state = self.tenant_state()
+        self.add_tenant(state, "acme", current=f"{REPO_A}:gone",
+                        history=[(f"{REPO_A}:gone", "live"), ("-rf", "live")])
+        _, kv = self.ok(self.run_script("--apply", env=self.tenant_env(state, DISK_HYGIENE_IMAGE_KEEP="0")))
+        self.assertEqual((kv["tenant_refs_unresolved"], kv["images_kept_tenant"], kv["tenant_state_failed"]),
+                         ("2", "0", "0"))
+        self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(1)}"])
+        # A reference that is not a plain image name never reaches docker.
+        self.assertFalse([a for a in self.docker_args() if "-rf" in a])
+
+    def test_a_missing_state_dir_registry_env_or_history_is_nothing_to_keep(self):
+        self.add_image(REPO_A, sha(1), 1, 20)
+        empty = self.root / "empty-state"
+        empty.mkdir()
+        state = self.tenant_state()
+        self.add_tenant(state, "solo")  # no env file, no history file
+        _, kv = self.ok(self.run_script("--apply", env=self.tenant_env(
+            self.root / "missing", empty, state, DISK_HYGIENE_IMAGE_KEEP="0")))
+        self.assertEqual((kv["tenant_state_dirs_read"], kv["tenant_state_failed"], kv["images_kept_tenant"]),
+                         ("2", "0", "0"))
+        self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(1)}"])
+
+    def broken_state(self, how):
+        state = self.tenant_state(f"state-{how}")
+        if how == "registry":
+            (state / "tenants.tsv").unlink()
+            (state / "tenants.tsv").mkdir()
+        elif how == "env":
+            self.add_tenant(state, "acme")
+            (state / "env" / "acme.env").mkdir()
+        elif how == "history":
+            self.add_tenant(state, "acme")
+            (state / "history" / "acme.tsv").mkdir()
+        elif how == "id":
+            self.add_tenant(state, "Bad--Id")
+        elif how == "dir":
+            state = self.put(self.root / "state-file", "not a dir")
+        return state
+
+    def test_an_unreadable_state_dir_fails_closed_and_removes_no_image(self):
+        for how in ("registry", "env", "history", "id", "dir"):
+            with self.subTest(how=how):
+                self.images = []
+                self.log.unlink(missing_ok=True)
+                self.add_image(REPO_A, sha(1), 1, 20)
+                self.add_image(self.OTHER, "v1", 2, 40)
+                self.images.append(f"<none>\t<none>\t{image_id(3)}\t{created(30)}")
+                good = self.tenant_state("state-good")
+                state = self.broken_state(how)
+                env = self.tenant_env(good, state, DISK_HYGIENE_IMAGE_KEEP="0", DISK_HYGIENE_UNUSED_IMAGE_KEEP="0")
+                proc = self.run_script("--apply", env=env)
+                self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+                _, kv = self.summary(proc)
+                self.assertEqual(self.removed_tags(), [])
+                self.assertFalse([a for a in self.docker_args() if a.startswith("image prune")])
+                self.assertEqual((kv["tenant_state_failed"], kv["images_step_skipped"], kv["step_failures"],
+                                  kv["dangling_mode"]), ("1", "1", "1", "skipped"))
+                self.assertTrue([a for a in self.docker_args() if a.startswith("builder prune")],
+                                "the other steps still run")
+                self.log.unlink()
+                _, kv = self.ok(self.run_script(env=env))
+                self.assertEqual((kv["images_would_remove"], kv["unused_images_would_remove"],
+                                  kv["step_failures"], kv["tenant_state_failed"]), ("0", "0", "0", "1"))
+                self.assertEqual(self.mutating(), [])
+
+    def control_plane_images(self):
+        for n, days in ((1, 30), (2, 40), (3, 50), (4, 60)):
+            self.add_image(self.CP, f"v{n}", 40 + n, days)
+
+    def test_the_control_plane_image_in_use_and_its_rollback_are_kept_and_older_ones_go(self):
+        self.control_plane_images()
+        self.add_container("cp-1", 42)
+        _, kv = self.ok(self.run_script("--apply", env={
+            "DISK_HYGIENE_CONTROL_PLANE_REPOS": self.CP, "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        # v2 runs, v3 is its rollback image; v1 (newer, never run) and v4 (older) go.
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.CP}:v1", f"{self.CP}:v4"])
+        self.assertEqual((kv["images_kept_control_plane"], kv["images_kept_by_rule"],
+                          kv["unused_images_kept_in_use"]), ("2", "1", "1"))
+
+    def test_without_a_running_control_plane_the_newest_image_is_kept(self):
+        self.control_plane_images()
+        _, kv = self.ok(self.run_script("--apply", env={
+            "DISK_HYGIENE_CONTROL_PLANE_REPOS": self.CP, "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertEqual(sorted(self.removed_tags()), [f"{self.CP}:v2", f"{self.CP}:v3", f"{self.CP}:v4"])
+        self.assertEqual(kv["images_kept_control_plane"], "1")
+
+    def test_without_the_control_plane_setting_its_rollback_image_is_not_protected(self):
+        self.control_plane_images()
+        self.add_container("cp-1", 42)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0"}))
+        self.assertIn(f"{self.CP}:v3", self.removed_tags())
+        self.assertEqual(kv["images_kept_control_plane"], "0")
+
+    def dangling_scenario(self):
+        self.images.append(f"<none>\t<none>\t{image_id(50)}\t{created(30)}")   # tenant previous release
+        self.images.append(f"<none>\t<none>\t{image_id(51)}\t{created(30)}")   # old, unreferenced
+        self.images.append(f"<none>\t<none>\t{image_id(52)}\t{created(0.1)}")  # young
+        self.images.append(f"<none>\t<none>\t{image_id(53)}\t{created(30)}")   # run by a container
+        self.add_container("c-untagged", 53)
+        self.add_size(51, 1000)
+        state = self.tenant_state()
+        self.add_tenant(state, "acme", history=[(self.id_ref(50), "live")])
+        return self.tenant_env(state)
+
+    def test_a_dangling_tenant_image_switches_to_per_id_removal_and_is_kept(self):
+        env = self.dangling_scenario()
+        _, kv = self.ok(self.run_script("--apply", env=env))
+        args = self.docker_args()
+        self.assertFalse([a for a in args if a.startswith("image prune")])
+        self.assertEqual(self.removed_tags(), [image_id(51)])
+        self.assertEqual((kv["dangling_mode"], kv["dangling_removed"], kv["dangling_kept"],
+                          kv["dangling_rm_failed"], kv["images_kept_by_rule"]), ("per-id", "1", "3", "0", "1"))
+        self.log.unlink()
+        _, kv = self.ok(self.run_script(env=env))
+        self.assertEqual(self.mutating(), [])
+        self.assertEqual((kv["dangling_mode"], kv["dangling_would_remove"]), ("per-id", "1"))
+
+    def test_a_dangling_image_a_container_runs_also_switches_to_per_id(self):
+        self.images.append(f"<none>\t<none>\t{image_id(60)}\t{created(30)}")
+        self.images.append(f"<none>\t<none>\t{image_id(61)}\t{created(30)}")
+        self.add_container("c-untagged", 60)
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual(self.removed_tags(), [image_id(61)])
+        self.assertEqual(kv["dangling_mode"], "per-id")
+
+    def test_a_failed_per_id_dangling_removal_is_counted_and_exits_three(self):
+        env = self.dangling_scenario()
+        (self.fake / "rm_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env=env)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual((kv["dangling_rm_failed"], kv["dangling_removed"], kv["step_failures"]), ("1", "0", "1"))
+
+    def test_without_a_dangling_id_in_the_keep_set_the_bulk_prune_stays(self):
+        self.images.append(f"<none>\t<none>\t{image_id(70)}\t{created(30)}")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertIn("image prune -f --filter until=24h", self.docker_args())
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual(kv["dangling_mode"], "bulk")
+
+    def test_a_dry_run_with_every_keep_rule_removes_nothing(self):
+        env = self.dangling_scenario()
+        self.control_plane_images()
+        self.add_container("cp-1", 42)
+        for n in range(1, 4):
+            self.add_image(REPO_A, sha(n), n, 20 + n)
+        env.update({"DISK_HYGIENE_CONTROL_PLANE_REPOS": self.CP, "DISK_HYGIENE_IMAGE_KEEP": "0",
+                    "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0", "DISK_HYGIENE_ALERT_MIN_FREE": "100G",
+                    "DISK_HYGIENE_TEXTFILE": posix(self.root / "dry.prom")})
+        proc = self.run_script(env=env)
+        _, kv = self.ok(proc)
+        self.assertEqual(self.mutating(), [])
+        self.assertFalse((self.root / "dry.prom").exists())
+        self.assertEqual((kv["images_would_remove"], kv["unused_images_would_remove"], kv["dangling_would_remove"],
+                          kv["disk_alert"]), ("3", "2", "1", "low"))
+
+    def test_invalid_values_for_the_keep_and_alert_keys_are_usage_errors(self):
+        for name, value in (("DISK_HYGIENE_ALERT_MIN_FREE", "5GB"), ("DISK_HYGIENE_ALERT_MIN_FREE", "-1"),
+                            ("DISK_HYGIENE_ALERT_MIN_FREE", "1.5G"), ("DISK_HYGIENE_ALERT_MIN_FREE", "x"),
+                            ("DISK_HYGIENE_ALERT_MAX_USE_PCT", "101"), ("DISK_HYGIENE_ALERT_MAX_USE_PCT", "-1"),
+                            ("DISK_HYGIENE_ALERT_MAX_USE_PCT", "9x"), ("DISK_HYGIENE_ALERT_MAX_USE_PCT", "1.5"),
+                            ("DISK_HYGIENE_TEXTFILE", "relative.prom"), ("DISK_HYGIENE_TEXTFILE", "/tmp/x.txt"),
+                            ("DISK_HYGIENE_TEXTFILE", "/a b.prom"), ("DISK_HYGIENE_TEXTFILE", "/x;y.prom"),
+                            ("DISK_HYGIENE_TENANT_STATE_DIRS", "relative/state"),
+                            ("DISK_HYGIENE_TENANT_STATE_DIRS", "/a;b"),
+                            ("DISK_HYGIENE_CONTROL_PLANE_REPOS", "a;b"),
+                            ("DISK_HYGIENE_CONTROL_PLANE_REPOS", "a$(touch x)")):
+            with self.subTest(name=name, value=value):
+                proc = self.run_script("--apply", env={name: value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    # ---- disk alert and textfile metrics (s31 disk-hygiene-gaps) ------------------------------
+    # Default df fixture: before 90% used, 3.0G free; after 84% used, 4.5G free.
+    def test_the_alert_reads_free_space_and_used_percent_after_an_apply(self):
+        cases = (({"DISK_HYGIENE_ALERT_MIN_FREE": "5G"}, 4, "low", "free"),
+                 ({"DISK_HYGIENE_ALERT_MAX_USE_PCT": "80"}, 4, "low", "pct"),
+                 ({"DISK_HYGIENE_ALERT_MIN_FREE": "5G", "DISK_HYGIENE_ALERT_MAX_USE_PCT": "80"}, 4, "low", "both"),
+                 ({"DISK_HYGIENE_ALERT_MIN_FREE": "4G", "DISK_HYGIENE_ALERT_MAX_USE_PCT": "85"}, 0, "ok", "none"),
+                 ({"DISK_HYGIENE_ALERT_MIN_FREE": "4608M"}, 0, "ok", "none"),
+                 ({"DISK_HYGIENE_ALERT_MAX_USE_PCT": "84"}, 0, "ok", "none"),
+                 ({}, 0, "ok", "none"))
+        for env, rc, alert, reason in cases:
+            with self.subTest(env=env):
+                (self.fake / "df.count").unlink(missing_ok=True)
+                proc = self.run_script("--apply", env=env)
+                self.assertEqual(proc.returncode, rc, proc.stdout + proc.stderr)
+                _, kv = self.summary(proc)
+                self.assertEqual((kv["disk_alert"], kv["disk_alert_reason"]), (alert, reason))
+
+    def test_a_dry_run_reads_the_before_values_and_never_exits_four(self):
+        self.write_df(90, 3221225472, 50, 21474836480)
+        env = {"DISK_HYGIENE_ALERT_MIN_FREE": "4G", "DISK_HYGIENE_ALERT_MAX_USE_PCT": "80"}
+        _, kv = self.ok(self.run_script(env=env))
+        self.assertEqual((kv["disk_alert"], kv["disk_alert_reason"]), ("low", "both"))
+        (self.fake / "df.count").unlink()
+        _, kv = self.ok(self.run_script("--apply", env=env))
+        self.assertEqual((kv["disk_alert"], kv["disk_alert_reason"]), ("ok", "none"))
+
+    def test_the_alert_defaults_are_5g_free_and_90_percent(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        for default in ("DISK_HYGIENE_ALERT_MIN_FREE:-5G}", "DISK_HYGIENE_ALERT_MAX_USE_PCT:-90}",
+                        "DISK_HYGIENE_TENANT_STATE_DIRS-/opt/rpg-mmo/deploy/tenant/state}",
+                        "DISK_HYGIENE_CONTROL_PLANE_REPOS-}", "DISK_HYGIENE_TEXTFILE:-}"):
+            self.assertIn(default, text)
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_ALERT_MIN_FREE": "", "DISK_HYGIENE_ALERT_MAX_USE_PCT": ""})
+        self.assertEqual(proc.returncode, 4, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual((kv["disk_alert"], kv["disk_alert_reason"]), ("low", "free"))
+
+    def test_an_unreadable_df_makes_the_alert_unknown_and_never_exits_four(self):
+        for n in (1, 2):
+            (self.fake / f"df{n}.txt").write_text("garbage\n", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_ALERT_MIN_FREE": "5G"})
+        _, kv = self.ok(proc)
+        self.assertEqual((kv["disk_alert"], kv["disk_alert_reason"]), ("unknown", "unknown"))
+
+    def test_failed_steps_win_over_a_low_disk(self):
+        (self.fake / "builder_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_ALERT_MIN_FREE": "5G"})
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(self.summary(proc)[1]["disk_alert"], "low")
+
+    def test_a_runner_restart_failure_wins_over_a_low_disk(self):
+        self.stale_workspace(self.make_runner("r1", UNIT))
+        (self.fake / "start_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_ALERT_MIN_FREE": "5G"})
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+
+    def test_the_usage_and_the_env_example_document_exit_four_and_the_new_keys(self):
+        usage = self.run_script("--help").stdout
+        self.assertIn("4 (--apply only)", usage)
+        text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
+        for line in ("# DISK_HYGIENE_TENANT_STATE_DIRS=/opt/rpg-mmo/deploy/tenant/state\n",
+                     "# DISK_HYGIENE_CONTROL_PLANE_REPOS=\n", "# DISK_HYGIENE_ALERT_MIN_FREE=5G\n",
+                     "# DISK_HYGIENE_ALERT_MAX_USE_PCT=90\n", "# DISK_HYGIENE_TEXTFILE=\n"):
+            self.assertIn(line, text)
+
+    def test_the_service_notifies_on_failure(self):
+        text = (DEPLOY / "systemd" / "rpg-disk-hygiene.service").read_text(encoding="utf-8")
+        self.assertIn("OnFailure=rpg-notify-failure@%n.service\n", text)
+
+    def metrics(self, path):
+        out = {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith("#"):
+                name, value = line.split()
+                out[name] = value
+        return out
+
+    def test_an_apply_writes_the_textfile_metrics_atomically(self):
+        folder = self.root / "textfile"
+        folder.mkdir()
+        target = folder / "rpg_disk_hygiene.prom"
+        target.write_text("stale 1\n", encoding="utf-8")
+        before = int(datetime.datetime.now(datetime.timezone.utc).timestamp())
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_TEXTFILE": posix(target)}))
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["rpg_disk_hygiene.prom"])
+        m = self.metrics(target)
+        self.assertNotIn("stale", m)
+        self.assertEqual((m["rpg_disk_hygiene_avail_bytes"], m["rpg_disk_hygiene_alert"],
+                          m["rpg_disk_hygiene_step_failures"]), ("4831838208", "0", "0"))
+        self.assertGreaterEqual(int(m["rpg_disk_hygiene_last_run_timestamp_seconds"]), before)
+        self.assertIn("rpg_disk_hygiene_est_free_bytes", m)
+        # A temp file in the same directory, then a rename over the target.
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('mktemp "$dir/.rpg_disk_hygiene.XXXXXX"', text)
+        self.assertIn('mv -f -- "$tmp" "$TEXTFILE"', text)
+
+    def test_a_low_disk_sets_the_alert_metric(self):
+        folder = self.root / "textfile"
+        folder.mkdir()
+        target = folder / "rpg_disk_hygiene.prom"
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_TEXTFILE": posix(target),
+                                               "DISK_HYGIENE_ALERT_MIN_FREE": "5G"})
+        self.assertEqual(proc.returncode, 4, proc.stdout + proc.stderr)
+        self.assertEqual(self.metrics(target)["rpg_disk_hygiene_alert"], "1")
+
+    def test_a_textfile_write_failure_is_a_warning_and_not_fatal(self):
+        target = self.root / "no-such-dir" / "rpg_disk_hygiene.prom"
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_TEXTFILE": posix(target)})
+        self.ok(proc)
+        self.assertIn("warning: cannot write the textfile metrics", proc.stderr)
+        self.assertFalse(target.exists())
 
     # ---- output -----------------------------------------------------------------------
     def test_summary_is_counts_only_with_no_names_paths_or_addresses(self):
