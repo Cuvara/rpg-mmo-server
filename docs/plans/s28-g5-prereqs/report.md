@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/670, CI green (15/15 checks pass)
 
 # Run report - s28-g5-prereqs / server (integration)
 
@@ -55,17 +55,31 @@ Command: `factory-pipeline.py gate C:\Users\duycu\.claude\plans\s28-g5-prereqs.p
 - Commands the gate printed: `git push -u origin feat/measure/s28-g5-prereqs`; `gh pr create --base origin/develop --head feat/measure/s28-g5-prereqs --title 'G5 Unity churn prerequisites R1-R4' --body-file <report.md>`; `gh pr checks <pr> --watch` (a separate rpg-factory plugin PR is printed too and is outside this integrator's repo)
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/670
 - Title: G5 Unity churn prerequisites R1-R4
 - Base: develop   Head: feat/measure/s28-g5-prereqs
 
 ## CI
-Command: `gh pr checks <pr> --watch`
+Command: `gh pr checks 670 --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | - | - |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160178217341 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160178217245 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160176239953 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697163/job/160174797919 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160174798316 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697166/job/160178974703 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697166/job/160174798466 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160174798773 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160174798637 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160175538725 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160175538701 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160175538784 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160174798748 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160175538753 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51810697287/job/160175538838 |
 
-Final state: pending
+Final state: green (15 pass, 0 fail, 0 pending)
 
 ## Cost
 - Sessions: task leads and verify sessions for r3-churnjudge-unity and r3b-unplanned-close, plus this integrator session
@@ -73,3 +87,5 @@ Final state: pending
 - Tokens: not recorded
 
 VERDICT: PASS
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
