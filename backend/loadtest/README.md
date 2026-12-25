@@ -619,6 +619,93 @@ judgement (churnjudge)`, the sample count, `quiesce_timeout` and `self_damaged`,
 drop to first keyframe), and the server's counts before the first bot joined and after the last
 left.
 
+**`churnjudge-unity`: the same judge for the rendered Unity client (G5 prereg R3).** The Go
+harness records one `load.ChurnSample` per drop in `result.json`. The Unity TestLab player records
+none: it writes one `events.jsonl` per player process. `backend/loadtest/churnjudge/` (package
+`churnjudge`) rebuilds the samples from those events and gives them to `load.JudgeChurn` with the
+server's `hold_state` log. The core judge still does the line match and the exact comparison (same
+entity, position within 0.01 units, exact hp). The adapter adds the event reader, the prereg
+class mapping and the cell verdict of the pre-registration
+(`backend/docs/measurements/2026-12-21-g5-unity-churn-prereg.md`, sections 6.2 and 8.2).
+
+```bash
+go run ./churnjudge/cmd/churnjudge-unity -cell u1 -log gs-log.jsonl \
+  -events player-1/events.jsonl -events player-2/events.jsonl [-out churnjudge-unity.json]
+```
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `-cell` | required | `u0`, `u1`, `u2`, `u3` or `cal`. `u1`, `u3`, `cal`: abrupt drops, planned line kind `hold`. `u2`: graceful drops, planned kind `release`. `u0`: control, no drop. |
+| `-log` | required | Game server log, JSON lines, plain or gzip. |
+| `-events` | required, repeatable | One Unity TestLab `events.jsonl` per player process, plain or gzip (sniffed). A relaunch (U2) gives more files for one user. |
+| `-run-id` | the cell | Run id recorded in the verdict. |
+| `-out` | `churnjudge-unity.json` next to the first `-events` file | Verdict JSON, schema `rpg-mmo.churnjudge-unity/v1`. |
+| `-damage-events` | none | Rule-H event source: JSON `{"schema":"rpg-mmo.churn-events/v1","events":[...],"observer_coverage":{"<user>":[{"start":..,"end":..}]}}`, with `events` as `load.ChurnEvent`. Absent means no event source. |
+| `-base-hz` | `60` | Server base tick rate, used to estimate the reattach tick for rule H. |
+| `-min-clean` | `20` | Floor of `clean_pass` samples (`u1`, `u2`, `u3`). |
+| `-max-unevaluable-share` | `0.10` | Largest share of attempted drops that may be unevaluable. |
+| `-pre-drop-tolerance` | `3.0` | Pre-drop tolerance of a clean sample, in world units. It does not relax the 0.01 restoration check. |
+
+Exit codes match `churnjudge`: 0 for PASS (and NOT_COUNTED), 3 for FAIL or INCONCLUSIVE, 1 when the
+cell cannot be judged (bad flags, unreadable log or events).
+
+*Unity event contract.* Each line is `{"t":<realtimeSinceStartup s>,"st":<scenario s>,"event":"<kind>",...}`.
+The adapter reads these kinds and ignores (but counts) every other kind and every non-JSON line:
+
+| Event | Fields the adapter reads |
+|-------|--------------------------|
+| `in_world` | `user_id` (the user of the file). Any event may also carry `user_id`. |
+| `pre_drop_state` | `unix_ms`, `entity_id` (or `id`), `tick`, `x`, `y`, `hp`; one per injected drop; `user_id` optional. |
+| `rejoin_state` | `unix_ms`, `entity_id` (or `id`), `present` (default true when the entity id is non-empty), `keyframe`, `tick`, `x`, `y`, `hp`; written at the first keyframe after every join or reconnect. The initial join is not a sample. |
+| `reconnect_attempt`, `reconnected`, `reconnect_failed`, `session_closed` | Kind and time only. |
+
+The wall clock of an event is its `unix_ms` (integer ms) or `utc` (RFC3339). An event without one
+gets UTC from a per-file offset `unix_ms - t*1000`, the median over the events of that file that
+carry both. A file with no anchor has no UTC, and samples that need it are unevaluable
+`no_wall_clock`. A file with no user id is an input error: it is listed in `files_without_user`,
+never merged into another user, and makes the verdict INCONCLUSIVE.
+
+*Samples.* Per user, all files merged and ordered by UTC, each `pre_drop_state` opens one attempted
+drop: its time is the drop time and its `tick`/`x`/`y`/`hp` are the record. `quiesce_timeout` and
+`self_damaged` are false. For an abrupt drop the join time is the first `reconnected` after the
+drop (fallback: the `rejoin_state` time) and the rejoin attempt is the first `reconnect_attempt`.
+For a graceful drop the join time is the first `in_world` of a later file of that user (same
+fallback). The sample's "after" state is the first `rejoin_state` after the join: OK needs
+`present` and `keyframe`. These drops never reach `load.JudgeChurn`; the adapter calls them
+unevaluable with its own reason: `no_rejoin_state`, `rejoin_not_keyframe`, `no_wall_clock`,
+`incomplete_pre_drop_state`, `incomplete_rejoin_state`, and `next_drop_before_rejoin` (a second
+`pre_drop_state` arrives first).
+
+*Prereg class mapping (6.2).* The core judge's own `Pass` and `Reason` are ignored (the verdict
+says so in `core_pass_ignored`): they include the loadtest run verdict and the in-process churn
+verdict, which a Unity cell does not have. Only its per-sample result is used.
+
+| Core result | Prereg class |
+|-------------|--------------|
+| Unevaluable (`no_hold_line`, `ambiguous`, `hold_line_unresolved`, `no_observer`, ...) | `unevaluable`, with the core reason |
+| Damaged only in position, and the reference is within `-pre-drop-tolerance` of the record | `clean_pass` or `clean_fail` (restoration still checked at 0.01 units). `pre_drop_distance_units` is recorded per sample. |
+| `explained_by_post_resume_damage` (needs `-damage-events`) | `explained_post_resume_damage`: neither pass nor failure |
+| Entity and position restored but hp differs, no `-damage-events` | `unevaluable`, reason `no_damage_event_source`; never a pass and never silently a MISS |
+| `clean_fail`, `damaged_not_restored` | also counted as `miss` |
+
+*Verdict (8.2, continuity part).* FAIL if any of: `miss > 0`, a rejoin that did not resume the same
+entity, a rejoin after the hold (a matched `hold` line with no `reconnected, hold cancelled` line of
+that user between the hold line and join + 2 s), `reconnect_failed > 0` (`u1`), a matched line of
+the wrong kind (`wrong_kind_lines`: `hold` in `u2`, `release` in `u1`/`u3`), unplanned
+`session_closed` events of an observer (outside any drop-to-rejoin interval of the same user), or
+damage during the hold when `-damage-events` is given. Otherwise INCONCLUSIVE if: `clean_pass` is
+below `-min-clean` (`u1`, `u2`, `u3`), the unevaluable share is above `-max-unevaluable-share`,
+fewer drops have their planned line than were attempted, no drop was attempted, an events file has
+no user id, or a `hold_state` line in the log does not parse. Otherwise PASS. `u0` PASSes only with
+zero `pre_drop_state`, zero `hold`/`release` lines of the run's users inside the run window (the
+final teardown after the user's last event is excluded) and zero unplanned `session_closed` or
+`reconnect_attempt` events. `cal` produces every count but its verdict is `NOT_COUNTED`. Every
+failing condition is listed in `reasons`.
+
+*What it does not judge* (`not_judged_here` in the verdict): a snapshot gap above 250 ms, the cut
+silence check, leaked entities after the cell, server base-tick p99 and overruns, and the validity
+of the host and the firewall rule. The harness and the server instruments own those.
+
 **Return to baseline.** After the last bot leaves the harness waits up to the hold window plus 10 s
 for the server to be back where it started, read from **`/status`** in one request so the numbers
 agree: **non-enemy entities (`entities - enemies_alive`) and `players_online` must be at or below
