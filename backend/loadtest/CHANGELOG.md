@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `churnjudge-unity` (`churnjudge/` package and `churnjudge/cmd/churnjudge-unity`): G5 prereg R3
+  adapter that reads the Unity TestLab `events.jsonl` files, builds churn samples, judges them
+  against the server `hold_state` log with `load.JudgeChurn`, and writes the prereg verdict fields
+  (schema `rpg-mmo.churnjudge-unity/v1`; cells u0-u3 and cal). Documented in the README.
+  An unplanned `session_closed` or `reconnect_attempt` of any client makes the cell INVALID
+  (new verdict value, exit code 3); a drop whose rejoin never landed (no `reconnected` after an
+  abrupt drop, no relaunched `in_world` after a graceful one) makes it FAIL and is named in
+  `drops_without_rejoin`.
+
 - churnjudge hold-damage margin now uses a named 100 ms window rounded to base ticks at the recorded simulation Hz; summaries include explained post-resume damage in the damaged-sample bracket.
 
 - G5 churn-only bounded DAMAGE/HEAL recording from every observing bot, with
