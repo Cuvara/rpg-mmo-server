@@ -1,0 +1,9 @@
+{
+  "protocol": "udp",
+  "port": 9600,
+  "group_of": "separate",
+  "source": "<shared-private>/32",
+  "description": "temp g1-r4 2026-12-25",
+  "rules_created": 1,
+  "created_utc": "2026-12-25T05:26:12Z"
+}

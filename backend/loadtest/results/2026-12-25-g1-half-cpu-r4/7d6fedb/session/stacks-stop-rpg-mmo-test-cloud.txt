@@ -1,0 +1,14 @@
+rpg-tc-gateway running
+rpg-tc-gameserver running
+rpg-tc-nakama running
+rpg-tc-postgres-game running
+rpg-tc-postgres running
+rpg-tc-redis running
+rpg-mmo-test-cloud-postgres-game-roles-1 exited
+
+ Container rpg-mmo-test-cloud-postgres-game-roles-1 Stopping 
+ Container rpg-mmo-test-cloud-postgres-game-roles-1 Stopped 
+ Container rpg-tc-postgres-game Stopping 
+ Container rpg-tc-postgres-game Stopped 
+ Container rpg-tc-redis Stopped 
+stopped_utc=2026-12-25T05:37:13Z

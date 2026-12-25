@@ -1,0 +1,1 @@
+generator host co-tenant restart/health change: /rpg-tc-nakama,/rpg-tc-postgres,/rpg-tc-postgres-game,/rpg-tc-redis,/rpgt-bklaunch-nakama,/rpgt-bklaunch-postgres,/rpgt-bklaunch-postgres-game,/rpgt-bklaunch-redis,/studio-hub-api-1,/studio-hub-console-1,/studio-hub-db-1,/studio-hub-site-1

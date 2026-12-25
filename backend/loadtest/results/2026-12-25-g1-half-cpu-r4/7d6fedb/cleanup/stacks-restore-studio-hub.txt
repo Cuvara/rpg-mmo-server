@@ -1,0 +1,13 @@
+studio-hub-api-1
+studio-hub-console-1
+studio-hub-db-1
+studio-hub-proxy-1
+studio-hub-site-1
+started_utc=2026-12-25T06:20:17Z
+
+studio-hub-site-1 running Up 7 seconds (healthy)
+studio-hub-console-1 running Up 8 seconds (healthy)
+studio-hub-api-1 running Up 8 seconds (healthy)
+studio-hub-migrate-1 exited Exited (0) 2 days ago
+studio-hub-proxy-1 running Up 7 seconds
+studio-hub-db-1 running Up 7 seconds (healthy)

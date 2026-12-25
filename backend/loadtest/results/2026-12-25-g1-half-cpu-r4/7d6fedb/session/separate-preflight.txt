@@ -1,0 +1,7 @@
+docker-present
+docker_server=29.1.3
+root_avail_bytes=2658422784
+disk-ok
+udp-9600=free
+tcp-9601=free
+session-dir=absent

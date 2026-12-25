@@ -1,0 +1,246 @@
+{
+  "schema": "rpg-mmo.loadtest/v1",
+  "label": "g1-r4 g1hc4-20261225-cpu050-p050-r2",
+  "run_id": "g1hc4-20261225-cpu050-p050-r2",
+  "started": "2026-12-25T06:01:14.171419966Z",
+  "config": {
+    "players": 50,
+    "ramp_players_per_sec": 20,
+    "duration_sec": 60,
+    "client_tick_hz": 15,
+    "auth_mode": "presigned",
+    "movement": "cluster",
+    "encoding": "proto",
+    "baseline_entities": 300,
+    "map_id": "map_01",
+    "transport": "kcp",
+    "hold_gateway": true,
+    "join_mode": "direct",
+    "tick_budget_sec": 0.016666666,
+    "snapshot_period_sec": 0.066666666,
+    "sim_critical_hz": 60,
+    "sim_world_hz": 15,
+    "rates_source": "server /status"
+  },
+  "client": {
+    "graceful_leaves": 50,
+    "disconnect_send_failures": 0,
+    "disconnect_ack_timeouts": 0,
+    "disconnect_ack_unknown": 0,
+    "players_requested": 50,
+    "players_joined": 50,
+    "players_failed": 0,
+    "snapshot_interval": {
+      "count": 45800,
+      "mean_ms": 66.66,
+      "p50_ms": 66.75,
+      "p95_ms": 68.97,
+      "p99_ms": 71.62,
+      "max_ms": 89.07
+    },
+    "ack_latency": {
+      "count": 45784,
+      "mean_ms": 37.39,
+      "p50_ms": 35.4,
+      "p95_ms": 67.08,
+      "p99_ms": 71.46,
+      "max_ms": 94.61
+    },
+    "join_latency": {
+      "count": 50,
+      "mean_ms": 2.46,
+      "p50_ms": 1.36,
+      "p95_ms": 8.89,
+      "p99_ms": 20.2,
+      "max_ms": 20.2
+    },
+    "session_lifecycle": {
+      "initial": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 50,
+          "mean_ms": 1.43,
+          "p50_ms": 0.69,
+          "p95_ms": 6.14,
+          "p99_ms": 18.2,
+          "max_ms": 18.2
+        },
+        "in_world": {
+          "count": 50,
+          "mean_ms": 39.33,
+          "p50_ms": 37.21,
+          "p95_ms": 68.24,
+          "p99_ms": 93.28,
+          "max_ms": 93.28
+        },
+        "login_total": {
+          "count": 50,
+          "mean_ms": 39.42,
+          "p50_ms": 37.29,
+          "p95_ms": 68.31,
+          "p99_ms": 93.37,
+          "max_ms": 93.37
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      }
+    },
+    "sealed_players": 50,
+    "sealed_binding_verified": 50,
+    "snapshots_total": 45800,
+    "keyframes_total": 1477,
+    "deltas_total": 44323,
+    "inputs_total": 45828,
+    "heartbeats_total": 300,
+    "rx_bytes_per_sec_per_player": 38594.45,
+    "tx_bytes_per_sec_per_player": 629.46,
+    "rx_bytes_per_sec_total": 1929722.26,
+    "tx_bytes_per_sec_total": 31473.05,
+    "snapshots_received_ratio": 1.0066,
+    "snapshots_received_ratio_raw": 1.0066,
+    "kcp": {
+      "out_segs": 168326,
+      "in_segs": 168325,
+      "out_pkts": 168326,
+      "in_pkts": 168325,
+      "out_bytes": 5977301,
+      "in_bytes": 121962654,
+      "retrans_segs": 0,
+      "fast_retrans_segs": 0,
+      "early_retrans_segs": 0,
+      "lost_segs": 0,
+      "repeat_segs": 0,
+      "in_errs": 0,
+      "in_csum_errors": 0,
+      "kcp_in_errors": 0,
+      "retrans_ratio": 0,
+      "loss_ratio": 0,
+      "snd_queue": 0,
+      "snd_buffer": 0,
+      "rcv_queue": 0
+    }
+  },
+  "server": {
+    "scraped": true,
+    "tick_p50_sec": 0.000333,
+    "tick_p95_sec": 0.000995,
+    "tick_p99_sec": 0.00229,
+    "tick_mean_sec": 0.000344,
+    "tick_count": 3641,
+    "tick_over_budget_ratio": 0,
+    "tick_over_budget_edge_sec": 0.01,
+    "ticks_per_sec": 60.13,
+    "players_online": 50,
+    "entities": 350,
+    "snapshots_sent_window": 45500,
+    "processed_inputs_window": 45516,
+    "gateway_connections_active": 0,
+    "gateway_auth_ok_window": 0,
+    "gateway_auth_fail_window": 0,
+    "gateway_enter_world_ok_window": 0,
+    "gateway_enter_world_fail_window": 0,
+    "gateway_rate_limited_window": 0,
+    "cpu_cores": 0.1797,
+    "working_set_bytes": 84893696,
+    "gc_heap_bytes": 46118992,
+    "alloc_bytes_per_sec": 23139300.39,
+    "gc_gen0_window": 68,
+    "gc_gen1_window": 5,
+    "gc_gen2_window": 0,
+    "gc_pause_sec_window": 0.149613,
+    "gc_pause_ratio": 0.002471,
+    "kcp_sessions_live": 50,
+    "kcp_sessions_created_window": 0,
+    "kcp_sessions_rejected_window": 0,
+    "kcp_sessions_closed_window": 0,
+    "kcp_datagrams_dropped_window": 0,
+    "kcp_rejected_per_ip_cap_window": 0,
+    "kcp_receive_busy_ratio": 0.0167,
+    "kcp_datagrams_in_per_sec": 2760.82
+  },
+  "host": {
+    "load_avg_1": 0.99,
+    "load_avg_5": 0.83,
+    "load_avg_15": 1.65,
+    "cpus": 2
+  },
+  "verdict": {
+    "tick_budget_ok": true,
+    "snapshot_cadence_ok": true,
+    "no_errors": true,
+    "no_frame_loss": true,
+    "invalid": false,
+    "degraded": false
+  }
+}

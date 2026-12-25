@@ -1,0 +1,16 @@
+{
+  "final_instances": {
+    "shared": "running",
+    "separate": "stopped"
+  },
+  "errors": [],
+  "window": {
+    "arm_decision_utc": null,
+    "first_run_start_utc": "2026-12-25T05:37:43Z",
+    "last_run_end_utc": "2026-12-25T06:19:18Z",
+    "hold_cleared_utc": "2026-12-25T06:20:44Z",
+    "separate_start_utc": "2026-12-25T05:20:53Z",
+    "separate_stopped_utc": "2026-12-25T06:21:56Z",
+    "rules_zero_utc": "2026-12-25T06:22:51Z"
+  }
+}
