@@ -7,9 +7,19 @@ verbs and flags that exist in `backend/deploy/tenant/` on this branch. Where a s
 not on this branch, the step says **PENDING** and names what is missing. Nothing here is a capacity,
 availability or price statement.
 
-**Status: first version, written from the sources and the scripts. The dry run on the cloud test VM is
-recorded separately in `drills/` (see [Dry run](#dry-run-and-what-it-changed)); until a record there shows a
-step as PASS, treat the step as unproven.**
+**Status: corrected after the 2026-12-25 dry run on the cloud test VM
+([`drills/2026-12-25-p6-pilot-dry-run.md`](drills/2026-12-25-p6-pilot-dry-run.md): 32 rows, 18 PASS, 8 FAIL,
+6 NOT_RUN). A throwaway org and stack went through the control plane end to end, with the failing steps named.
+Steps marked PASS there are proven on that path only; a step that says "Limitation" below is a known gap in code
+(`tenant.sh`, the control plane runner or the backup unit) that this document does not fix. Steps the record
+shows as FAIL or NOT_RUN stay unproven. See [Dry run](#dry-run-and-what-it-changed).**
+
+**Two paths.** The procedure is written for an operator at a shell on the tenant host (the **shell path**). The
+hosting-platform control plane can create an org and a stack itself (the **control plane path**: `createTenant`,
+`createStack`, `deleteStack`; it runs an allow-listed set of `tenant.sh` verbs over SSH as the runner user, in
+the **runner tree**, while the operator works in the **operator tree**). Where the two differ, the step says
+**Control plane path**. The two trees keep separate registries and watch directories: that split causes
+findings F1, F2 and F3 below.
 
 ## Who does what
 
@@ -45,12 +55,16 @@ the one that is "yours".
 |---|---|---|
 | Tenant TLS by default (#564, PR #575) | Implemented: per-tenant self-signed pair, pinned by clients | Step 3 relies on it. Certificate rotation is manual, no expiry alert |
 | `GAMESERVER_SEALED=require` on a tenant | **Written by `provision` by default** (`--no-sealed` writes `off`, local tests only) | Step 3.4 checks it in the env file |
-| Public endpoint of a tenant (backlog 2.6) | `tenant.sh endpoint` writes `GAMESERVER_PUBLIC_ADDR=<public-host>:<game-udp-port>` and plans (or with `--firewall aws-sg` applies) the three ingress rules | Step 3.4 runs it; step 3.6 checks binds and the rules |
-| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (drilled on the cloud test VM: `drills/2026-12-23-alert-coverage.md`, watch running, `tenant.sh check` READY with 0 registered tenants; the NOT READY path is covered by tests only) | Step 3.8 **requires** starting the profile and records `tenant.sh check` plus registration, probe series and rules |
+| Public endpoint of a tenant (backlog 2.6) | `tenant.sh endpoint` writes `GAMESERVER_PUBLIC_ADDR=<public-host>:<game-udp-port>` and plans (or with `--firewall aws-sg` applies) the three ingress rules. **The control plane runner never calls `endpoint`**: a stack it creates keeps the hostless `:<game-udp-port>` and the gateway hands out `server=:<game-udp-port>`, which a client cannot dial (2026-12-25, F2) | Step 3.4 runs it by hand on the control plane path; step 3.6 checks binds and the rules |
+| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (drilled on the cloud test VM: `drills/2026-12-23-alert-coverage.md`, watch running, `tenant.sh check` READY with 0 registered tenants; the NOT READY path is covered by tests only). **Limitation (2026-12-25, F3):** a control plane stack is registered in the runner tree `tenant/watch`, but the running `tenant-watch` container mounts the operator tree `tenant/watch`; `status` printed `Watch: on` and `rpg_tenant_probe_up{tenant=...}` had no series, so that tenant was unwatched. The runner tree was an older checkout without `tenant.sh check` | Step 3.8 **requires** starting the profile and records `tenant.sh check` plus registration, probe series and rules. The probe series is the pass criterion, never `Watch: on` |
 | Tenant restore (backlog 10.6) | Implemented (`restore-tenant.sh`) and drilled: 2026-12-15 at 12.5 MB onto a second host, then 2026-12-23 at 214.7 MB on the launch host itself (`drills/2026-12-24-tenant-restore-realistic.md`, SMOKE=PASS, 9/9 tables equal, RTO 5 min 5 s, RPO 11 min 50 s) | The launch host's free disk cannot restore a much larger tenant on the same host; a full-size restore needs a host with more disk |
-| StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change), present on `origin/main`. The local `main` checkout read during the dry run was stale; the Hub on the cloud VM was built from an older commit (`studiohub-aws-vm.md`) | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
-| Exposed ports (#560, PR #582) | Merged: internal ports bind loopback by default | Step 3.6 verifies it per tenant and adds the provider firewall review |
-| Credential reveal verb | **None** (`revealStackCredentials` is a gap in [`TENANTS.md`](TENANTS.md#openapi-mapping)) | Step 4.3 is a manual, recorded reveal |
+| StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change), present on `origin/main`. On 2026-12-25 the Hub API image running on the cloud test VM (built 2026-12-23) registered `studio.org.provision` (read only). The 2026-12-15 statement that the VM Hub predates the feature is out of date. No Hub org was created in the dry run (no staff session), so the provision call and the forced password change are still unexercised | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
+| Control plane org and stack (hosting-platform) | `createTenant` (platform tenant record, no owner and no password), `createStack` (runs `provision` then `start`), `stopStack`, `deleteStack` (runs `deprovision`, keeps volumes). Drilled 2026-12-25: stack `running` in 26 s after the budget allowed it. **No tenant delete and no purge route** | Steps 2 to 3 and 7 have a **Control plane path** note. A test org stays after the drill |
+| Control plane capacity | `createStack` answers `409 no-host-capacity` from the host's configured budget, not from a shell check. On 2026-12-25 two stacks left in `failed` held the whole budget (F15) | Step 3.2 lists the outcome and the budget gate |
+| Exposed ports (#560, PR #582) | Merged: internal ports bind loopback by default. Drilled 2026-12-25: only TCP gateway, TCP Nakama and UDP game were wildcard-bound | Step 3.6 verifies it per tenant and adds the provider firewall review |
+| Credential reveal | No `tenant.sh` verb. The control plane has `revealStackCredentials` (no request body); on 2026-12-25 it answered `500 credentials-unavailable` (no value released, the replay also 500, cause undiagnosed). Secrets are age-encrypted at rest, so the env file holds only a comment for each key (F5, F6) | Step 4.3 is a manual, recorded reveal; **Limitation**: the manual `grep` of the env file finds nothing on a current tenant |
+| Tenant export and purge | `tenant.sh export` and `tenant.sh purge <id> (--export-manifest <path> \| --waiver <id>) [--apply]` exist (2026-12-25). `purge` as the runner user failed `Permission denied` on the root-only backup root (F12); `export` was not run | Step 7 mentions both. **Limitation**: on a control plane host cleanup was manual, by exact volume name |
+| Backups of a control plane stack | The backup unit reads the **operator** tree registry. A stack created by the control plane is in the **runner** tree registry, so `backup-tenants.sh --tenant <id>` on the operator tree answered `Tenant ... is not registered` (F1) | Step 5.2 and 7.1 name the limitation. **A control plane tenant is not backed up** until the registries are joined |
 | Content and status URLs for a tenant | **No procedure.** `/content` and `/status` are on the game server's loopback metrics port; the stock player refuses plain-http content (#550). The TLS content site of [`RUNBOOK-CLOUD-VM.md` §13](RUNBOOK-CLOUD-VM.md#8-tls-content-and-status-site-550) is documented for the manual stack only | Open. Step 4.4 lists it as a blocker for a rendered-client customer; the owner decides how a tenant serves content before the first handover |
 
 ## Go / no-go gate (owner, before step 1)
@@ -65,7 +79,7 @@ condition ([`READINESS-REVIEW.md` §6.1 and §7](../../docs/READINESS-REVIEW.md)
 | 2 TLS on the tenant path, sealed on every tenant | Steps 3.3, 3.4, 3.7, 4 | Merged (PR #575) for TLS. This procedure sets `require`; the evidence is the step 3.7 log line and the sealed smoke. The readiness review status line is updated by the task lead from the dry run record |
 | 3 Tenant backups and a tenant restore drill | Step 5 | Launch host (cloud test VM): `rpg-tenant-backup.timer` enabled with verified drop-ins, first scheduled run 2026-12-23 04:52Z exit 0 (`drills/2026-12-23-tenant-backup-launch-host.md`). Restore drill repeated at 214.7 MB (`drills/2026-12-24-tenant-restore-realistic.md`), below the planned 1.25 GB because of host disk. Every other tenant host still needs step 5. The 2026-12-15 restore ran on a second host, the 214.7 MB one on the same host; whether the offer may say "backed up" is an owner decision (ADR 0001 §5) |
 | 4 Key custody (second age recipient and identity copy) | Step 5 | Open at signing. Confirm before the first set matters |
-| 5 Alert delivery and how a tenant is watched | Steps 1.4, 3.8 | Test stack drilled; tenant watch v0 merged (PR #591). Host-down probe (`host-down-probe.yml`) drilled from outside the VM on 2026-12-22 (`drills/2026-12-23-alert-coverage.md`: one `[host-down]` and one `[host-recovered]` message delivered); the first GitHub-run drill and scheduled run are pending until the workflow is on `develop`. `ONCALL_WEBHOOK_URL` and the node-exporter tenant-watch mount are still open (same record). Step 3.8 verifies the platform probe and tenant-labelled alerts; this onboarding drill has not exercised them on the VM |
+| 5 Alert delivery and how a tenant is watched | Steps 1.4, 3.8 | Test stack drilled; tenant watch v0 merged (PR #591). Host-down probe (`host-down-probe.yml`) drilled from outside the VM on 2026-12-22 (`drills/2026-12-23-alert-coverage.md`: one `[host-down]` and one `[host-recovered]` message delivered); the first GitHub-run drill and scheduled run are pending until the workflow is on `develop`. `ONCALL_WEBHOOK_URL` and the node-exporter tenant-watch mount are still open (same record). Step 3.8 verifies the platform probe and tenant-labelled alerts; the 2026-12-25 onboarding drill checked the probe series on the VM and found none for a control plane tenant (step 3.8, F3), and did not check the host-probe secrets or run the `[DRILL]` webhook |
 | 6 Tenant deploy path (#561, #562) | Step 3.7 | Fixed in code and drilled on a throwaway tenant (`drills/2026-12-15-tenant-deploy.md`) |
 | 7 No player-count promise | Step 6 | Enforced by the contract checklist |
 | 8 Selling entity and pilot legal documents | Steps 2, 6 | The terms and DPA **versions** are entered in StudioHub at step 2, so the documents exist first |
@@ -82,15 +96,30 @@ the host. You do:
 
 ```bash
 nproc; free -m; df -h / /var/lib/docker /var/backups   # CPU, memory, disk the tenant will share
-./tenant/tenant.sh list                                  # tenants already on this host
+sudo ./tenant/tenant.sh list                             # tenants already on this host (see the note below)
 docker stats --no-stream                                 # current use, all stacks on the host
 ```
+
+Run `list` with `sudo`. Where the tenant state directory is root-only (mode 0700, as on the cloud test VM
+operator tree), `list` run as a plain user prints only the header and exits 0, which looks like "no tenants"
+(F10; limitation: the verb does not fail when it cannot read the registry). A host can have two registries, the
+operator tree and the control plane runner tree: read both.
 
 Add up the memory limits (`*_MEM_LIMIT` in the dry run `Limits:` line of step 3.2, and the limits of every
 registered tenant and of the manual stack) and confirm the sum, plus the manual stack and StudioHub, stays
 **below** host RAM. Memory overcommit is an open isolation gap; the kernel OOM killer picks a victim from any
 tenant. Confirm free disk for the tenant volumes, the local dump root (`/var/backups/rpg-mmo-tenants` by
 default) and the Docker image layers.
+
+**The cloud test VM does not meet this rule.** On 2026-12-25 (2 vCPU, 7776 MiB RAM) the limits of the containers
+already running summed to 13376 MiB before the test tenant, and the test tenant added 2688 MiB (F13). Current use
+was low, and the owner's run lead approved the drill on that overcommit. Row 1.1 of the drill record is FAIL for
+that reason. For a customer host the rule stands: record the sum, and if it exceeds RAM the owner accepts the
+overcommit in writing or the answer is another host. The test VM is not a model for a customer host.
+
+**Control plane path:** the shell check is not what refuses a stack. `createStack` answers `409 no-host-capacity`
+when the stack's reservation does not fit the host's configured budget (see step 3.2). Read the budget and its
+configured usage before you create the org.
 
 The tenants-per-host number is the owner's (decision D3) and applies to the second tenant on a host, not
 the first.
@@ -147,7 +176,9 @@ curl -fsS 'http://127.0.0.1:9093/api/v2/alerts?active=true&silenced=false&inhibi
 ```
 
 Expect `[]`. Anything firing is read and explained or fixed first. `GatewayRedisUnreachable` is a known false
-positive on compose (#578): note it, do not silence it blindly. If the monitoring profile is down, nothing
+positive on compose (#578): note it, do not silence it blindly. On 2026-12-25 the cloud test VM returned one
+different alert, `HostRootFilesystemUsageHigh` (root disk over 80%, before and after the drill): an alert that is
+firing is read and explained before the step passes, so row 1.4 of that record is FAIL. If the monitoring profile is down, nothing
 pages: start it before onboarding.
 
 Alertmanager dies with its host, so a host that is down pages nobody through it. The external
@@ -178,6 +209,20 @@ enter. The owner must then change that password before anything else works. Sour
 `docs/architecture.md` (customer accounts), `docs/decisions/0002-customer-accounts.md`,
 `docs/operations/studiohub-aws-vm.md`.
 
+**Two different "orgs" exist (F14).** The Hub org above (`studio.org.provision`) is the customer's org with an
+owner account and a temporary password. The control plane `createTenant` creates a **platform tenant record**
+that owns stacks: it has no owner user and no password. A customer needs the Hub org for the owner account and
+the platform tenant (or, on the shell path, the tenant id) for the stack; the two are linked by using one string
+for the slug and the tenant id. **Neither path has an org delete** (see the Rollback below).
+
+**Control plane path (2026-12-25, PASS).** `createTenant` (`POST /v0/tenants`, operator scope, with an
+`Idempotency-Key` header) answered 201 for a new id; the same key and body replayed the same 201 body; a new key
+with the same id answered 409 `tenant-exists`; the same key with a different body answered 422
+`idempotency-key-reused`. This step does not create a Hub org: 2.2 and 2.3 are separate and were not exercised.
+Operator tokens are short-lived, kept in a 0700 tmpfs directory and revoked at the end (confirm each with a 401
+probe). Creating the first token needs an existing tenant; the CLI issued one on a bootstrap tenant and created a
+service principal that no API removes.
+
 ### 2.1 Check the Hub has the feature
 
 ```bash
@@ -187,8 +232,10 @@ git log --oneline --grep 'org provisioning' -3
 
 and on the Hub host confirm the running image was built from a commit that contains it
 (`studiohub-aws-vm.md` records the build commit of the VM's images). If it was not, update the Hub first
-(`studiohub-aws-vm.md`, "Update images"). **NOT VERIFIED on this branch:** the Hub on the cloud test VM
-predates this feature.
+(`studiohub-aws-vm.md`, "Update images"). **Verified 2026-12-25 (read only, F9):** the Hub API image on the
+cloud test VM registers `studio.org.provision` (`modules/studio/src/orgs.ts`). The earlier statement that the
+VM's Hub predates the feature is out of date. The call itself and the forced password change were not run (no
+staff session), so 2.2 and 2.3 stay unproven.
 
 ### 2.2 Provision the org
 
@@ -233,6 +280,13 @@ handover: disable the owner user (`studio.user.disable`) so nobody can sign in, 
 record, and use a **new** slug and tenant id for a retry (the old ones stay taken). A test org used for a
 dry run therefore cannot be fully removed through the Hub: record it as disabled, not deleted.
 
+**A test org remains.** The control plane has no tenant delete and no purge route either (re-confirmed
+2026-12-25: `/tenants/{tenant_id}` has `get` only; the only `delete` operations are for API tokens, repository
+connections, stacks and analytics sinks). `deleteStack` removes the stack, not the platform tenant. After a dry
+run the platform tenant `p6dry1225` stayed, with no stack, as `s13-demo2` did, and so did the disposable service
+principal and its grants. Never edit the control plane database to remove them. List every test org in the drill
+record as "remains".
+
 ## Step 3. Provision the tenant, deploy, smoke, watch
 
 **Who:** operator.
@@ -242,13 +296,17 @@ dry run therefore cannot be fully removed through the Hub: record it as disabled
 ```bash
 test -s modules/nakama.so && echo plugin-present || echo plugin-MISSING   # built once per checkout
 sudo -n -l /usr/bin/chown 65532:65532 -- /nonexistent-probe >/dev/null && echo chown-sudo-ok   # provision's own probe; needs sudo -n chown 65532 for the key (skip as root)
-command -v openssl curl                                                   # deploy needs curl; go unless TENANT_SMOKETEST_BIN is set
+command -v openssl                                                        # one name per call: under dash `command -v a b` reports only the first
+command -v curl                                                           # deploy needs curl; go unless TENANT_SMOKETEST_BIN is set
 ```
 
 The sudo line is the exact probe `tenant/provision-tenant.sh` runs: it asks the sudo policy whether that one
 `chown` is allowed, without running it. If it fails, `provision --apply` refuses with `Cannot set tenant runtime
 secret owner at start: sudo -n chown 65532:65532 is not permitted; nothing published`. A policy where
 `sudo -n true` passes but this chown is not allowed still fails, so do not use `sudo -n true` as the check.
+
+On the control plane path run these checks as the runner user in the runner tree (2026-12-25: plugin present, the
+chown probe exited 0).
 
 `start --apply` refuses without `modules/nakama.so` (#562). Build it once with
 `./tenant/tenant.sh start <tenant> --build-plugin --apply` at step 3.5, or the printed Docker command
@@ -272,11 +330,30 @@ environment); read the port lines under it and stop only on a port that is not `
 (public). It starts nothing. Do not use `--no-tls`: it is for local tests, and a plaintext tenant is not
 launchable (K1 condition 2).
 
-**Evidence:** tenant id, slot and port block, `TLS: on`, certificate fingerprint, the `Limits:` line, exit 0.
+**Control plane path.** `createStack` (`POST /tenants/{t}/stacks`, admin scope) runs `provision --apply` and then
+`start --apply` in the runner tree and passes `--tls-host` from `TENANT_TLS_HOSTS`. Differences from the shell
+path, as drilled on 2026-12-25:
+
+- **No dry run and no output.** The operation (`GET /operations/{id}`, kind `provision`) has no output field, so
+  the dry run lines, the `environments.tsv` warning and the `Limits:` line are not visible (F7). Limitation: read
+  the limits afterwards from `docker inspect` of the containers or `tenant.sh status <tenant> --json`, and copy
+  those into the contract item 2 record. Read the fingerprint with `status`.
+- **Capacity is a budget gate (F15).** `409 no-host-capacity` means the stack's reservation does not fit the
+  host's configured budget. The budget counts every stack row, including stacks stuck in `failed` or
+  `deprovisioning`: on 2026-12-25 two failed stacks held the whole budget, so the first attempt was refused with
+  zero headroom. Do not retry in a loop. Raising the budget is an owner or run lead decision, recorded with its
+  start and end time, and **restored in the same window**; read the value back after restoring. A budget figure
+  is a configured limit, not a measured capacity.
+- Outcome of the 2026-12-25 run: 202, operation `succeeded` after 26 s, stack `running`, health `ok`. The slot
+  skipped live ports.
+
+**Evidence:** tenant id, slot and port block, `TLS: on`, certificate fingerprint, the `Limits:` line (or, on the
+control plane path, the limits read from `docker inspect`), exit 0 (or the operation id and `succeeded`).
 **Rollback:** before anything is started: `./tenant/tenant.sh deprovision <tenant> --apply` (no containers
 exist, so it passes the container check). It retires the env file and certificate to `state/retired/` and
 removes the registry row; nothing is deleted. A re-provision of the same id needs `--reuse-secrets`, which
-keeps the same certificate, so the pin does not change.
+keeps the same certificate, so the pin does not change. On the control plane path the rollback is `stopStack`
+and `deleteStack` (step 7.2).
 
 ### 3.3 Know what you got
 
@@ -284,6 +361,9 @@ keeps the same certificate, so the pin does not change.
 ./tenant/tenant.sh list --json     # endpoints: gateway_tcp, game_udp, nakama_http (host ports)
 ./tenant/tenant.sh status <tenant> # TLS: on, fingerprint, services (empty until started)
 ```
+
+On the control plane path read the same data with `getStack` and run these two verbs in the **runner tree** (the
+operator tree does not hold the tenant). `getStack` health `ok` comes from the runner `status` only (see 3.5).
 
 ### 3.4 Check sealed transport and set the public endpoint
 
@@ -311,6 +391,14 @@ Why each:
   `:<port>` (comment in `docker-compose.yml`, `.env.example`). `tenant.sh endpoint` sets it to
   `<public-host>:<game-udp-port>` (backlog 2.6).
 
+**Control plane path (F2). Limitation: the runner never calls `endpoint`.** On 2026-12-25 the stack had
+`GAMESERVER_SEALED=require` and mode 600 (PASS), but `GAMESERVER_PUBLIC_ADDR=:<game-udp-port>` stayed hostless,
+`status` showed an empty `Public host:`, and the smoketest join log read `server=:<game-udp-port> (kcp)`. The API
+`endpoints` show a host; the env file and the gateway do not. Until the runner passes the host to `endpoint`,
+run the two `endpoint` commands above by hand against the runner tree (as the runner user, with the runner's
+`tenant.sh`), then `start <tenant> --apply` again so the gateway reads the new value, and check the join log
+line. A customer must not receive the stack before this is done.
+
 **Evidence:** the `grep` line (not the whole file), mode 600 confirmed, the printed firewall plan or the
 `--firewall aws-sg` output.
 **Rollback:** `./tenant/tenant.sh endpoint <tenant> --close --apply` (add `--firewall aws-sg` if the rules were
@@ -328,6 +416,11 @@ opened), then `start --apply` again. Do not go back to unsealed for a customer.
 `start --apply` runs the isolation preflight with the registered ports and refuses on a failure. Expect
 `APPLIED: started rpg-t-<tenant>`. The one-shot `postgres-game-roles` service exits after its job, so a healthy
 stack can report `partial`: read the `services` list.
+
+**Control plane path:** `createStack` already ran `start`. `getStack` reported `running` with health `ok`, which
+comes from the runner `status` only. `getStackHealth` answered `healthy` with the gateway, `nakama_http` and
+`game_udp` probes all `unknown` (F8): do not read `healthy` there as a probe result. Read the services list in
+`status` instead.
 
 **Evidence:** `APPLIED` line, `status --json` services and health, UTC time.
 **Rollback:** `./tenant/tenant.sh stop <tenant> --apply` (keeps volumes, never `--volumes`).
@@ -365,6 +458,10 @@ openssl s_client -connect <public-host>:<gateway-port> -CAfile tls.crt -verify_r
    in the customer's first client run (step 4.5) or a remote smoketest is its proof (the 2.6 drill
    [`drills/2026-12-15-tenant-endpoint.md`](drills/2026-12-15-tenant-endpoint.md) shows both).
 
+Drilled 2026-12-25 (binds only): wildcard binds on exactly the gateway TCP, Nakama TCP and game UDP ports;
+loopback for the other bound ports. The provider rules and both outside-in probes were NOT_RUN (the window allowed
+only the operator's SSH rule), so item 2 and 3 remain unproven.
+
 **Evidence:** the bind check (port, bind address, no process arguments), the provider rule ids and ports, both
 outside-in results, UTC time.
 **Rollback:** delete the three provider rules (the tenant is then unreachable from outside, nothing else
@@ -390,13 +487,22 @@ image. Verify the two protections on the live containers:
 ```bash
 docker logs <prefix>-gateway 2>&1 | grep '"msg":"gateway listening"'        # expect "tls":true,"encrypted":true
 docker logs <prefix>-gameserver 2>&1 | grep 'Sealed session: REQUIRED'      # chacha20-poly1305 over authenticated X25519
-docker logs <prefix>-nakama 2>&1 | grep 'nakama: TLS ON'
+docker logs <prefix>-nakama 2>&1 | grep 'SSL mode enabled'                 # tenant entrypoint; not 'nakama: TLS ON' (F4)
 docker logs <prefix>-gameserver 2>&1 | grep 'NakamaTLS:'                    # names the pinned certificate
 ```
 
 Optional negative test (must fail): run the smoketest directly against this tenant, with its credentials
 and certificate, from `backend/deploy`. Keep shell tracing off; the subshell reads literal env values
-through `tenant_env_get` without sourcing the env file:
+through `tenant_env_get` without sourcing the env file.
+
+**Limitation (F5): the script below does not work on a current tenant.** Tenant secrets are age-encrypted at
+rest in `state/secrets/<tenant>.env.age`. The env file holds only a comment per key, so `tenant_env_get` of
+`JWT_SECRET`, `NAKAMA_SERVER_KEY` and `TRANSPORT_KEY` fails and the script exits 1 with no message: that exit is
+**not** a sealed refusal. On 2026-12-25 the negative test was NOT_RUN for this reason, and was not worked around.
+The shell snippets in `TENANTS.md` that load secrets from the encrypted store (`tenant_secrets_load` /
+`tenant_secret_get`, which need the tenant-secrets identity of step 5.1) are the starting point for a rewrite;
+that rewrite is not drilled. Until then, the sealed proof of this step is the `Sealed session: REQUIRED` log line
+plus the `sealed=true` and `server_identity_verified=true` of the deploy smoketest.
 
 ```bash
 (
@@ -423,9 +529,17 @@ Require both a non-zero exit and `encoding_cannot_seal` in this tenant's game se
 authentication failure does not prove refusal. A zero exit means the tenant is not sealed. This direct
 smoketest does not invoke `deploy --apply`, so the expected refusal cannot trigger a deployment rollback.
 
+`deploy` swaps the game server only: the gateway container keeps its current image (on 2026-12-25 it stayed on
+the compose default `rpg-mmo/gateway:dev`). Image pinning of the other services is not covered by this verb.
+
+**Control plane path:** `createStack` pins the default image; `deploy` is on the runner allow-list, but the
+2026-12-25 deploy was run by the operator as the runner user. It passed: dry run read first, then `--apply`,
+`APPLIED`, history `live`, `SMOKE=PASS`, 7 passed, 0 failed, 3 skipped (the `gamestate_*` steps, because
+`GAME_DB_URL` was unset), sealed join `sealed=true` and `server_identity_verified=true`.
+
 **Evidence:** `APPLIED: gameserver-dotnet live on <release-image>`, the history line (`live`), the four log
-lines, the smoketest summary (the 2026-12-15 tenant deploy drill read `7 passed, 0 failed, 3 skipped`; read the
-skipped steps, do not assume them), UTC times.
+lines, the smoketest summary (the 2026-12-15 and 2026-12-25 runs both read `7 passed, 0 failed, 3 skipped`; read
+the skipped steps, do not assume them), UTC times.
 **Rollback:** automatic on a failed health or smoke (`rolled-back` in history, exit 1). Manual:
 `./tenant/tenant.sh deploy <tenant> --image <previous-image> --apply`. On `failed-rollback` read
 [`TENANTS.md`, Automatic rollback](TENANTS.md#automatic-rollback).
@@ -461,6 +575,15 @@ host has registered tenants and the watch is not running. `provision --apply` an
 same finding as a loud `WARNING` block (their exit status is unchanged). Treat either as a failed step: start
 the profile with the command above and run `check` again. Every additional tenant host does this too, with its
 own Alertmanager ([`TENANTS.md`, Additional tenant hosts](TENANTS.md#additional-tenant-hosts)).
+
+**Control plane path. Limitation (F3): `Watch: on` is not proof.** A stack created by the control plane writes its
+targets file into the runner tree `tenant/watch`. The `tenant-watch` container on 2026-12-25 mounted the operator
+tree `tenant/watch`, which listed only the operator-registered tenant. `status` printed `Watch: on`, but
+`rpg_tenant_probe_up{tenant="<tenant>"}` had 0 series twice (10:23Z), so the tenant was unwatched. The runner tree
+was an older checkout, and `tenant.sh check` did not exist there (usage, exit 2). Until both trees point at one
+watch directory (`TENANT_WATCH_DIR` the same absolute path for `tenant.sh` in each tree and for the platform
+compose service), step 3.8 fails for a control plane tenant: do not report it ready. Row 3.8 of the drill record
+is FAIL.
 
 In the platform Prometheus graph, query `rpg_tenant_probe_up{tenant="<tenant>"}`: require two series,
 `service="gameserver"` and `service="gateway"`, both 1. `Watch: on` proves the targets file exists, not that
@@ -505,6 +628,10 @@ Contract signing (step 6) comes before this step.
 
 **Never hand out `tls.key`**, the env file, or any other secret from it.
 
+On a control plane stack the game server row holds only after the `endpoint` run of step 3.4: the 2026-12-25
+stack advertised a hostless `:<game-udp-port>` until then (F2). The key rows depend on step 4.3, which has no
+working procedure today.
+
 ### 4.2 The pin
 
 Send `tls.crt` and the fingerprint through two different channels (file by email or the Hub, fingerprint by
@@ -521,7 +648,19 @@ every pinned client until each gets the new file.
 
 ### 4.3 The one-time Nakama server key reveal
 
-There is no reveal verb. The reveal is one recorded manual act:
+There is no `tenant.sh` reveal verb, and (F5, F6) the manual command below no longer works on a current tenant:
+secrets are age-encrypted at rest, and the env file has only the comment
+`# NAKAMA_SERVER_KEY: encrypted in state/secrets/<tenant>.env.age`, so a `grep '^NAKAMA_SERVER_KEY='` finds
+nothing.
+
+**Limitation: no working reveal procedure.** The control plane has `revealStackCredentials` (takes no request
+body: `{}` answers 422). On 2026-12-25 it answered `500 credentials-unavailable` with `Cache-Control: no-store`
+and no value released; the replay also answered 500 (not 409 already-revealed), so the one-time entitlement
+appeared unused. The cause was not diagnosed (the runner reading the env file is a guess, unverified). The value
+was never read or recorded. Until a reveal works, decrypting a single key from the store needs the
+tenant-secrets identity ([`TENANTS.md`](TENANTS.md#secrets-at-rest)); this is an owner-approved, recorded manual
+act and is not drilled. The text below is the old plaintext-env procedure and applies only to a legacy tenant
+whose env file still holds the values:
 
 ```bash
 # on the host, once, as the operator; the value goes to the customer, not into history or a file
@@ -585,8 +724,15 @@ host needs is the schedule and the configuration.
 
 ### 5.1 Host schedule (once per host)
 
-Only if it is not already installed (check with `systemctl list-timers rpg-tenant-backup.timer`; the timer was
-**not** installed on the cloud test VM after the 2026-12-14 drill):
+Only if it is not already installed (check with `systemctl list-timers rpg-tenant-backup.timer`; the timer is
+installed and enabled on the cloud test VM since 2026-12-23, with the `RPG_DEPLOY_DIR` drop-in and
+`/etc/rpg-mmo/tenant-backup.env` loaded, checked again 2026-12-25; it was not installed after the 2026-12-14
+drill):
+
+**Which tree the unit reads (F1).** The `RPG_DEPLOY_DIR` drop-in points at one checkout: on the cloud test VM it
+is the **operator** tree. The unit backs up only the tenants in that tree's registry. A stack created through
+the control plane is registered in the **runner** tree, so it is never in a backup run (see 5.2). Read the drop-in
+before you promise a backup.
 
 ```bash
 sudo install -m 0644 systemd/rpg-notify-failure@.service systemd/rpg-tenant-backup.service \
@@ -680,6 +826,14 @@ sudo cat /var/backups/rpg-mmo-tenants/runs/<newest>.tsv          # every tenant 
 aws s3 ls "<TENANT_OFFSITE_S3_BASE>/<tenant>/<set-id>/"            # 3 age ciphertexts + manifest.txt + secrets/ (2 tenant-secret ciphertexts)
 ```
 
+**Limitation (F1): a control plane tenant is not backed up.** On 2026-12-25, `bash tenant/backup-tenants.sh
+--tenant <tenant>` on the operator tree (the tree the unit reads) answered `Tenant <tenant> is not registered`
+and exit 1. In the runner tree the dry run listed the three tenant stores and an incomplete off-host path, but
+the unit does not read that tree. The service was not started, so no set was taken (row 5.2 of the drill record is
+FAIL). Before a pilot is created through the control plane, make the runner tree and the backup unit share one
+registry, or add a second timer for the runner tree. On the shell path this does not apply. Until then do not
+write "backed up" for a control plane tenant.
+
 **What the set is not:** the three stores are dumped separately (no cross-store consistency), and
 a tenant restore has been rehearsed twice: on a second host at 12.5 MB
 ([`drills/2026-12-15-tenant-restore.md`](drills/2026-12-15-tenant-restore.md)) and on the same host at
@@ -704,7 +858,9 @@ decisions D3, D5, D9, D10, D11, ADR 0001 §§2, 5, 6.
    version labels entered in StudioHub (D11, condition 8). This document does not draft them.
 2. **Resources only.** The offer names what is provided: one operator-provisioned tenant stack, one
    map-server container on the default engine image, CPU limit, memory limit, disk, and the tier name (Starter
-   or Plus, D2). The numbers are the resolved `Limits:` line of the tenant, copied from the record.
+   or Plus, D2). The numbers are the resolved `Limits:` line of the tenant, copied from the record. On the
+   control plane path there is no `Limits:` line (the operation has no output): copy the limits from
+   `docker inspect` or `status --json` instead (F7).
 3. **No CCU, no player count.** The contract and every offer text contain no concurrent-user figure and no
    players-per-server figure (condition 7; ADR-7; ADR 0001 §6). A tested cell is not a limit.
 4. **No availability percentage and no performance guarantee.** One host, one replica, deploys disconnect
@@ -740,8 +896,10 @@ and UTC time.
 
 **Who:** **owner** decides; **operator** runs; the **customer** receives the export.
 
-There is no purge verb and no export verb. v1 export is operator-run, and the backlog's pilot condition is
-that no pilot tenant is deprovisioned in the MVP window: treat offboarding as a decision, not a routine.
+`tenant.sh` has an `export` verb and a `purge` verb (both present on 2026-12-25; the earlier "no export verb" and
+"no purge verb" were out of date, F9). Neither is proven here: `export` was not run, and `purge` failed on
+permissions (see 7.3). The manual export below stays the drilled path. The backlog's pilot condition is that no
+pilot tenant is deprovisioned in the MVP window: treat offboarding as a decision, not a routine.
 
 ### 7.1 Final backup and export
 
@@ -752,7 +910,9 @@ sudo ls /var/backups/rpg-mmo-tenants/<tenant>/meta /var/backups/rpg-mmo-tenants/
 ```
 
 Require `Result=success`, `ExecMainStatus=0`, and a new `result=success` manifest row for this tenant with
-an off-host set verified as in step 5.2. If any check fails, stop before export or deprovisioning.
+an off-host set verified as in step 5.2. If any check fails, stop before export or deprovisioning. On a control
+plane tenant this step cannot pass today: the tenant is not in the backup registry (step 5.2, F1), so there is no
+row for it. The 2026-12-25 drill did not run 7.1 (row NOT_RUN).
 
 The export is the newest `meta-<stamp>.dump` and `gamestate-<stamp>.dump` (`pg_dump -Fc`, standard
 `pg_restore` reads them), plus the written configuration of the tenant the customer needs (image reference
@@ -791,6 +951,13 @@ customer owner in StudioHub (`studio.user.disable`), keeping the org as the reco
 After `deprovision --apply` the tenant is no longer in the registry, so `backup-tenants.sh` stops backing it
 up: the last set from 7.1 is the final one.
 
+**Control plane path (2026-12-25, PASS).** `stopStack` answered 202 and the operation `succeeded` in 8 s
+(`status` stopped, `Watch: off`, no containers). `deleteStack` answered 202, operation kind `deprovision`
+`succeeded` in 4 s: `listStacks` empty, `getStack` 404, registry row gone, the three named volumes retained, and
+the retired env, secrets and TLS directory of the tenant present. Then revoke every token (401 on the next
+call), shred the tmpfs directory, restore any budget change and clear your own hold. **The org (platform
+tenant) remains**: there is no tenant delete route (step 2 Rollback).
+
 ### 7.3 Backup retention and purge
 
 Off-host sets stay until the retention the owner set (`OFFSITE_RETENTION_DAYS`, or the bucket lifecycle on a
@@ -798,6 +965,15 @@ no-delete role; the test bucket expires current objects on its lifecycle). The r
 deletion-on-request rule are owner decisions (D9) and belong in the DPA. When the owner decides to purge:
 the printed `down --volumes` command, then `state/retired/<tenant>.env` and `state/retired/<tenant>.tls`
 removed by hand, and a note in the record of what was deleted and when. This procedure does not run it.
+
+**Limitation (F12): `tenant.sh purge` did not work for the runner user.** `purge <id> (--export-manifest <path> |
+--waiver <id>) [--apply]` exists. A dry run with a waiver as the runner user failed with `Permission denied` on
+`/var/backups/rpg-mmo-tenants/<tenant>` (the backup root is root-only) and `Purge verification failed; nothing
+removed`. On a control plane host, cleanup of a throwaway tenant was manual, with the run lead's approval, by
+exact name: the three named volumes (`rpg-t-<tenant>_postgres-data`, `_postgres-game-data`, `_redis-data`), then
+`state/retired/<tenant>.env`, `.secrets.age` and `.tls/`. No prune, no wildcard, no other project. The deploy
+history file `state/history/<tenant>.tsv` (names an image only) stays. Until `purge` runs with the rights it
+needs, a customer purge on a control plane host is an owner decision and a manual act.
 
 **Evidence:** final set id, export delivery record, the `status` showing `stopped`, `deprovision` `APPLIED`
 line, firewall rules removed, owner's purge decision and its date.
@@ -821,16 +997,45 @@ uses the same headings with placeholders and is committed.
 | Sealed transport on a tenant | K1 condition 2: "the pilot procedure sets `require`" | `provision-tenant.sh` writes `GAMESERVER_SEALED=require` by default; compose default is `off` | Script: step 3.4 checks it and 3.7 proves it |
 | Public address | `TENANTS.md`, "Public endpoint and firewall" | `provision` writes a hostless `:<game-udp-port>`; `tenant.sh endpoint` writes `<public-host>:<game-udp-port>` | Script: step 3.4 runs `endpoint` |
 | Tenant TLS | K1 §3.3 "FAIL for tenant stacks" | TLS is on by default since PR #575 | Script. The readiness review §3.3 text predates PR #575 |
-| Credential reveal | OpenAPI `revealStackCredentials` | No verb | No verb: manual recorded reveal |
+| Credential reveal | OpenAPI `revealStackCredentials` | No `tenant.sh` verb; the API route answered `500 credentials-unavailable` on 2026-12-25; secrets are age-encrypted, so the env-file `grep` finds nothing | Neither works today: step 4.3 marks the limitation, a recorded manual act with the tenant-secrets identity |
+| Public address on a control plane stack | `TENANTS.md`: `endpoint` sets the host; the API `endpoints` show a host | The runner never calls `endpoint`: env and gateway stay hostless (`server=:<game-udp-port>`) | Script: step 3.4 runs `endpoint` by hand on the runner tree |
+| Backup scope | Procedure: enrolment is automatic once the tenant is in `tenants.tsv` | The unit reads the operator tree registry; a control plane stack is in the runner tree registry | Script: step 5.2 says a control plane tenant is not backed up |
+| Tenant watch | `status` prints `Watch: on` when the targets file exists | `tenant-watch` mounts the operator tree `tenant/watch`; the runner tree's file is never read | Probe series (`rpg_tenant_probe_up`), not `Watch: on` (step 3.8) |
+| Nakama TLS log line | Step 3.7 used `nakama: TLS ON` | The tenant secret entrypoint replaces the compose one; the log carries `SSL mode enabled` | Script: step 3.7 greps `SSL mode enabled` |
+| Export and purge verbs | Earlier text: "no export verb", "no purge verb" | Both exist; `purge` as the runner user fails on the root-only backup root | Script: step 7 names both and the limitation |
+| Org removal | Cleanup plans assume an org delete | No org delete in the Hub or in the control plane API | No delete: a test org remains, recorded (step 2 Rollback) |
 | Nakama server key secrecy | `RUNBOOK-CLOUD-VM.md` §4: "cannot be secret" (typed into every client) | Generated per tenant, mode 600 file | Handled as a secret anyway: it is tenant-scoped |
 | ADR 0002 customer accounts | Status "Proposed, owner review pending" | Org provisioning is implemented | Use it; the owner still owes the ADR review |
 
 ## Dry run and what it changed
 
-The dry run on the cloud test VM, with a throwaway org and tenant, is recorded in
-[`drills/2026-12-15-pilot-onboarding.md`](drills/2026-12-15-pilot-onboarding.md). **It did not reach the VM:**
-SSH to the host timed out and the dispatch forbids adding a firewall rule, so every step that needs the VM or
-a StudioHub admin session is NOT_RUN there, with the exact reason and the command the owner runs. Only the
-local `provision` dry run executed (step 3.2 text matched; one note added there). Treat steps 2 to 7 as
-**unproven** until a record shows them PASS. Fixes the dry run forced on this document are listed in that
-record and applied above.
+**2026-12-25 (P6), the live run.** [`drills/2026-12-25-p6-pilot-dry-run.md`](drills/2026-12-25-p6-pilot-dry-run.md)
+records a dry run on the cloud test VM with a throwaway org and stack `p6dry1225`, created, sealed-smoked,
+stopped and deleted through the control plane: **32 rows, 18 PASS, 8 FAIL, 6 NOT_RUN**.
+
+- **PASS:** org create with idempotency, stack create (after the budget gate), TLS and `GAMESERVER_SEALED=require`
+  in the env file, bind check, pinned-image deploy and sealed smoke (7 passed, 0 failed, 3 skipped), stop and
+  delete, cleanup by exact name, deploy hold and backup timers read.
+- **FAIL:** 1.1 (limits exceed host RAM), 1.4 (one firing alert), 3.4b (hostless public address), 3.7b (Nakama
+  log line), 3.8 (control plane tenant unwatched), 4.3 (reveal), 5.2 (not in the backup registry), 7.3a (`purge`
+  permissions).
+- **NOT_RUN:** 2.3 (no Hub org), 3.6b (no provider rules), 3.7c (negative sealed test), 3.9 (the hold is the task
+  lead's), 4.5 (no customer), 7.1 (final export).
+- **What this changed here:** the findings F1 to F15 of that record are applied above: the control plane path,
+  the stale statements (Hub, backup timer, export and purge verbs), the Nakama log line and `command -v`
+  fixes, and a **Limitation** marker on each gap that needs a code change in `tenant.sh`, the control plane
+  runner or the backup unit (F1, F2, F3, F5, F6, F7, F10, F12). Those are not fixed by this document. The test
+  org remains: no org delete exists.
+- **Not proven by it:** the Hub org provision and forced password change, provider firewall rules and
+  outside-in probes, a rendered client session, the backup and restore of a control plane tenant, and every
+  capacity or availability question. The drill used the run lead's approved overcommit and a temporary budget
+  increase; neither is a capacity figure.
+
+**2026-12-15, the first attempt.** [`drills/2026-12-15-pilot-onboarding.md`](drills/2026-12-15-pilot-onboarding.md)
+**did not reach the VM:** SSH to the host timed out and the dispatch forbade adding a firewall rule, so every
+step that needs the VM or a StudioHub admin session is NOT_RUN there. Only the local `provision` dry run executed
+(step 3.2 text matched; one note added there).
+
+Treat a step as proven only where the 2026-12-25 record shows PASS, and only on the path it names (control plane
+or shell). Steps marked FAIL or NOT_RUN there, and every shell-path step the control plane run did not use,
+stay unproven.

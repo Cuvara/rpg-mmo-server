@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- P6 pilot onboarding dry run (s22). New run record `docs/drills/2026-12-25-p6-pilot-dry-run.md` (32 rows: 18 PASS,
+  8 FAIL, 6 NOT_RUN; a throwaway org and stack created, sealed-smoked, stopped and deleted through the control
+  plane on the cloud test VM). `docs/PILOT-ONBOARDING.md` corrected from findings F1-F15: control plane path beside
+  the shell path (`createTenant`, `createStack`, `deleteStack`, `409 no-host-capacity`, budget gate), the backup
+  and tenant-watch registry split between the runner and operator trees, the hostless `GAMESERVER_PUBLIC_ADDR` on a
+  control plane stack, the encrypted secret store in the negative test and the key reveal, the Nakama `SSL mode
+  enabled` log line, the stale "no export verb", "no purge verb" and "Hub predates PR #17" statements, and the rule
+  that a test org stays (no org delete API). Known code gaps are marked as limitations in the steps, not fixed
+  here. Docs only.
 - Hygiene follow-ups to the tenant backup and restore docs (s22 s8). `docs/TENANTS.md`: the restore smoke snippet now
   reads secrets from the encrypted store (`tenant_secrets_load` / `tenant_secret_get`) instead of `tenant_env_get`, and
   a new subsection describes restoring a backup set into a different tenant id through a staging S3 base (not drilled).
