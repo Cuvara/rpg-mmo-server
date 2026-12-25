@@ -657,7 +657,9 @@ The adapter reads these kinds and ignores (but counts) every other kind and ever
 | `in_world` | `user_id` (the user of the file). Any event may also carry `user_id`. |
 | `pre_drop_state` | `unix_ms`, `entity_id` (or `id`), `tick`, `x`, `y`, `hp`; one per injected drop; `user_id` optional. |
 | `rejoin_state` | `unix_ms`, `entity_id` (or `id`), `present` (default true when the entity id is non-empty), `keyframe`, `tick`, `x`, `y`, `hp`; written at the first keyframe after every join or reconnect. The initial join is not a sample. |
-| `reconnect_attempt`, `reconnected`, `reconnect_failed`, `session_closed` | Kind and time only. |
+| `session_closed` | Time, `cause` (Netcode `DisconnectCause`; absent counts as none) and `reason` (text), to judge an unplanned close. |
+| `reconnect_attempt`, `reconnected`, `reconnect_failed` | Kind and time only. |
+| `error`, `finish` | Read only after an unplanned `session_closed`, as exit evidence: `error`, or `finish` with `outcome` (`completed` and `left` are a normal end; `error`, `aborted`, `destroyed`, `quit` are not). A file with no `finish` event counts as a crash. |
 
 The wall clock of an event is its `unix_ms` (integer ms) or `utc` (RFC3339). An event without one
 gets UTC from a per-file offset `unix_ms - t*1000`, the median over the events of that file that
@@ -695,10 +697,27 @@ NOT_COUNTED. When several conditions hold, INVALID wins over FAIL and FAIL wins 
 every condition that holds is listed in `reasons`.
 
 - **INVALID** (excluded for attribution, prereg 6.1 and 8.2: the cell cannot say what the drop did)
-  in every cell `u0`-`u3` and `cal`: an unplanned `session_closed` or `reconnect_attempt` event of any
-  client, meaning one outside every drop-to-rejoin interval of its own user (the final teardown after
-  the user's last event is excluded). In `u0` it means the control reconnected or closed on its own.
-  The reason reads "invalid for attribution"; the counts are `observer_unplanned_session_closed` and `observer_unplanned_reconnect_attempt`.
+  in every cell `u0`-`u3` and `cal`, in two cases. An *unplanned* event is one outside every
+  drop-to-rejoin interval of its own user (the final teardown after the user's last event is excluded).
+  1. An unplanned `session_closed` with a **client-side cause** (prereg amendment, section 15,
+     2026-12-25). The cause is both: (a) no server-initiated close reason, so the event `cause` is not
+     `Kicked`, `ServerDisconnect` or `PeerClosed` (an absent `cause` counts as none); and (b) process
+     exit or crash, so in the same events file, after the close and with no `reconnected` or `in_world`
+     event between, there is an `error` event, or a `finish` event with an outcome other than
+     `completed` or `left`, or the file ends with no `finish` event. Count:
+     `observer_unplanned_session_closed_client_side`.
+  2. An unplanned `reconnect_attempt` that does **not** follow an unplanned `session_closed` of the
+     same client (no `reconnected` between): the control reconnected on its own. In `u0` this is the
+     control reconnecting by itself. Count: `observer_unplanned_reconnect_attempt`.
+  The reason reads "invalid for attribution".
+- **Unplanned `session_closed` without a client-side cause is FAIL** (8.2: a non-dropped client
+  disturbed), in every cell. Count: `observer_unplanned_session_closed_fail`. An unplanned
+  `reconnect_attempt` that follows an unplanned `session_closed` of the same client with no
+  `reconnected` between is judged with that close, because Netcode reconnects after every non-local
+  close and INVALID would otherwise outrank every such FAIL; count:
+  `observer_unplanned_reconnect_attempt_after_close`. `observer_unplanned_session_closed` stays the
+  total of unplanned closes. `unplanned_session_closes` lists each close: `user`, events `file`,
+  `line`, `cause`, `reason`, `client_side` and the exit evidence.
 - **FAIL** if any of: `miss > 0`, a rejoin that did not resume the same entity, a rejoin after the
   hold (a matched `hold` line with no `reconnected, hold cancelled` line of that user between the
   hold line and join + 2 s), `reconnect_failed > 0` (`u1`), a matched line of the wrong kind

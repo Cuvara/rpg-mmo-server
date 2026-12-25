@@ -85,6 +85,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   detached revert watchdog started before the rule, an exit trap, a hard 3600 s cap, and refusal of a
   container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
 
+### Changed
+- `churnjudge-unity`: an unplanned `session_closed` of a non-dropped client is now FAIL, not
+  INVALID, unless the client's own TestLab events file shows a client-side cause (no server-initiated
+  `cause`, and a later `error`, a `finish` with an outcome other than `completed`/`left`, or no
+  `finish` event), which stays INVALID. An unplanned `reconnect_attempt` that follows an unplanned
+  close of the same client is judged with that close; any other one stays INVALID. This resolves
+  the prereg 6.1 (INVALID) versus 8.2 (FAIL) contradiction by the owner decision of 2026-12-25,
+  recorded as a post hoc amendment (section 15) before any G5 run. New judgement fields:
+  `observer_unplanned_session_closed_client_side`, `observer_unplanned_session_closed_fail`,
+  `observer_unplanned_reconnect_attempt_after_close` and `unplanned_session_closes`.
+
 ### Fixed
 
 - `cmd/persistcheck` now includes JSON `exception` text when counting SQLSTATE
