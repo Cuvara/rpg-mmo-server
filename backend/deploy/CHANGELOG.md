@@ -33,6 +33,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   validation and lifecycle cleanup. `docs/TENANTS.md` documents the registry.
 
 ### Changed
+- S17 followups: the tenant runtime root default is per account, `/dev/shm/rpg-mmo-tenants-<uid>`, so another
+  account's leftover root cannot refuse provisioning (an explicit `TENANT_RUNTIME_DIR` is unchanged). Upgrade:
+  redeploy running tenants, then remove the legacy `/dev/shm/rpg-mmo-tenants`.
 - S13 platform gaps: the `rpg-lgtm` healthcheck also requires Prometheus readiness (`/-/ready`) next to the Grafana
   health check; `docs/RUNBOOK-CLOUD-VM.md` documents the unhealthy-lgtm restart step (`tests/test_monitoring_config.py`).
 - S13 platform gaps: `host/disk-hygiene.sh` keeps the last N images by ID together with the running and rollback
@@ -51,6 +54,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Offsite database dump retention is 35 days (`db_dumps_offsite`, StudioHub `docs/retention.md`): `db/offsite-backup.sh` defaults `OFFSITE_RETENTION_DAYS` to 35 (was 30), and `docs/DISASTER-RECOVERY.md` documents `OFFSITE_PRUNE_MODE=lifecycle` with `OFFSITE_RETENTION_DAYS=35` for Variant B instead of `36500` (still accepted, superseded). `docs/RUNBOOK-CLOUD-VM.md` section 8 points to the new settings. The cloud test VM's `/etc/rpg-mmo/offsite.env` still needs the operator migration steps.
 
 ### Fixed
+- S17 followups: the aws bootstrap now installs the journald drop-in and merges the docker `daemon.json` log caps from
+  `host/install-disk-hygiene.sh`; previously a fresh VM lost them.
+- S17 followups (docs): `docs/RUNBOOK-CLOUD-VM.md` states the real `rpg-lgtm` healthcheck coverage (Grafana and
+  Prometheus only; a dead Loki or OTLP receiver does not turn it unhealthy), how to check those by hand, and the
+  recovery when a slow lgtm start fails `alloy`. `docs/PILOT-ONBOARDING.md` preflight names the real
+  `sudo -n -l /usr/bin/chown 65532:65532 -- /nonexistent-probe` probe. The disk-retention drill record units are
+  corrected (GiB/GB).
 - S13 platform gaps: the tenant port allocator skips slots whose ports are held live by another tenant tree, so a
   platform stack create no longer fails isolation preflight check 3 on a shared host. The non-root provision precheck
   probes only the chown it needs (`sudo -n -l /usr/bin/chown 65532:65532 -- ...`) instead of `sudo -n true`.
