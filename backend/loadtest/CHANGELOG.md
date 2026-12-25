@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `churnjudge-unity` (`churnjudge/` package and `churnjudge/cmd/churnjudge-unity`): G5 prereg R3
+  adapter that reads the Unity TestLab `events.jsonl` files, builds churn samples, judges them
+  against the server `hold_state` log with `load.JudgeChurn`, and writes the prereg verdict fields
+  (schema `rpg-mmo.churnjudge-unity/v1`; cells u0-u3 and cal). Documented in the README.
+  An unplanned `session_closed` or `reconnect_attempt` of any client makes the cell INVALID
+  (new verdict value, exit code 3); a drop whose rejoin never landed (no `reconnected` after an
+  abrupt drop, no relaunched `in_world` after a graceful one) makes it FAIL and is named in
+  `drops_without_rejoin`.
+
 - churnjudge hold-damage margin now uses a named 100 ms window rounded to base ticks at the recorded simulation Hz; summaries include explained post-resume damage in the damaged-sample bracket.
 
 - G5 churn-only bounded DAMAGE/HEAL recording from every observing bot, with
@@ -75,6 +84,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   container's own network namespace through `nsenter`, optionally only to UDP on the game port, with a
   detached revert watchdog started before the rule, an exit trap, a hard 3600 s cap, and refusal of a
   container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
+
+### Changed
+- `churnjudge-unity`: an unplanned `session_closed` of a non-dropped client is now FAIL, not
+  INVALID, unless the client's own TestLab events file shows a client-side cause (no server-initiated
+  `cause`, and a later `error`, a `finish` with an outcome other than `completed`/`left`, or no
+  `finish` event), which stays INVALID. An unplanned `reconnect_attempt` that follows an unplanned
+  close of the same client is judged with that close; any other one stays INVALID. This resolves
+  the prereg 6.1 (INVALID) versus 8.2 (FAIL) contradiction by the owner decision of 2026-12-25,
+  recorded as a post hoc amendment (section 15) before any G5 run. New judgement fields:
+  `observer_unplanned_session_closed_client_side`, `observer_unplanned_session_closed_fail`,
+  `observer_unplanned_reconnect_attempt_after_close` and `unplanned_session_closes`.
 
 ### Fixed
 
