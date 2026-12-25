@@ -56,7 +56,11 @@ const (
 	VerdictPass         = "PASS"
 	VerdictFail         = "FAIL"
 	VerdictInconclusive = "INCONCLUSIVE"
-	VerdictNotCounted   = "NOT_COUNTED"
+	// VerdictInvalid is a cell excluded for attribution (prereg 6.1 and 8.2): a client
+	// reconnected or closed on its own outside every injected drop, so the cell cannot
+	// say what the drop did. It outranks FAIL and INCONCLUSIVE.
+	VerdictInvalid    = "INVALID"
+	VerdictNotCounted = "NOT_COUNTED"
 )
 
 // Sample classes (the prereg 6.2 classes; the names of the Go judge where one exists).
@@ -585,6 +589,9 @@ type Judgement struct {
 	ObserverUnplannedSessionClosed    int `json:"observer_unplanned_session_closed"`
 	ObserverUnplannedReconnectAttempt int `json:"observer_unplanned_reconnect_attempt"`
 	TeardownEventsExcluded            int `json:"teardown_events_excluded"`
+	// DropsWithoutRejoin names every attempted drop whose rejoin did not land: no
+	// `reconnected` (abrupt) or no `in_world` of a relaunched process (graceful).
+	DropsWithoutRejoin []string `json:"drops_without_rejoin,omitempty"`
 
 	Samples []SampleReport `json:"samples"`
 
@@ -1047,6 +1054,8 @@ func Judge(files []*EventFile, log *load.HoldStateLog, opt Options) (*Judgement,
 		}
 		if d.joinLanded {
 			j.RejoinsLanded++
+		} else {
+			j.DropsWithoutRejoin = append(j.DropsWithoutRejoin, dropName(d))
 		}
 		if d.unev != "" {
 			sr.Class, sr.Reason = ClassUnevaluable, d.unev
@@ -1220,7 +1229,7 @@ func holdCancelled(log *load.HoldStateLog, h load.HoldStateLine, joinOK time.Tim
 
 // decide applies the continuity part of prereg 8.2 and fills Verdict and Reasons.
 func (j *Judgement) decide(spec CellSpec, opt Options) {
-	var fail, inc []string
+	var invalid, fail, inc []string
 	if spec.Mode == "" {
 		// U0, the control: nothing may happen to the players.
 		if j.DropsAttempted > 0 {
@@ -1230,10 +1239,10 @@ func (j *Judgement) decide(spec CellSpec, opt Options) {
 			fail = append(fail, fmt.Sprintf("%d hold_state line(s) of the run's users inside the run window (hold %d, release %d)", n, j.HoldLines, j.ReleaseLines))
 		}
 		if j.ObserverUnplannedSessionClosed > 0 {
-			fail = append(fail, fmt.Sprintf("%d unplanned session_closed event(s)", j.ObserverUnplannedSessionClosed))
+			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned session_closed event(s) on a control client", j.ObserverUnplannedSessionClosed))
 		}
 		if j.ObserverUnplannedReconnectAttempt > 0 {
-			fail = append(fail, fmt.Sprintf("%d unplanned reconnect_attempt event(s)", j.ObserverUnplannedReconnectAttempt))
+			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned reconnect_attempt event(s) on a control client (it reconnected on its own)", j.ObserverUnplannedReconnectAttempt))
 		}
 		if j.UnwindowedLines > 0 {
 			inc = append(inc, fmt.Sprintf("%d hold_state line(s) of user(s) %s cannot be windowed (no wall clock in their events), so the control's silence is unproven",
@@ -1256,7 +1265,14 @@ func (j *Judgement) decide(spec CellSpec, opt Options) {
 			fail = append(fail, fmt.Sprintf("%d hold_state line(s) of the wrong kind (want %s)", j.WrongKindLines, spec.ExpectedKind))
 		}
 		if j.ObserverUnplannedSessionClosed > 0 {
-			fail = append(fail, fmt.Sprintf("%d unplanned session_closed event(s) outside a drop interval", j.ObserverUnplannedSessionClosed))
+			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned session_closed event(s) outside a drop interval of the same client", j.ObserverUnplannedSessionClosed))
+		}
+		if j.ObserverUnplannedReconnectAttempt > 0 {
+			invalid = append(invalid, fmt.Sprintf("invalid for attribution: %d unplanned reconnect_attempt event(s) outside a drop interval of the same client", j.ObserverUnplannedReconnectAttempt))
+		}
+		if n := len(j.DropsWithoutRejoin); n > 0 {
+			fail = append(fail, fmt.Sprintf("%d of %d attempted drop(s) had no rejoin (%s): %s",
+				n, j.DropsAttempted, rejoinWord(spec.Mode), nameList(j.DropsWithoutRejoin, 5)))
 		}
 		if j.DamageDuringHold > 0 {
 			fail = append(fail, fmt.Sprintf("%d damage event(s) during the hold", j.DamageDuringHold))
@@ -1298,8 +1314,10 @@ func (j *Judgement) decide(spec CellSpec, opt Options) {
 		}
 	}
 
-	j.Reasons = append(append([]string(nil), fail...), inc...)
+	j.Reasons = append(append(append([]string(nil), invalid...), fail...), inc...)
 	switch {
+	case len(invalid) > 0:
+		j.VerdictIfCounted = VerdictInvalid
 	case len(fail) > 0:
 		j.VerdictIfCounted = VerdictFail
 	case len(inc) > 0:
@@ -1331,8 +1349,33 @@ func reasonSummary(m map[string]int) string {
 	return strings.Join(parts, ", ")
 }
 
+// rejoinWord names what a landed rejoin is in a cell mode.
+func rejoinWord(mode string) string {
+	if mode == load.ChurnGraceful {
+		return "no in_world event of a relaunched process"
+	}
+	return "no reconnected event"
+}
+
+// dropName names one attempted drop in a reason: its user, wall clock and file.
+func dropName(d *dropRec) string {
+	at := "no wall clock"
+	if !d.sample.DropUTC.IsZero() {
+		at = d.sample.DropUTC.UTC().Format(time.RFC3339)
+	}
+	return fmt.Sprintf("%s at %s in %s", d.user, at, d.file)
+}
+
+// nameList joins up to max names and counts the rest.
+func nameList(names []string, max int) string {
+	if len(names) <= max {
+		return strings.Join(names, "; ")
+	}
+	return fmt.Sprintf("%s; and %d more", strings.Join(names[:max], "; "), len(names)-max)
+}
+
 // ExitCode is the process exit code of a verdict: 0 for PASS and NOT_COUNTED, 3
-// for FAIL and INCONCLUSIVE.
+// for FAIL, INVALID and INCONCLUSIVE.
 func (j *Judgement) ExitCode() int {
 	if j.Verdict == VerdictPass || j.Verdict == VerdictNotCounted {
 		return 0

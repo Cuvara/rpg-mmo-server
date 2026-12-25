@@ -646,8 +646,8 @@ go run ./churnjudge/cmd/churnjudge-unity -cell u1 -log gs-log.jsonl \
 | `-max-unevaluable-share` | `0.10` | Largest share of attempted drops that may be unevaluable. |
 | `-pre-drop-tolerance` | `3.0` | Pre-drop tolerance of a clean sample, in world units. It does not relax the 0.01 restoration check. |
 
-Exit codes match `churnjudge`: 0 for PASS (and NOT_COUNTED), 3 for FAIL or INCONCLUSIVE, 1 when the
-cell cannot be judged (bad flags, unreadable log or events).
+Exit codes match `churnjudge`: 0 for PASS (and NOT_COUNTED), 3 for FAIL, INVALID or INCONCLUSIVE, 1
+when the cell cannot be judged (bad flags, unreadable log or events).
 
 *Unity event contract.* Each line is `{"t":<realtimeSinceStartup s>,"st":<scenario s>,"event":"<kind>",...}`.
 The adapter reads these kinds and ignores (but counts) every other kind and every non-JSON line:
@@ -665,7 +665,9 @@ carry both. A file with no anchor has no UTC, and samples that need it are uneva
 `no_wall_clock`. A file with no user id is an input error: it is listed in `files_without_user`,
 never merged into another user, and makes the verdict INCONCLUSIVE.
 
-*Samples.* Per user, all files merged and ordered by UTC, each `pre_drop_state` opens one attempted
+*Samples.* Per user, the files are ordered by the first UTC event of each file (a file with no
+wall clock comes last, in the order given) and each file keeps its events in line order; each
+`pre_drop_state` opens one attempted
 drop: its time is the drop time and its `tick`/`x`/`y`/`hp` are the record. `quiesce_timeout` and
 `self_damaged` are false. For an abrupt drop the join time is the first `reconnected` after the
 drop (fallback: the `rejoin_state` time) and the rejoin attempt is the first `reconnect_attempt`.
@@ -688,19 +690,33 @@ verdict, which a Unity cell does not have. Only its per-sample result is used.
 | Entity and position restored but hp differs, no `-damage-events` | `unevaluable`, reason `no_damage_event_source`; never a pass and never silently a MISS |
 | `clean_fail`, `damaged_not_restored` | also counted as `miss` |
 
-*Verdict (8.2, continuity part).* FAIL if any of: `miss > 0`, a rejoin that did not resume the same
-entity, a rejoin after the hold (a matched `hold` line with no `reconnected, hold cancelled` line of
-that user between the hold line and join + 2 s), `reconnect_failed > 0` (`u1`), a matched line of
-the wrong kind (`wrong_kind_lines`: `hold` in `u2`, `release` in `u1`/`u3`), unplanned
-`session_closed` events of an observer (outside any drop-to-rejoin interval of the same user), or
-damage during the hold when `-damage-events` is given. Otherwise INCONCLUSIVE if: `clean_pass` is
-below `-min-clean` (`u1`, `u2`, `u3`), the unevaluable share is above `-max-unevaluable-share`,
-fewer drops have their planned line than were attempted, no drop was attempted, an events file has
-no user id, or a `hold_state` line in the log does not parse. Otherwise PASS. `u0` PASSes only with
-zero `pre_drop_state`, zero `hold`/`release` lines of the run's users inside the run window (the
-final teardown after the user's last event is excluded) and zero unplanned `session_closed` or
-`reconnect_attempt` events. `cal` produces every count but its verdict is `NOT_COUNTED`. Every
-failing condition is listed in `reasons`.
+*Verdict (8.2, continuity part).* The verdict is one of PASS, FAIL, INCONCLUSIVE, INVALID and
+NOT_COUNTED. When several conditions hold, INVALID wins over FAIL and FAIL wins over INCONCLUSIVE;
+every condition that holds is listed in `reasons`.
+
+- **INVALID** (excluded for attribution, prereg 6.1 and 8.2: the cell cannot say what the drop did)
+  in every cell `u0`-`u3` and `cal`: an unplanned `session_closed` or `reconnect_attempt` event of any
+  client, meaning one outside every drop-to-rejoin interval of its own user (the final teardown after
+  the user's last event is excluded). In `u0` it means the control reconnected or closed on its own.
+  The reason reads "invalid for attribution"; the counts are `observer_unplanned_session_closed` and `observer_unplanned_reconnect_attempt`.
+- **FAIL** if any of: `miss > 0`, a rejoin that did not resume the same entity, a rejoin after the
+  hold (a matched `hold` line with no `reconnected, hold cancelled` line of that user between the
+  hold line and join + 2 s), `reconnect_failed > 0` (`u1`), a matched line of the wrong kind
+  (`wrong_kind_lines`: `hold` in `u2`, `release` in `u1`/`u3`), damage during the hold when
+  `-damage-events` is given, or **a drop whose rejoin never landed**: no `reconnected` event after an
+  abrupt drop (`u1`, `u3`, `cal`), no `in_world` event of a later file after a graceful drop (`u2`).
+  A `rejoin_state` alone does not count as a landed rejoin, even when the sample is clean. The drops
+  are named in the reason and in `drops_without_rejoin`, and each sample carries `join_landed`.
+  This is the 8.2 reading ("a rejoin that fails"); the section 9 reading (an INVALID drop) gives
+  the same outcome for G5, never a PASS. `u0` FAILs on any `pre_drop_state`, or any `hold`/`release`
+  line of the run's users inside the run window (the final teardown after the user's last event is
+  excluded).
+- **INCONCLUSIVE** if: `clean_pass` is below `-min-clean` (`u1`, `u2`, `u3`), the unevaluable share
+  is above `-max-unevaluable-share`, fewer drops have their planned line than were attempted, no
+  drop was attempted, an events file has no user id, a `hold_state` line in the log does not parse,
+  or (`u0`) a user's `hold_state` lines cannot be windowed.
+- Otherwise **PASS**. `cal` produces every count but its verdict is `NOT_COUNTED` (the verdict it
+  would have is `verdict_if_counted`).
 
 *What it does not judge* (`not_judged_here` in the verdict): a snapshot gap above 250 ms, the cut
 silence check, leaked entities after the cell, server base-tick p99 and overruns, and the validity

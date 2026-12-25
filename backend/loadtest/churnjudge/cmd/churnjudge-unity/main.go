@@ -28,7 +28,7 @@
 // churnjudge-unity.json next to the first events file) and the human summary to
 // stdout.
 //
-// Exit codes: 0 PASS or NOT_COUNTED, 3 FAIL or INCONCLUSIVE, 1 when it could not
+// Exit codes: 0 PASS or NOT_COUNTED, 3 FAIL, INVALID or INCONCLUSIVE, 1 when it could not
 // judge (bad flags, unreadable input).
 package main
 

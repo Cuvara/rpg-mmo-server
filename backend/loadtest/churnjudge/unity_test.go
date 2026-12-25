@@ -39,6 +39,7 @@ type dropCase struct {
 
 	notKeyframe, noHold, noCancel, noRejoin bool
 	preNoHP, noWall, reconnectFailed        bool
+	noReconnected                           bool // keep the rejoin_state, drop the reconnected event
 	sessionClosedBefore, attemptBefore      bool
 	holdKind                                string
 	afterID                                 string
@@ -111,7 +112,9 @@ func abruptRun(n int, mut func(i int, d *dropCase)) (events, log string) {
 			eb.add(t0, at.Add(8*time.Second), "reconnect_failed", obj{"error": "x"}, wall)
 		}
 		if !d.noRejoin {
-			eb.add(t0, at.Add(15*time.Second), "reconnected", obj{"generation": i + 2}, wall)
+			if !d.noReconnected {
+				eb.add(t0, at.Add(15*time.Second), "reconnected", obj{"generation": i + 2}, wall)
+			}
 			id := user
 			if d.afterID != "" {
 				id = d.afterID
@@ -688,14 +691,111 @@ func TestU1ReconnectFailedAndUnplannedEvents(t *testing.T) {
 	expectVerdict(t, j, VerdictPass)
 	expectInt(t, "reconnect_failed", j.ReconnectFailed, 1)
 
-	j = judgeAbrupt(t, "u1", 24, func(i int, d *dropCase) { d.sessionClosedBefore = i == 7 }, nil)
-	expectVerdict(t, j, VerdictFail)
-	expectInt(t, "unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
+}
 
-	// An unplanned reconnect_attempt is counted, and only the control fails on it.
-	j = judgeAbrupt(t, "u1", 24, func(i int, d *dropCase) { d.attemptBefore = i == 7 }, nil)
+// An unplanned session_closed or reconnect_attempt outside the client's own drop
+// intervals makes the cell INVALID for attribution in every cell (prereg 6.1, 8.2).
+func TestUnplannedEventsInvalidateDropCells(t *testing.T) {
+	for _, tc := range []struct {
+		cell string
+		n    int
+	}{{"u1", 24}, {"u3", 24}} {
+		j := judgeAbrupt(t, tc.cell, tc.n, func(i int, d *dropCase) { d.sessionClosedBefore = i == 7 }, nil)
+		expectVerdict(t, j, VerdictInvalid)
+		expectInt(t, tc.cell+" unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
+		if !hasReason(j, "invalid for attribution") || !hasReason(j, "session_closed") {
+			t.Errorf("%s reasons %v", tc.cell, j.Reasons)
+		}
+		if j.ExitCode() != 3 {
+			t.Errorf("%s exit code %d", tc.cell, j.ExitCode())
+		}
+
+		j = judgeAbrupt(t, tc.cell, tc.n, func(i int, d *dropCase) { d.attemptBefore = i == 7 }, nil)
+		expectVerdict(t, j, VerdictInvalid)
+		expectInt(t, tc.cell+" unplanned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 1)
+		if !hasReason(j, "invalid for attribution") || !hasReason(j, "reconnect_attempt") {
+			t.Errorf("%s reasons %v", tc.cell, j.Reasons)
+		}
+	}
+
+	// INVALID outranks FAIL: a MISS in a cell that cannot be attributed is not a result.
+	j := judgeAbrupt(t, "u1", 24, func(i int, d *dropCase) {
+		d.attemptBefore = i == 7
+		if i == 2 {
+			d.afterX = 50
+		}
+	}, nil)
+	expectVerdict(t, j, VerdictInvalid)
+	expectInt(t, "miss", j.Miss, 1)
+	if !hasReason(j, "MISS 1") {
+		t.Errorf("the MISS must stay in the reasons: %v", j.Reasons)
+	}
+
+	// The same events in U2: a graceful cell, an extra reconnect_attempt of the user.
+	files, lg := gracefulRun(22, nil)
+	var extra evb
+	extra.add(t0, t0.Add(10*time.Second), "reconnect_attempt", obj{"attempt": 1}, true)
+	files[0] = extra.lines[0] + "\n" + files[0]
+	j = judge(t, "u2", files, lg, nil)
+	expectVerdict(t, j, VerdictInvalid)
+	expectInt(t, "u2 unplanned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 1)
+
+	// A reconnect_attempt of the dropped user inside its own drop interval is planned.
+	j = judgeAbrupt(t, "u1", 24, nil, nil)
 	expectVerdict(t, j, VerdictPass)
-	expectInt(t, "unplanned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 1)
+	expectInt(t, "planned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 0)
+}
+
+// A drop whose rejoin never landed is a failed rejoin, never a silent PASS (prereg 8.2,
+// section 9 item 4), whether or not the sample could be built.
+func TestDropWithoutRejoinFails(t *testing.T) {
+	// Abrupt: no rejoin_state and no reconnected event at all, 1 of 24 (4.2% unevaluable).
+	j := judgeAbrupt(t, "u1", 24, func(i int, d *dropCase) { d.noRejoin = i == 23 }, nil)
+	expectVerdict(t, j, VerdictFail)
+	expectInt(t, "rejoins landed", j.RejoinsLanded, 23)
+	expectInt(t, "unevaluable", j.Unevaluable, 1)
+	if len(j.DropsWithoutRejoin) != 1 || !strings.Contains(j.DropsWithoutRejoin[0], user) {
+		t.Errorf("drops without rejoin %v", j.DropsWithoutRejoin)
+	}
+	if !hasReason(j, "1 of 24 attempted drop(s) had no rejoin") || !hasReason(j, "no reconnected event") || !hasReason(j, user) {
+		t.Errorf("reasons %v", j.Reasons)
+	}
+	if j.Samples[23].JoinLanded {
+		t.Error("the last sample has no rejoin")
+	}
+
+	// U3 judges the same way.
+	j = judgeAbrupt(t, "u3", 24, func(i int, d *dropCase) { d.noRejoin = i == 23 }, nil)
+	expectVerdict(t, j, VerdictFail)
+
+	// A rejoin_state without a reconnected event (a rejoin the harness never saw land):
+	// the sample is clean, but the drop is not a landed rejoin.
+	j = judgeAbrupt(t, "u1", 24, func(i int, d *dropCase) { d.noReconnected = i == 4 }, nil)
+	expectVerdict(t, j, VerdictFail)
+	expectInt(t, "rejoins landed", j.RejoinsLanded, 23)
+	if j.Samples[4].JoinLanded || j.Samples[4].Class != ClassCleanPass {
+		t.Errorf("sample %+v", j.Samples[4])
+	}
+	if !hasReason(j, "1 of 24 attempted drop(s) had no rejoin") {
+		t.Errorf("reasons %v", j.Reasons)
+	}
+
+	// More than five drops: the reason names five and counts the rest.
+	j = judgeAbrupt(t, "u1", 24, func(i int, d *dropCase) { d.noReconnected = i < 8 }, nil)
+	expectVerdict(t, j, VerdictFail)
+	expectInt(t, "drops without rejoin", len(j.DropsWithoutRejoin), 8)
+	if !hasReason(j, "and 3 more") {
+		t.Errorf("reasons %v", j.Reasons)
+	}
+
+	// Graceful: the last relaunch never happens.
+	files, lg := gracefulRun(22, nil)
+	j = judge(t, "u2", files[:22], lg, nil)
+	expectVerdict(t, j, VerdictFail)
+	expectInt(t, "rejoins landed", j.RejoinsLanded, 21)
+	if !hasReason(j, "no in_world event of a relaunched process") {
+		t.Errorf("reasons %v", j.Reasons)
+	}
 }
 
 func TestU1WallClockDerivedFromAnchors(t *testing.T) {
@@ -855,6 +955,8 @@ func TestU2WrongKindAndMissingRelaunch(t *testing.T) {
 		t.Errorf("reasons %v", j.UnevaluableReasons)
 	}
 	expectInt(t, "clean_pass", j.CleanPass, 21)
+	expectVerdict(t, j, VerdictFail)
+	expectInt(t, "drops without rejoin", len(j.DropsWithoutRejoin), 1)
 }
 
 func TestU2HPDiffOnReleaseIsAMiss(t *testing.T) {
@@ -903,20 +1005,23 @@ func TestU0Control(t *testing.T) {
 			t.Errorf("header %+v", j)
 		}
 	})
-	t.Run("session_closed fails it", func(t *testing.T) {
+	t.Run("session_closed makes it invalid", func(t *testing.T) {
 		var mid evb
 		mid.add(t0, t0.Add(100*time.Second), "session_closed", obj{"reason": "net"}, true)
 		ev, lg := controlRun(mid.lines, nil)
 		j := judge(t, "u0", []string{ev}, lg, nil)
-		expectVerdict(t, j, VerdictFail)
+		expectVerdict(t, j, VerdictInvalid)
 		expectInt(t, "unplanned session_closed", j.ObserverUnplannedSessionClosed, 1)
 	})
-	t.Run("reconnect_attempt fails it", func(t *testing.T) {
+	t.Run("reconnect_attempt makes it invalid", func(t *testing.T) {
 		var mid evb
 		mid.add(t0, t0.Add(100*time.Second), "reconnect_attempt", obj{"attempt": 1}, true)
 		ev, lg := controlRun(mid.lines, nil)
 		j := judge(t, "u0", []string{ev}, lg, nil)
-		expectVerdict(t, j, VerdictFail)
+		expectVerdict(t, j, VerdictInvalid)
+		if !hasReason(j, "invalid for attribution") || !hasReason(j, "reconnected on its own") || j.ExitCode() != 3 {
+			t.Errorf("reasons %v exit %d", j.Reasons, j.ExitCode())
+		}
 		expectInt(t, "unplanned reconnect_attempt", j.ObserverUnplannedReconnectAttempt, 1)
 	})
 	t.Run("a hold_state line in the run window fails it", func(t *testing.T) {

@@ -154,7 +154,9 @@ func TestRun(t *testing.T) {
 		}
 		// A second, quiet player of another user in its own file.
 		other := filepath.Join(dir, "events-b.jsonl")
-		os.WriteFile(other, []byte(event(t0, "in_world", map[string]any{"user_id": "u-2"})+"\n"), 0o644)
+		if err := os.WriteFile(other, []byte(event(t0, "in_world", map[string]any{"user_id": "u-2"})+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"-cell", "u1", "-log", gzipFile(log), "-events", gzipFile(events), "-events", other}, &stdout, &stderr)
 		if code != 0 {
