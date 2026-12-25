@@ -1612,7 +1612,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual((kv["unused_images_removed"], kv["unused_images_kept_newest"],
                           kv["unused_images_kept_young"]), ("0", "0", "0"))
         self.assertFalse([a for a in self.docker_args() if a.startswith("image inspect")])
-        self.assertEqual(kv["est_images"], "0.0G")
+        self.assertEqual(kv["est_images"], "0.0M")
 
     def test_a_failed_container_lookup_removes_no_unused_image_and_exits_three_in_apply(self):
         self.add_image(self.OTHER, "v1", 1, 40)
@@ -1709,8 +1709,8 @@ class DiskHygieneTests(unittest.TestCase):
         self.add_size(3, 1 * self.GIB)
         self.add_size(10, self.GIB // 2)
         (self.fake / "buildx_du_filter.txt").write_text(
-            "ID RECLAIMABLE SIZE LAST ACCESSED\naaaaaaaaaa true 1.2GB 4 days ago\n"
-            "bbbbbbbbbb* true 2GB 6 days ago\ncccccccccc false 5GB 1 hour ago\n",
+            "ID RECLAIMABLE SIZE LAST ACCESSED\naaaaaaaaaa true 1.2GB* 4 days ago\n"
+            "bbbbbbbbbb* true 2GB* 6 days ago\ncccccccccc false 5GB 1 hour ago\n",
             encoding="utf-8", newline="\n")
         (self.fake / "journal_usage.txt").write_text(
             "Archived and active journals take up 1.5G in the file system.\n", encoding="utf-8", newline="\n")
@@ -1721,7 +1721,7 @@ class DiskHygieneTests(unittest.TestCase):
     # images 3 GiB + 0.5 GiB = 3758096384; build cache 3.2 GB = 3200000000; journal 1.5 GiB - 200 MiB
     # = 1610612736 - 209715200 = 1400897536; logs 5000; runners 0. Total 8358998920 bytes = 7.78 GiB.
     WOULD_FREE = ("disk-hygiene: dry run would free about 7.8G (images 3.5G, build cache 3.0G, "
-                  "journal 1.3G, container logs 0.0G, runner dirs 0.0G; images is an upper bound, "
+                  "journal 1.3G, container logs 0.0M, runner dirs 0.0M; images is an upper bound, "
                   "shared layers)")
 
     def test_the_dry_run_prints_the_exact_would_free_line_before_the_summary(self):
@@ -1734,7 +1734,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(lines[-1].startswith("disk-hygiene: mode=dry-run "))
         self.assertEqual((kv["est_free_total"], kv["est_images"], kv["est_build_cache"], kv["est_journal"],
                           kv["est_container_logs"], kv["est_runner"]),
-                         ("7.8G", "3.5G", "3.0G", "1.3G", "0.0G", "0.0G"))
+                         ("7.8G", "3.5G", "3.0G", "1.3G", "0.0M", "0.0M"))
         self.assertEqual(kv["unused_images_would_remove"], "2")
         self.assertEqual(kv["images_would_remove"], "1")
         self.assertEqual(self.mutating(), [])
@@ -1770,10 +1770,10 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(kv["est_free_total"], "4.3G")
 
     def test_the_journal_estimate_never_goes_below_zero_and_is_unknown_for_odd_output(self):
-        for text, expected in (("Archived and active journals take up 100.0M in the file system.\n", "0.0G"),
-                               ("Archived and active journals take up 200.0M in the file system.\n", "0.0G"),
+        for text, expected in (("Archived and active journals take up 100.0M in the file system.\n", "0.0M"),
+                               ("Archived and active journals take up 200.0M in the file system.\n", "0.0M"),
                                ("Archived and active journals take up 2.0G in the file system.\n", "1.8G"),
-                               ("Archived and active journals take up 0B in the file system.\n", "0.0G"),
+                               ("Archived and active journals take up 0B in the file system.\n", "0.0M"),
                                ("no usable number here\n", "?"), ("", "?")):
             with self.subTest(text=text):
                 (self.fake / "journal_usage.txt").write_text(text, encoding="utf-8", newline="\n")
@@ -1792,14 +1792,15 @@ class DiskHygieneTests(unittest.TestCase):
         (self.fake / "buildx_du.txt").write_text("nothing useful\n", encoding="utf-8", newline="\n")
         proc = self.run_script()
         _, kv = self.ok(proc)
-        self.assertEqual((kv["est_build_cache"], kv["est_free_total"]), ("?", "0.0G"))
+        self.assertEqual((kv["est_build_cache"], kv["est_free_total"]), ("?", "0.0M"))
 
     HEADER = "ID RECLAIMABLE SIZE LAST ACCESSED\n"
 
     def test_the_build_cache_estimate_reads_docker_decimal_units(self):
         for size, expected in (("3.2GB", "3.0G"), ("1.5TB", "1397.0G"), ("2000000kB", "1.9G"),
-                               ("2000000KB", "1.9G"), ("5000MB", "4.7G"), ("0B", "0.0G"),
-                               ("1.5GiB", "?"), ("lots", "?")):
+                               ("2000000KB", "1.9G"), ("5000MB", "4.7G"), ("0B", "0.0M"), ("5MB", "4.8M"),
+                               ("1.5PB", "1396983.9G"), ("1.2GB*", "1.1G"), ("1.5GiB", "?"), ("1.5GiB*", "?"),
+                               ("1GB**", "?"), ("*", "?"), ("lots", "?")):
             with self.subTest(size=size):
                 (self.fake / "buildx_du_filter.txt").write_text(
                     f"{self.HEADER}aaaaaaaaaa true {size} 4 days ago\n", encoding="utf-8", newline="\n")
@@ -1810,13 +1811,21 @@ class DiskHygieneTests(unittest.TestCase):
         # What real buildx prints with a filter: header and rows, no Reclaimable/Total lines.
         for rows, expected in (
                 ("a true 1GB 1 day ago\nb* true 500MB 2 days ago\nc false 9GB 1 hour ago\n", "1.4G"),
-                ("a false 9GB 1 hour ago\n", "0.0G"),
-                ("", "0.0G"),
+                ("a false 9GB 1 hour ago\n", "0.0M"),
+                ("", "0.0M"),
                 ("a true 1GB 1 day ago\n\nb true 1GB 2 days ago\n", "1.9G"),
                 ("a true 1GB 1 day ago\nb true\n", "?"),
                 ("a true 1GB 1 day ago\nb maybe 1GB 2 days ago\n", "?"),
                 ("a true 1GB 1 day ago\nb true 1.5GiB 2 days ago\n", "?"),
-                ("a true 1GB 1 day ago\r\nb true 1GB 2 days ago\r\n", "1.9G")):
+                ("a true 1GB 1 day ago\r\nb true 1GB 2 days ago\r\n", "1.9G"),
+                # Shared records carry "*" on SIZE (ID may too): counted in full, not rejected.
+                ("a true 1.2GB* 4 days ago\nb* true 2GB* 6 days ago\nc false 5GB* 1 hour ago\n", "3.0G"),
+                ("a true 5MB* 1 day ago\n", "4.8M"),
+                ("a true 1GB** 1 day ago\n", "?"),
+                # LAST ACCESSED may be empty or several words; extra columns are ignored.
+                ("a true 1GB\nb true 1GB 3 weeks ago extra column\n", "1.9G"),
+                # Summary-style lines after the header are skipped, never summed.
+                ("a true 1GB 1 day ago\nShared: 1GB\nPrivate: 2GB\nReclaimable: 3GB\nTotal: 3GB\n", "953.7M")):
             with self.subTest(rows=rows):
                 (self.fake / "buildx_du_filter.txt").write_text(
                     self.HEADER + rows, encoding="utf-8", newline="\n")
@@ -1834,7 +1843,7 @@ class DiskHygieneTests(unittest.TestCase):
         (self.fake / "buildx_du.txt").write_text(
             self.HEADER + "a true 1GB 1 day ago\nReclaimable: 9GB\nTotal: 9GB\n", encoding="utf-8", newline="\n")
         _, kv = self.ok(self.run_script())
-        self.assertEqual(kv["est_build_cache"], "0.9G")
+        self.assertEqual(kv["est_build_cache"], "953.7M")
 
     def test_the_build_cache_estimate_uses_the_prune_age(self):
         self.ok(self.run_script(env={"DISK_HYGIENE_BUILD_CACHE_AGE": "48h"}))
@@ -1853,7 +1862,7 @@ class DiskHygieneTests(unittest.TestCase):
         proc = self.run_script(env={"DISK_HYGIENE_CONTAINER_LOG_MAX": "1K"})
         _, kv = self.ok(proc)
         self.assertEqual((kv["runner_entries_would_remove"], kv["est_runner"]), ("2", "2.0G"))
-        self.assertEqual((kv["container_logs_over_cap"], kv["est_container_logs"]), ("1", "0.0G"))
+        self.assertEqual((kv["container_logs_over_cap"], kv["est_container_logs"]), ("1", "0.0M"))
         du_calls = [c[1] for c in self.calls() if c[0] == "du"]
         self.assertEqual(len(du_calls), 2)
         self.assertTrue(all(c.startswith("-sb --one-file-system -- ") for c in du_calls), du_calls)

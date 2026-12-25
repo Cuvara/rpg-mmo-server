@@ -192,10 +192,15 @@ human_bytes() {
   awk -v b="$1" 'BEGIN { printf "%.1fG", b / 1073741824 }'
 }
 
-# An estimate as text: human_bytes for an integer, '?' otherwise.
+# An estimate as text: '?' unless an integer. Below 1 GiB it is M with one decimal (4.8M) so a
+# small estimate does not read 0.0G; 1 GiB and up is G with one decimal (human_bytes).
 est_str() {
   if [[ $1 =~ ^[0-9]+$ ]]; then
-    human_bytes "$1"
+    if (($1 < 1073741824)); then
+      awk -v b="$1" 'BEGIN { printf "%.1fM", b / 1048576 }'
+    else
+      human_bytes "$1"
+    fi
   else
     printf '?'
   fi
@@ -366,10 +371,15 @@ build_cache_records=$(count_cache_records)
 # Never fatal: whatever cannot be read stays '?' and is left out of the total.
 # Build cache the system daemon would prune by age: the sum of the SIZE of every record of
 # `buildx du --filter until=<age>` whose RECLAIMABLE column is true (docker decimal units:
-# B kB KB MB GB TB). buildx prints no Reclaimable/Total summary when a filter is set, so the
-# rows are summed. Header ("ID RECLAIMABLE SIZE LAST ACCESSED") then one record per row, ID
-# possibly followed by "*". A missing header or a row that cannot be parsed leaves it '?'.
-# The --max-used-space cap and docker-container builders are not part of it.
+# B kB KB MB GB TB PB EB ZB YB, go-units HumanSize). buildx prints no Reclaimable/Total summary
+# when a filter is set, so the rows are summed. Table format (buildx commands/diskusage.go):
+# header "ID RECLAIMABLE SIZE LAST ACCESSED", then one row per record: ID (with a trailing "*"
+# when mutable), true/false, SIZE (with a trailing "*" when the record is shared) and a
+# LAST ACCESSED text of several words ("4 days ago") or empty. Fields from the fourth on are
+# ignored. A shared record is counted in full, so like the image part this is an upper bound.
+# A Shared:/Private:/Reclaimable:/Total: line after the header is skipped. A missing header or a
+# row that cannot be parsed leaves it '?'. The --max-used-space cap and docker-container
+# builders are not part of it.
 estimate_build_cache() {
   local out sum
   out=$("$DOCKER" buildx du --filter "until=$BUILD_CACHE_AGE" 2>/dev/null) || return 0
@@ -377,15 +387,17 @@ estimate_build_cache() {
     { sub(/\r$/, "") }
     NR == 1 { if ($1 != "ID") bad = 1; next }
     NF == 0 { next }
+    $1 ~ /^(Reclaimable|Total|Shared|Private):$/ { next }
     NF < 3 || ($2 != "true" && $2 != "false") { bad = 1; next }
     $2 == "false" { next }
-    $3 !~ /^[0-9]+(\.[0-9]+)?[kKMGT]?B$/ { bad = 1; next }
     {
       s = $3
+      sub(/\*$/, "", s)
+      if (s !~ /^[0-9]+(\.[0-9]+)?[kKMGTPEZY]?B$/) { bad = 1; next }
       sub(/B$/, "", s)
       u = substr(s, length(s), 1)
       e = 0
-      if (u ~ /[kKMGT]/) { sub(/[kKMGT]$/, "", s); e = index("KMGT", toupper(u)) }
+      if (u ~ /[kKMGTPEZY]/) { sub(/[kKMGTPEZY]$/, "", s); e = index("KMGTPEZY", toupper(u)) }
       m = 1
       for (i = 0; i < e; i++) m *= 1000
       total += s * m

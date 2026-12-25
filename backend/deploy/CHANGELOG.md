@@ -17,7 +17,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Disk hygiene build-cache estimate (s23 p6, review fix). `est_build_cache` is now the sum of the sizes of the
   reclaimable records of `docker buildx du --filter until=<age>`; buildx prints no `Reclaimable:`/`Total:` summary
   when a filter is set, so the earlier read of that line always gave `?` on a real host. A missing header or an
-  unparsable row still gives `?`. The runbook states that the build-cache part ignores the `BUILD_CACHE_MAX` cap, and
+  unparsable row still gives `?`. Real buildx marks a shared record with a trailing `*` on SIZE (`1.2GB*`): the
+  `*` is stripped and the record counted in full (upper bound, like images), and the go-units sizes up to `YB` are
+  read. `est_*` sizes below 1 GiB print in M with one decimal (`4.8M`) instead of `0.0G`. The runbook states that the build-cache part ignores the `BUILD_CACHE_MAX` cap, and
   that `unused_images_removed` counts (repository, ID) pairs, so an ID that keeps a tag elsewhere is only untagged.
 - Tenant tree unification (s23 p6, drill findings F3, F1, F4). The runner tree (control plane, `/srv/hosting-tenants`
   by default) and the operator tree now share one host variable, `TENANT_PLATFORM_DIR` (absolute path of the runner

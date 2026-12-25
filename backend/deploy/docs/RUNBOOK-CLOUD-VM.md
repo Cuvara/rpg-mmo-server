@@ -1017,20 +1017,23 @@ The unused-image step adds, after those: `unused_images_removed` (in dry run
 `unused_images_would_remove`), `unused_images_kept_in_use`, `unused_images_kept_newest`,
 `unused_images_kept_young`, `unused_images_kept_excluded` and `unused_images_rm_failed`.
 The estimate keys follow: `est_free_total`, `est_images`, `est_build_cache`, `est_journal`,
-`est_container_logs` and `est_runner`. Each is a size such as `1.2G`, or `?` when it could
+`est_container_logs` and `est_runner`. Each is a size such as `1.2G` (`4.8M` below 1 GiB, so a small
+estimate does not read `0.0G`), or `?` when it could
 not be read (an unknown part is left out of `est_free_total`; an estimate never fails the
 run). Both modes compute them before deleting anything.
 
 **Dry run: how much would it free.** A dry run prints one extra line before the summary:
 
 ```
-disk-hygiene: dry run would free about 4.1G (images 2.3G, build cache 1.0G, journal 0.2G, container logs 0.4G, runner dirs 0.2G; images is an upper bound, shared layers)
+disk-hygiene: dry run would free about 4.1G (images 2.3G, build cache 1.0G, journal 0.2G, container logs 4.8M, runner dirs 0.2G; images is an upper bound, shared layers)
 ```
 
 Read `images` as an upper bound: each image is counted at its full size, so layers shared
 with an image that stays are counted too, and the real gain is lower. The build cache part is
 the sum of the sizes of the reclaimable records of `docker buildx du --filter until=<age>`
-(`BUILD_CACHE_AGE`; buildx prints no total when a filter is set, so the rows are summed). It
+(`BUILD_CACHE_AGE`; buildx prints no total when a filter is set, so the rows are summed). A
+shared record shows its size with a trailing `*` (for example `1.2GB*`); the `*` is ignored and
+the record is counted in full, so like `images` the build cache part is an upper bound. It
 covers the system builder's age-based prune only: the `BUILD_CACHE_MAX` cap and
 `docker-container` builders may free more, and records that share layers with images are
 counted in both parts. The other parts are read from the daemon (`journalctl --disk-usage`
