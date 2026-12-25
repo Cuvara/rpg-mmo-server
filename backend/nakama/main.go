@@ -142,6 +142,7 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 		{econ.RPCDeliveryAck, admin.DeliveryAckRPC},
 		{econ.RPCLedgerList, admin.LedgerListRPC},
 		{econ.RPCPurchaseList, admin.PurchaseListRPC},
+		{econ.RPCPlayerSearch, admin.PlayerSearchRPC},
 		{econ.RPCPurchaseValidate, purchase.ValidateRPC},
 	}
 	for _, r := range economyV1RPCs {
