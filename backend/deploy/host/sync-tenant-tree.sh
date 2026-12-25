@@ -10,17 +10,31 @@
 #
 # Usage (run as root on the host, via sudo):
 #   sync-tenant-tree.sh --archive <file|-> --commit <40-hex sha> [--target <dir>]
-#                       [--owner <user>] [--create-identity] [--hold-ok] [--apply]
+#                       [--owner <user>] [--create-identity] [--hold-ok] [--no-recreate] [--apply]
 #   --archive <file|->  tar from `git archive --format=tar <sha>` of the repository; `-` is stdin
 #   --commit <sha>      the 40-hex commit the archive was made from; recorded in <target>/COMMIT
 #   --target <dir>      deployed tree, absolute and existing (default /srv/hosting-tenants)
 #   --owner <user>      owner of the written files and of the secrets identity (default hp-deploy)
 #   --create-identity   with --apply: create a missing age identity as the owner
 #   --hold-ok           the operator holds the deploy hold: do not refuse because of it
+#   --no-recreate       do not recreate running tenants after an overlay change; print
+#                       `recreate-needed <id>` lines and the exact command instead
 #   --apply             write the tree (default is a dry run: plan and prerequisite report only)
 #
+# Tenant recreate: tenant containers bind-mount tenant/tenant-secret-entrypoint.sh and are
+# configured by docker-compose.yml plus tenant/compose.*.yml. A running tenant keeps the config
+# it was created with, so after a refresh that changes any of those files it breaks on its next
+# stop/start. The script hashes those files in the target before and after --apply (a dry run
+# compares the target with the archive). When they changed, each RUNNING tenant (tenant.sh
+# list, then a docker compose-project label check) is recreated, one after the other, with
+# `tenant/tenant.sh start <id> --apply` as --owner from <target>/backend/deploy, and one line
+# `recreate <id>: ok|failed` is printed. Unchanged files recreate nothing. A dry run prints the
+# tenants it would recreate. Recreate is skipped, with `recreate-needed` lines, when a
+# prerequisite is still missing after --apply. Never run it inside a measurement window: take
+# a deploy hold first (RUNBOOK-CLOUD-VM section 15).
+#
 # Exit codes: 0 ok, 2 usage, 3 refused (state lock or deploy hold), 4 prerequisite missing
-# after apply, 1 other.
+# after apply, 5 at least one tenant recreate failed (the rest were still tried), 1 other.
 set -euo pipefail
 
 usage() {
@@ -46,6 +60,7 @@ target="/srv/hosting-tenants"
 owner="hp-deploy"
 create_identity=0
 hold_ok=0
+no_recreate=0
 apply=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -71,6 +86,7 @@ while [ $# -gt 0 ]; do
       ;;
     --create-identity) create_identity=1 ;;
     --hold-ok) hold_ok=1 ;;
+    --no-recreate) no_recreate=1 ;;
     --apply) apply=1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die_usage "unknown argument: $1" ;;
@@ -229,6 +245,46 @@ fi
 read -r -a age_cmd <<< "${TENANT_AGE_CMD:-age}"
 read -r -a keygen_cmd <<< "${TENANT_AGE_KEYGEN_CMD:-age-keygen}"
 
+# --- overlay files that configure a running tenant --------------------------------------
+# A running tenant keeps the compose config and the bind-mounted entrypoint it was created
+# with, so a change to any of these files needs a recreate (tenant.sh start <id> --apply).
+OVERLAY_RE='^backend/deploy/(docker-compose\.yml|tenant/compose\.[^/]+\.yml|tenant/tenant-secret-entrypoint\.sh)$'
+deploy_dir=$target/backend/deploy
+
+# The overlay-relevant paths: those in the archive plus those already in the target.
+overlay_paths() {
+  {
+    grep -E -- "$OVERLAY_RE" "$WORK/members" || true
+    local f
+    for f in "$target"/backend/deploy/docker-compose.yml "$target"/backend/deploy/tenant/compose.*.yml \
+        "$target"/backend/deploy/tenant/tenant-secret-entrypoint.sh; do
+      if [ -f "$f" ]; then printf '%s\n' "${f#"$target"/}"; fi
+    done
+  } | sort -u
+}
+
+hash_stream() { sha256sum | cut -d' ' -f1; }
+
+# overlay_hashes <target|archive>: "<path> <sha256|absent>" per overlay path. `archive` reads a
+# member from the archive when it has one and falls back to the target file (a dry run's
+# "after" state: what --apply would leave behind).
+overlay_hashes() {
+  local mode=$1 p raw
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    if [ "$mode" = archive ] && grep -qx -- "$p" "$WORK/members"; then
+      raw=$(grep -x -e "$p" -e "./$p" "$WORK/members.raw" | head -n 1)
+      printf '%s %s\n' "$p" "$(tar -xOf "$archive" -- "$raw" | hash_stream)"
+    elif [ -f "$target/$p" ]; then
+      printf '%s %s\n' "$p" "$(hash_stream < "$target/$p")"
+    else
+      printf '%s absent\n' "$p"
+    fi
+  done < <(overlay_paths)
+}
+
+overlay_hashes target > "$WORK/overlay.before"
+
 # --- apply ------------------------------------------------------------------------------
 if [ "$apply" -eq 1 ]; then
   # Refuse before anything is written: COMMIT is replaced by a rename at the end.
@@ -262,6 +318,19 @@ if [ "$apply" -eq 1 ]; then
   mv -f -T -- "$commit_dir/COMMIT" "$target/COMMIT"
   rmdir -- "$commit_dir"
   echo "sync-tenant-tree: commit $commit applied to $target"
+fi
+
+# --- overlay change (apply: target after the write; dry run: what apply would write) -----
+if [ "$apply" -eq 1 ]; then
+  overlay_hashes target > "$WORK/overlay.after"
+else
+  overlay_hashes archive > "$WORK/overlay.after"
+fi
+overlay_changed_paths=$(comm -3 <(sort "$WORK/overlay.before") <(sort "$WORK/overlay.after") | awk '{print $1}' | sort -u)
+if [ -n "$overlay_changed_paths" ]; then
+  echo "overlay: changed: $(printf '%s' "$overlay_changed_paths" | tr '\n' ' ' | sed 's/ $//')"
+else
+  echo "overlay: compose files and tenant entrypoint unchanged, no tenant recreate needed"
 fi
 
 # --- identity (apply only) --------------------------------------------------------------
@@ -410,9 +479,101 @@ else
   prereq smoketest missing "install go, or set TENANT_SMOKETEST_BIN to a prebuilt smoketest binary in the runner environment"
 fi
 
+# --- recreate running tenants after an overlay change -----------------------------------
+# Runs after the prerequisite report: a recreate needs the identity, docker and the runtime
+# dir, so with a prerequisite missing it is skipped (the commands are printed) and exit 4 wins.
+# A later run sees no hash change, so a skipped or failed recreate is never retried by the
+# script: use the printed command.
+tenant_env=()
+[ -z "${TENANT_RUNTIME_DIR:-}" ] || tenant_env=(env "TENANT_RUNTIME_DIR=$TENANT_RUNTIME_DIR")
+
+# run_in_deploy <command...>: as the owner, from <target>/backend/deploy.
+run_in_deploy() {
+  as_owner "${tenant_env[@]}" bash -c 'cd -- "$1" && shift && exec "$@"' _ "$deploy_dir" "$@"
+}
+
+recreate_cmd() { # recreate_cmd <id>: the exact command, for the operator
+  printf 'cd %q && sudo -u %q%s bash tenant/tenant.sh start %q --apply' "$deploy_dir" "$owner" \
+    "${TENANT_RUNTIME_DIR:+ TENANT_RUNTIME_DIR=$(printf '%q' "$TENANT_RUNTIME_DIR")}" "$1"
+}
+
+# Sets running_tenants (ids) and inspect_failed (ids or "*" when the list itself failed).
+find_running_tenants() {
+  local listing id project rest out
+  running_tenants=()
+  inspect_failed=()
+  [ -f "$tenant_dir/tenant.sh" ] || return 0
+  if ! listing=$(run_in_deploy bash tenant/tenant.sh list 2>"$WORK/list.err"); then
+    echo "sync-tenant-tree: cannot list tenants: $(head -n 1 "$WORK/list.err")" >&2
+    inspect_failed+=("*")
+    return 0
+  fi
+  while IFS=$'\t' read -r id project rest || [ -n "$id" ]; do
+    id=${id%$'\r'}
+    [ -n "$id" ] && [ "$id" != TENANT ] || continue
+    [[ $id =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ ]] || continue
+    [ -n "$project" ] || continue
+    # A tenant is running when a container with its compose-project label is running.
+    if ! out=$(as_owner docker ps -q --filter "label=com.docker.compose.project=$project" 2>/dev/null); then
+      inspect_failed+=("$id")
+    elif [ -n "$out" ]; then
+      running_tenants+=("$id")
+    fi
+  done <<< "$listing"
+}
+
+recreate_failed=0
+if [ -n "$overlay_changed_paths" ]; then
+  find_running_tenants
+  if [ "${#inspect_failed[@]}" -gt 0 ]; then
+    for id in "${inspect_failed[@]}"; do
+      if [ "$id" = "*" ]; then
+        echo "recreate: failed (cannot list tenants; recreate each running tenant by hand: $(recreate_cmd '<id>'))" >&2
+      else
+        echo "recreate $id: failed (cannot inspect its containers; check docker as $owner)" >&2
+      fi
+    done
+    recreate_failed=1
+  fi
+  if [ "${#running_tenants[@]}" -eq 0 ]; then
+    echo "recreate: no running tenant to recreate"
+  elif [ "$apply" -ne 1 ]; then
+    for id in "${running_tenants[@]}"; do
+      if [ "$no_recreate" -eq 1 ]; then
+        echo "plan: recreate-needed $id (--no-recreate)"
+      else
+        echo "plan: would recreate $id"
+      fi
+    done
+    # A dry run recreates nothing, so it never fails on recreate.
+    recreate_failed=0
+  elif [ "$no_recreate" -eq 1 ] || [ "$missing" -gt 0 ]; then
+    if [ "$no_recreate" -ne 1 ]; then
+      echo "recreate: skipped, $missing prerequisite(s) missing; recreate after fixing them" >&2
+    fi
+    for id in "${running_tenants[@]}"; do
+      echo "recreate-needed $id"
+      echo "recreate-needed command: $(recreate_cmd "$id")"
+    done
+  else
+    for id in "${running_tenants[@]}"; do
+      if run_in_deploy bash tenant/tenant.sh start "$id" --apply; then
+        echo "recreate $id: ok"
+      else
+        echo "recreate $id: failed (retry: $(recreate_cmd "$id"))" >&2
+        recreate_failed=1
+      fi
+    done
+  fi
+fi
+
 if [ "$apply" -eq 1 ] && [ "$missing" -gt 0 ]; then
   echo "sync-tenant-tree: $missing prerequisite(s) missing after apply" >&2
   exit 4
+fi
+if [ "$apply" -eq 1 ] && [ "$recreate_failed" -eq 1 ]; then
+  echo "sync-tenant-tree: at least one tenant recreate failed" >&2
+  exit 5
 fi
 if [ "$apply" -ne 1 ]; then
   echo "sync-tenant-tree: dry run, nothing changed (add --apply to write)"
