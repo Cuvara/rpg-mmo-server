@@ -1,4 +1,4 @@
-PASS: PR_URL_PENDING, CI CI_STATE_PENDING
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/663, CI green (15 of 15 checks pass)
 
 # Run report - s18-release-prep / server (integration)
 
@@ -18,7 +18,7 @@ Tree: C:/Workspaces/UnityIndie/chore-release-s18-release-prep-int-server
 |---|---|---|---|
 | fast | runner/canonical-checkout-guard | PASS | `run-checks.py --repo server --paths backend/docs/PACKAGE-COMPATIBILITY.md --tier fast`: Summary PASS 1 (evidence run server-20261225T120833-23776-005d4165) |
 | - | markdown only | PASS | `git diff --name-only bc849eac..HEAD` lists 1 file: `backend/docs/PACKAGE-COMPATIBILITY.md` |
-| external | CI green | NOT_RUN (pending PR) | Read from `gh pr checks` after push, recorded in the integrator report |
+| external | CI green | PASS | `gh pr checks 663`: 15 of 15 pass (see CI) |
 
 ## Regressions
 - none run - the change is one markdown file; no code, build or test inputs changed.
@@ -44,16 +44,34 @@ Command: `factory-pipeline.py gate s18-release-prep.plan.json`   Result: READY (
 - Commands the gate printed (server): `git push -u origin chore/release/s18-release-prep`, `gh pr create --base develop --head chore/release/s18-release-prep --title 'Release prep: Netcode v0.57.1, unity-build-workflows v7.1.0, stale package compatibility docs'`, `gh pr checks <pr> --watch`
 
 ## PR
-- URL: PR_URL_PENDING
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/663
 - Title: Release prep: Netcode v0.57.1, unity-build-workflows v7.1.0, stale package compatibility docs
 - Base: develop   Head: chore/release/s18-release-prep
 
 ## CI
 Command: `gh pr checks <pr> --watch`
 
-CI_TABLE_PENDING
+| Check | State | Link |
+|---|---|---|
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159954288133 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159954288087 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159952525044 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976860/job/159941994887 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951878862 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737977009/job/159946556797 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737977009/job/159941995308 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951897669 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951907078 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951842376 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951845193 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951844236 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951892357 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951907439 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51737976996/job/159951844887 |
 
-Final state: CI_STATE_PENDING
+Run 51737976996 attempt 1: `Test gateway` was cancelled by the owner during checkout (no test ran); attempt 2 passed every job above.
+
+Final state: green (15 pass, 0 fail, 0 skipped)
 
 ## Cost
 - Sessions: 4 for the server leg (srv-pkg-compat task lead, its review session, its QA session, integrator: first pass at 05:09Z blocked on the plan gate, this resume pass)
