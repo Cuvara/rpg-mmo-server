@@ -1,0 +1,15 @@
+rpgt-bklaunch-gameserver
+rpgt-bklaunch-gateway
+rpgt-bklaunch-nakama
+rpgt-bklaunch-postgres
+rpgt-bklaunch-postgres-game
+rpgt-bklaunch-redis
+started_utc=2026-12-25T06:20:06Z
+
+rpgt-bklaunch-gameserver restarting Restarting (1) 3 seconds ago
+rpg-t-bklaunch-postgres-game-roles-1 exited Exited (0) 2 days ago
+rpgt-bklaunch-gateway running Up 9 seconds
+rpgt-bklaunch-nakama restarting Restarting (1) 2 seconds ago
+rpgt-bklaunch-postgres running Up 8 seconds (healthy)
+rpgt-bklaunch-postgres-game running Up 7 seconds (healthy)
+rpgt-bklaunch-redis running Up 7 seconds (healthy)

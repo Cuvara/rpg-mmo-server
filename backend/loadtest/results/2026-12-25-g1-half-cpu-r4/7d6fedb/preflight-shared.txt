@@ -1,0 +1,61 @@
+<redacted>
+---
+udp-9600=free
+tcp-9601=free
+tcp-19601=free
+g1hc4-gs=absent
+session-dir=absent
+--- docker ps -a
+rpg-gateway Up About a minute About a minute ago
+rpg-gameserver-map02 Up About a minute About a minute ago
+rpg-gameserver Up About a minute About a minute ago
+rpg-tc-gateway Up 2 minutes 2 minutes ago
+rpg-tc-gameserver Up 2 minutes 2 minutes ago
+hp-control-plane-control-plane-1 Up 3 hours 3 hours ago
+rpg-lgtm Up 3 hours (healthy) 3 hours ago
+rpg-nakama Up 11 hours (healthy) 11 hours ago
+rpg-tc-nakama Up 11 hours (healthy) 11 hours ago
+rpg-node-exporter Up 16 hours 16 hours ago
+studio-hub-site-1 Up 2 days (healthy) 2 days ago
+studio-hub-console-1 Up 2 days (healthy) 2 days ago
+studio-hub-api-1 Up 45 hours (healthy) 2 days ago
+studio-hub-migrate-1 Exited (0) 2 days ago 2 days ago
+rpg-tenant-scrape Up 2 days 2 days ago
+rpgt-bklaunch-gameserver Up 2 days 2 days ago
+rpg-t-bklaunch-postgres-game-roles-1 Exited (0) 2 days ago 2 days ago
+rpgt-bklaunch-gateway Up 2 days 2 days ago
+rpgt-bklaunch-nakama Up 2 days (healthy) 2 days ago
+rpgt-bklaunch-postgres Up 2 days (healthy) 2 days ago
+rpgt-bklaunch-postgres-game Up 2 days (healthy) 2 days ago
+rpgt-bklaunch-redis Up 2 days (healthy) 2 days ago
+rpg-tenant-watch Up 22 hours 2 days ago
+hp-control-plane-db-1 Up 4 days (healthy) 4 days ago
+rpg-status-page Up 8 days (healthy) 8 days ago
+rpg-postgres-game Up 10 days (healthy) 10 days ago
+rpg-postgres Up 10 days (healthy) 10 days ago
+rpg-redis Up 10 days (healthy) 10 days ago
+rpg-tc-postgres-game Up 10 days (healthy) 10 days ago
+rpg-tc-postgres Up 10 days (healthy) 10 days ago
+rpg-tc-redis Up 10 days (healthy) 10 days ago
+rpg-alertmanager Up 2 weeks 2 weeks ago
+rpg-mmo-test-cloud-postgres-game-roles-1 Exited (0) 2 minutes ago 2 weeks ago
+rpg-alloy Up 2 weeks 2 weeks ago
+rpg-docker-proxy Up 2 weeks 2 weeks ago
+rpg-postgres-exporter-meta Up 2 weeks 2 weeks ago
+rpg-postgres-exporter-game Up 10 days 2 weeks ago
+rpg-redis-exporter Up 2 weeks 2 weeks ago
+studio-hub-proxy-1 Up 2 weeks 2 weeks ago
+studio-hub-db-1 Up 2 weeks (healthy) 2 weeks ago
+rpg-mmo-meta-postgres-game-roles-1 Exited (0) About a minute ago 2 weeks ago
+--- load
+6.39 5.92 4.72 2/2079 1854149
+ 05:20:33 up 17 days,  1:21,  2 users,  load average: 6.39, 5.92, 4.72
+/dev/root        48G   41G  7.0G  86% /
+--- runners
+unit=actions.runner.Cuvara.runner-1.service active=active paused_marker=no
+unit=actions.runner.Cuvara.runner-2.service active=inactive paused_marker=no
+runner_worker_processes=1
+load=6.39 5.92 4.72
+--- image
+stack_id=sha256:9c718f3d6b2a2c89d2cdc8fa292d27a1026e7297a80a041ab01a040df9bbb5f4 stack_revision=b348d6aa3ca4751514b83439d9dcf9a0ae5ce140 created=2026-12-25T00:32:53.612507059Z repodigests=["rpg-mmo/gameserver-dotnet@sha256:9c718f3d6b2a2c89d2cdc8fa292d27a1026e7297a80a041ab01a040df9bbb5f4"]
+stack_nanocpus=1000000000 stack_memory=268435456

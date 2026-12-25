@@ -1,0 +1,2 @@
+stack_id=sha256:9c718f3d6b2a2c89d2cdc8fa292d27a1026e7297a80a041ab01a040df9bbb5f4 stack_revision=b348d6aa3ca4751514b83439d9dcf9a0ae5ce140 created=2026-12-25T00:32:53.612507059Z repodigests=["rpg-mmo/gameserver-dotnet@sha256:9c718f3d6b2a2c89d2cdc8fa292d27a1026e7297a80a041ab01a040df9bbb5f4"]
+stack_nanocpus=1000000000 stack_memory=268435456

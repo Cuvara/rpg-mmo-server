@@ -1,0 +1,5 @@
+observed_utc=2026-12-25T06:14:36Z
+unit=actions.runner.Cuvara.runner-1.service active=active paused_marker=no
+unit=actions.runner.Cuvara.runner-2.service active=inactive paused_marker=no
+runner_worker_processes=1
+load=0.44 0.69 1.10
