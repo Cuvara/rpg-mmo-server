@@ -113,7 +113,7 @@ default) and the Docker image layers.
 
 **The cloud test VM does not meet this rule.** On 2026-12-25 (2 vCPU, 7776 MiB RAM) the limits of the containers
 already running summed to 13376 MiB before the test tenant, and the test tenant added 2688 MiB (F13). Current use
-was low, and the owner's run lead approved the drill on that overcommit. Row 1.1 of the drill record is FAIL for
+was low, and the run lead approved the drill on that overcommit. Row 1.1 of the drill record is FAIL for
 that reason. For a customer host the rule stands: record the sum, and if it exceeds RAM the owner accepts the
 overcommit in writing or the answer is another host. The test VM is not a model for a customer host.
 
@@ -178,8 +178,8 @@ curl -fsS 'http://127.0.0.1:9093/api/v2/alerts?active=true&silenced=false&inhibi
 Expect `[]`. Anything firing is read and explained or fixed first. `GatewayRedisUnreachable` is a known false
 positive on compose (#578): note it, do not silence it blindly. On 2026-12-25 the cloud test VM returned one
 different alert, `HostRootFilesystemUsageHigh` (root disk over 80%, before and after the drill): an alert that is
-firing is read and explained before the step passes, so row 1.4 of that record is FAIL. If the monitoring profile is down, nothing
-pages: start it before onboarding.
+firing is read and explained before the step passes, so row 1.4 of that record is FAIL. If the monitoring
+profile is down, nothing pages: start it before onboarding.
 
 Alertmanager dies with its host, so a host that is down pages nobody through it. The external
 `host-down-probe.yml` workflow covers the host that runs the control plane
@@ -339,11 +339,12 @@ path, as drilled on 2026-12-25:
   the limits afterwards from `docker inspect` of the containers or `tenant.sh status <tenant> --json`, and copy
   those into the contract item 2 record. Read the fingerprint with `status`.
 - **Capacity is a budget gate (F15).** `409 no-host-capacity` means the stack's reservation does not fit the
-  host's configured budget. The budget counts every stack row, including stacks stuck in `failed` or
-  `deprovisioning`: on 2026-12-25 two failed stacks held the whole budget, so the first attempt was refused with
-  zero headroom. Do not retry in a loop. Raising the budget is an owner or run lead decision, recorded with its
-  start and end time, and **restored in the same window**; read the value back after restoring. A budget figure
-  is a configured limit, not a measured capacity.
+  host's configured budget. The budget counts stacks stuck in `failed`: on 2026-12-25 the two failed stacks held
+  the whole budget (configured usage equalled exactly their two reservations, while 8 `deprovisioning` rows
+  existed, so those were evidently not counted), and the first attempt was refused with zero headroom. Do not
+  retry in a loop. Raising the budget is an owner or run lead decision, recorded with its start and end time, and
+  **restored in the same window**; read the value back after restoring. A budget figure is a configured limit,
+  not a measured capacity.
 - Outcome of the 2026-12-25 run: 202, operation `succeeded` after 26 s, stack `running`, health `ok`. The slot
   skipped live ports.
 
@@ -396,8 +397,8 @@ Why each:
 `status` showed an empty `Public host:`, and the smoketest join log read `server=:<game-udp-port> (kcp)`. The API
 `endpoints` show a host; the env file and the gateway do not. Until the runner passes the host to `endpoint`,
 run the two `endpoint` commands above by hand against the runner tree (as the runner user, with the runner's
-`tenant.sh`), then `start <tenant> --apply` again so the gateway reads the new value, and check the join log
-line. A customer must not receive the stack before this is done.
+`tenant.sh`; **not drilled**, the dry run did not run it), then `start <tenant> --apply` again so the gateway
+reads the new value, and check the join log line. A customer must not receive the stack before this is done.
 
 **Evidence:** the `grep` line (not the whole file), mode 600 confirmed, the printed firewall plan or the
 `--firewall aws-sg` output.
@@ -1010,8 +1011,9 @@ uses the same headings with placeholders and is committed.
 ## Dry run and what it changed
 
 **2026-12-25 (P6), the live run.** [`drills/2026-12-25-p6-pilot-dry-run.md`](drills/2026-12-25-p6-pilot-dry-run.md)
-records a dry run on the cloud test VM with a throwaway org and stack `p6dry1225`, created, sealed-smoked,
-stopped and deleted through the control plane: **32 rows, 18 PASS, 8 FAIL, 6 NOT_RUN**.
+records a dry run on the cloud test VM with a throwaway org and stack `p6dry1225`. The stack was created,
+sealed-smoked, stopped and deleted through the control plane; the org remains (no org delete API):
+**32 rows, 18 PASS, 8 FAIL, 6 NOT_RUN**.
 
 - **PASS:** org create with idempotency, stack create (after the budget gate), TLS and `GAMESERVER_SEALED=require`
   in the env file, bind check, pinned-image deploy and sealed smoke (7 passed, 0 failed, 3 skipped), stop and

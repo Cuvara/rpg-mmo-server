@@ -7,8 +7,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - P6 pilot onboarding dry run (s22). New run record `docs/drills/2026-12-25-p6-pilot-dry-run.md` (32 rows: 18 PASS,
-  8 FAIL, 6 NOT_RUN; a throwaway org and stack created, sealed-smoked, stopped and deleted through the control
-  plane on the cloud test VM). `docs/PILOT-ONBOARDING.md` corrected from findings F1-F15: control plane path beside
+  8 FAIL, 6 NOT_RUN; a throwaway org and stack created, the stack sealed-smoked, stopped and deleted through the
+  control plane on the cloud test VM; the org remains, there is no org delete API). `docs/PILOT-ONBOARDING.md` corrected from findings F1-F15: control plane path beside
   the shell path (`createTenant`, `createStack`, `deleteStack`, `409 no-host-capacity`, budget gate), the backup
   and tenant-watch registry split between the runner and operator trees, the hostless `GAMESERVER_PUBLIC_ADDR` on a
   control plane stack, the encrypted secret store in the negative test and the key reveal, the Nakama `SSL mode
