@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Host disk retention (s23 p6, dry-run item 1.4, `HostRootFilesystemUsageHigh`). `rpg-disk-hygiene` gains an
+  unused-image step for repositories outside `DISK_HYGIENE_IMAGE_REPOS`: keyed on image ID, it never removes an
+  image any container uses in any state, keeps the newest `DISK_HYGIENE_UNUSED_IMAGE_KEEP` (1) IDs per repository and
+  every ID younger than `DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS` (14; `0` disables), skips `DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS`,
+  and removes by `<repo>:<tag>` without force (never an all-images prune). Both modes estimate the bytes freed
+  (images, build cache, journal, container logs, runner dirs); a dry run prints a `would free about` line (the images
+  part is an upper bound) and the summary gains `unused_images_*` and `est_*` keys. Docs: `RUNBOOK-CLOUD-VM.md`
+  "Disk hygiene (timer)". Updating the installed script on a host stays a human-gated operator step.
+- Disk hygiene build-cache estimate (s23 p6, review fix). `est_build_cache` is now the sum of the sizes of the
+  reclaimable records of `docker buildx du --filter until=<age>`; buildx prints no `Reclaimable:`/`Total:` summary
+  when a filter is set, so the earlier read of that line always gave `?` on a real host. A missing header or an
+  unparsable row still gives `?`. Real buildx marks a shared record with a trailing `*` on SIZE (`1.2GB*`): the
+  `*` is stripped and the record counted in full (upper bound, like images), and the go-units sizes up to `YB` are
+  read. `est_*` sizes below 1 GiB print in M with one decimal (`4.8M`) instead of `0.0G`. The runbook states that the build-cache part ignores the `BUILD_CACHE_MAX` cap, and
+  that `unused_images_removed` counts (repository, ID) pairs, so an ID that keeps a tag elsewhere is only untagged.
 - Tenant tree unification (s23 p6, drill findings F3, F1, F4). The runner tree (control plane, `/srv/hosting-tenants`
   by default) and the operator tree now share one host variable, `TENANT_PLATFORM_DIR` (absolute path of the runner
   tree's `backend/deploy`; unset keeps the old behaviour).
