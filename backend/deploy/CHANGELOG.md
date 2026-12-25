@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Host disk retention (s23 p6, dry-run item 1.4, `HostRootFilesystemUsageHigh`). `rpg-disk-hygiene` gains an
+  unused-image step for repositories outside `DISK_HYGIENE_IMAGE_REPOS`: keyed on image ID, it never removes an
+  image any container uses in any state, keeps the newest `DISK_HYGIENE_UNUSED_IMAGE_KEEP` (1) IDs per repository and
+  every ID younger than `DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS` (14; `0` disables), skips `DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS`,
+  and removes by `<repo>:<tag>` without force (never an all-images prune). Both modes estimate the bytes freed
+  (images, build cache, journal, container logs, runner dirs); a dry run prints a `would free about` line (the images
+  part is an upper bound) and the summary gains `unused_images_*` and `est_*` keys. Docs: `RUNBOOK-CLOUD-VM.md`
+  "Disk hygiene (timer)". Updating the installed script on a host stays a human-gated operator step.
 - Tenant tree unification (s23 p6, drill findings F3, F1, F4). The runner tree (control plane, `/srv/hosting-tenants`
   by default) and the operator tree now share one host variable, `TENANT_PLATFORM_DIR` (absolute path of the runner
   tree's `backend/deploy`; unset keeps the old behaviour).

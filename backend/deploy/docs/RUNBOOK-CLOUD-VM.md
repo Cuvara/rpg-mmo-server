@@ -838,21 +838,23 @@ below 80%. Design:
 2. Removes images created by CD that no container uses, keeping the newest N image IDs
    per repository and the rollback image (retention rules below), then prunes dangling
    images.
-3. Prunes the build cache of the default builder: records unused for 72 h, then a cap of
+3. Removes old unused images of every other repository (third-party pulls, other stacks'
+   images; unused-image rules below), a step that is not an all-images prune.
+4. Prunes the build cache of the default builder: records unused for 72 h, then a cap of
    1 GB. This runs after the image step because the containerd image store shares layers
    between images and cache, so cache freed by an image removal is pruned in the same run.
-4. Prunes the same way (age, then cap) the cache of every buildx `docker-container`
+5. Prunes the same way (age, then cap) the cache of every buildx `docker-container`
    builder of the system daemon. Such a builder keeps its cache in a volume of its own that
    the default-builder prune does not reach. A builder and its volume are pruned, never
    removed.
-5. Does the same cache, buildx builder and dangling-image prune on the rootless Docker
+6. Does the same cache, buildx builder and dangling-image prune on the rootless Docker
    daemon of `ghrunner`, when its socket exists.
-6. Truncates to zero every container `json-file` log larger than `CONTAINER_LOG_MAX`
+7. Truncates to zero every container `json-file` log larger than `CONTAINER_LOG_MAX`
    (200M), only at the exact path `<DOCKER_ROOT>/containers/<id>/<id>-json.log`, and only
    for a regular file that is not a symlink. Rotated files and other paths are untouched.
-7. For each idle self-hosted runner: removes stale entries under `_work/_temp`, stale
+8. For each idle self-hosted runner: removes stale entries under `_work/_temp`, stale
    repository workspaces (7 days) and `_diag` files (their own age, 2 days).
-8. Runs `journalctl --vacuum-size=200M`.
+9. Runs `journalctl --vacuum-size=200M`.
 
 An `--apply` run takes a single-instance lock first (below), so the timer and a manual run
 never overlap. The steps are best effort: a failed step is counted in `step_failures`, the
@@ -872,6 +874,27 @@ The running image and its rollback image are always kept. An ID that any contain
 creation time) is kept too, because a CD rollback re-runs the previous SHA tag. This is
 counted in `images_kept_rollback`.
 
+**Unused-image step.** The CD-image step above only knows `IMAGE_REPOS`; images of other
+repositories pile up otherwise. This step is keyed on image ID, with a (repository, ID) pair
+as the unit, and is never an all-images prune (`docker image prune -a` and
+`docker system prune` are never run):
+
+- An ID that any container uses, in any state (running or exited), is never removed.
+- An ID that also carries a tag in `IMAGE_REPOS` or in `UNUSED_IMAGE_EXCLUDE_REPOS` is kept
+  whole (`unused_images_kept_excluded`).
+- Per repository the newest `UNUSED_IMAGE_KEEP` IDs (by creation time) are kept, so the
+  latest image of a stopped stack survives. Every ID younger than `UNUSED_IMAGE_AGE_DAYS`,
+  or with an unreadable creation date, is kept too.
+- The rest is removed by `docker image rm <repo>:<tag>` for each tag of that ID in that
+  repository: never by bare ID and never with `-f`. If a container started using the image
+  meanwhile, the daemon refuses and the run counts `unused_images_rm_failed`.
+- Rows with tag `<none>` (dangling or digest-only) are not touched here; the dangling prune
+  owns them. `UNUSED_IMAGE_AGE_DAYS=0` disables the step.
+- If the container or image lookup fails, the step is skipped, and so is the CD-image step
+  (`images_step_skipped=1`): nothing is removed.
+
+This addresses the P6 pilot dry-run item 1.4 (`HostRootFilesystemUsageHigh` on the test VM).
+
 **What it never does:**
 
 - It never removes or prunes a volume, never removes a buildx builder (no `buildx rm`) or a
@@ -880,8 +903,9 @@ counted in `images_kept_rollback`.
   the installer does) or restarts dockerd.
 - It never removes an image that any container uses, in any state (running or exited), nor
   the rollback image of one that a container uses.
-- It never removes an image that carries a non-CD tag, and only touches the repositories
-  in `DISK_HYGIENE_IMAGE_REPOS`.
+- It never removes an image that carries a non-CD tag, and the CD-image step only touches
+  the repositories in `DISK_HYGIENE_IMAGE_REPOS`. The unused-image step never touches
+  `IMAGE_REPOS`, `UNUSED_IMAGE_EXCLUDE_REPOS` or an image any container uses.
 - It never deletes in the workspace of a runner that has a running job
   (`Runner.Worker`). A worker it cannot attribute to a configured runner makes every
   runner busy, so nothing is deleted.
@@ -912,6 +936,9 @@ with all lines commented. `DISK_HYGIENE_` keys:
 | `IMAGE_AGE_DAYS` | `1` | Candidate images must be older than this (default was `2` until 2026-12-24) |
 | `IMAGE_KEEP` | `3` | Newest candidate IDs kept per repository (the rollback image of a used ID is kept on top) |
 | `IMAGE_REPOS` | `rpg-mmo/gameserver-dotnet rpg-mmo/gateway` | Repositories whose CD images may be removed |
+| `UNUSED_IMAGE_AGE_DAYS` | `14` | Unused images of other repositories older than this are removed; `0` disables the step |
+| `UNUSED_IMAGE_KEEP` | `1` | Newest unused image IDs kept per repository by that step |
+| `UNUSED_IMAGE_EXCLUDE_REPOS` | empty | Repositories (space separated) that step never touches |
 | `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd gets cache, buildx builder and dangling prune only |
 | `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
 | `WORKSPACE_AGE_DAYS` | `7` | Runner `_work` entries untouched for longer are removed |
@@ -981,6 +1008,26 @@ The new keys: `images_kept_rollback` (rollback image IDs kept), `buildx_builders
 `docker-container` builders pruned), `container_logs_over_cap` (logs above
 `CONTAINER_LOG_MAX`) and `container_logs_truncated` (logs truncated; in dry run
 `container_logs_would_truncate`).
+
+The unused-image step adds, after those: `unused_images_removed` (in dry run
+`unused_images_would_remove`), `unused_images_kept_in_use`, `unused_images_kept_newest`,
+`unused_images_kept_young`, `unused_images_kept_excluded` and `unused_images_rm_failed`.
+The estimate keys follow: `est_free_total`, `est_images`, `est_build_cache`, `est_journal`,
+`est_container_logs` and `est_runner`. Each is a size such as `1.2G`, or `?` when it could
+not be read (an unknown part is left out of `est_free_total`; an estimate never fails the
+run). Both modes compute them before deleting anything.
+
+**Dry run: how much would it free.** A dry run prints one extra line before the summary:
+
+```
+disk-hygiene: dry run would free about 4.1G (images 2.3G, build cache 1.0G, journal 0.2G, container logs 0.4G, runner dirs 0.2G; images is an upper bound, shared layers)
+```
+
+Read `images` as an upper bound: each image is counted at its full size, so layers shared
+with an image that stays are counted too, and the real gain is lower. The other parts are
+read from the daemon (`buildx du`, `journalctl --disk-usage` above `JOURNAL_MAX`, log sizes,
+stale runner entries). Run it by hand with `sudo rpg-disk-hygiene` (no `--apply`); it
+changes nothing.
 
 `held=1` means it skipped. `images_*` count image IDs, not tags. `images_rm_failed` above 0
 means a removal was refused (for example a container was created after the scan); it does
