@@ -1,0 +1,7 @@
+g1hc4-gs=absent
+session-dir=absent
+loadtest=absent
+unit=actions.runner.Cuvara.runner-1.service active=active paused_marker=no
+unit=actions.runner.Cuvara.runner-2.service active=inactive paused_marker=no
+runner_worker_processes=1
+load=2.09 1.16 1.06

@@ -1,0 +1,15 @@
+    PID USER     %CPU ELAPSED COMMAND
+   2011 root      1.7       1 systemd-timedat
+   1850 ubuntu    0.5       7 systemd
+    942 root      0.4     303 dockerd
+     34 root      0.2     310 pr/ttyS0
+      1 root      0.2     310 systemd
+    624 root      0.2     305 containerd
+   1201 root      0.2     302 ssm-agent-worke
+    575 root      0.1     305 amazon-ssm-agen
+    165 root      0.0     309 systemd-journal
+    577 root      0.0     305 snapd
+    227 root      0.0     309 systemd-udevd
+    572 root      0.0     305 networkd-dispat
+    685 root      0.0     304 unattended-upgr
+    573 polkitd   0.0     305 polkitd

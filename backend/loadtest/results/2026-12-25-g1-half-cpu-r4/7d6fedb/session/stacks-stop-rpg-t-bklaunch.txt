@@ -1,0 +1,14 @@
+rpgt-bklaunch-gameserver running
+rpg-t-bklaunch-postgres-game-roles-1 exited
+rpgt-bklaunch-gateway running
+rpgt-bklaunch-nakama running
+rpgt-bklaunch-postgres running
+rpgt-bklaunch-postgres-game running
+rpgt-bklaunch-redis running
+
+ Container rpg-t-bklaunch-postgres-game-roles-1 Stopping 
+ Container rpg-t-bklaunch-postgres-game-roles-1 Stopped 
+ Container rpgt-bklaunch-postgres-game Stopping 
+ Container rpgt-bklaunch-redis Stopped 
+ Container rpgt-bklaunch-postgres-game Stopped 
+stopped_utc=2026-12-25T05:37:20Z

@@ -1,0 +1,13 @@
+studio-hub-site-1 running
+studio-hub-console-1 running
+studio-hub-api-1 running
+studio-hub-migrate-1 exited
+studio-hub-proxy-1 running
+studio-hub-db-1 running
+
+ Container studio-hub-api-1 Stopped 
+ Container studio-hub-migrate-1 Stopping 
+ Container studio-hub-migrate-1 Stopped 
+ Container studio-hub-db-1 Stopping 
+ Container studio-hub-db-1 Stopped 
+stopped_utc=2026-12-25T05:37:25Z

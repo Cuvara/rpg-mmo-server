@@ -1,0 +1,15 @@
+rpg-tc-gameserver
+rpg-tc-gateway
+rpg-tc-nakama
+rpg-tc-postgres
+rpg-tc-postgres-game
+rpg-tc-redis
+started_utc=2026-12-25T06:19:55Z
+
+rpg-tc-gateway running Up 8 seconds
+rpg-tc-gameserver running Up 8 seconds
+rpg-tc-nakama running Up 7 seconds (healthy)
+rpg-tc-postgres-game running Up 7 seconds (healthy)
+rpg-tc-postgres running Up 7 seconds (healthy)
+rpg-tc-redis running Up 7 seconds (healthy)
+rpg-mmo-test-cloud-postgres-game-roles-1 exited Exited (0) About an hour ago
