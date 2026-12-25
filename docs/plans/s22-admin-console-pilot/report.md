@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/667, CI green (15 of 15 checks pass)
 
 # Run report - s22-admin-console-pilot / server (integration)
 
@@ -27,7 +27,7 @@ Tree: C:/Workspaces/UnityIndie/int-s22-admin-console-pilot-server (integration c
 | plan | `go test ./... -race -count=1` in backend/nakama | PASS | 18 of 18 packages `ok`, 0 FAIL |
 | plan | `bash -n backend/deploy/db/redis-restore.sh` | PASS | exit 0 |
 | plan | `bash backend/deploy/tests/tenant/restore_test.sh` (offline, fake tools) | PASS | `RESULT=PASS (21 cases, 0 failures)` |
-| external | CI green (srv-admin-rpcs, s8-hygiene-docs) | see CI | Graded from PR CI below |
+| external | CI green (srv-admin-rpcs, s8-hygiene-docs) | PASS | PR #667: 15 of 15 checks pass, including Test nakama and Test deploy shell scripts offline |
 | external | nakama-plugin-image, ci-integration, cd-backup | HUMAN_REQUIRED | external; ci-integration runs in PR CI |
 
 ## Regressions
@@ -61,7 +61,7 @@ Command: `factory-pipeline.py gate C:\Users\duycu\.claude\plans\s22-admin-consol
 - Branch merges cleanly into origin/develop (`git merge-tree` clean), 13 commits ahead.
 
 ## PR
-- URL: PR_URL_PENDING
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/667
 - Title: F5 customer admin console, P6 pilot onboarding dry run, s8 hygiene
 - Base: develop   Head: feat/mvp/s22-admin-console-pilot
 - Not merged: the parent approves merges via the run lead (cd.yml deploys to the shared VM).
@@ -70,9 +70,23 @@ Command: `factory-pipeline.py gate C:\Users\duycu\.claude\plans\s22-admin-consol
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| (pending) | pending | - |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160058363056 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160058363089 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160056441231 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117283/job/160055023359 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055023743 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117275/job/160058880436 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117275/job/160055023386 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055023757 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055023580 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055686585 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055686593 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055686625 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055023827 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055686595 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51773117279/job/160055686613 |
 
-Final state: pending
+Final state: green - 15 of 15 checks pass, 0 fail, 0 pending (head c36c7735)
 
 ## Cost
 - Sessions: 2 integrator sessions (first: QA + BLOCKED gate; second: gate, report, PR, CI); task lead and verify sessions not counted here
