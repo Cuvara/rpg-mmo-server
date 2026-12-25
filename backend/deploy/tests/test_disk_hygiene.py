@@ -55,8 +55,11 @@ case "$1" in
     case "$2" in
       du)
         if [[ "$*" == *--filter* ]]; then
+          # Real buildx prints the header and the records only, never the Reclaimable/Total
+          # summary, when a filter is set.
           [[ -e $F/buildx_du_filter_fail ]] && exit 1
           if [[ -e $F/buildx_du_filter.txt ]]; then cat "$F/buildx_du_filter.txt"; exit 0; fi
+          grep -vE '^(Reclaimable|Total|Shared|Private):' "$F/buildx_du.txt" 2>/dev/null; exit 0
         fi
         cat "$F/buildx_du.txt" 2>/dev/null ;;
       ls)
@@ -1707,7 +1710,8 @@ class DiskHygieneTests(unittest.TestCase):
         self.add_size(10, self.GIB // 2)
         (self.fake / "buildx_du_filter.txt").write_text(
             "ID RECLAIMABLE SIZE LAST ACCESSED\naaaaaaaaaa true 1.2GB 4 days ago\n"
-            "Reclaimable:    3.2GB\nTotal:          9GB\n", encoding="utf-8", newline="\n")
+            "bbbbbbbbbb* true 2GB 6 days ago\ncccccccccc false 5GB 1 hour ago\n",
+            encoding="utf-8", newline="\n")
         (self.fake / "journal_usage.txt").write_text(
             "Archived and active journals take up 1.5G in the file system.\n", encoding="utf-8", newline="\n")
         self.make_log(1, 5000)
@@ -1790,16 +1794,47 @@ class DiskHygieneTests(unittest.TestCase):
         _, kv = self.ok(proc)
         self.assertEqual((kv["est_build_cache"], kv["est_free_total"]), ("?", "0.0G"))
 
+    HEADER = "ID RECLAIMABLE SIZE LAST ACCESSED\n"
+
     def test_the_build_cache_estimate_reads_docker_decimal_units(self):
-        for reclaimable, expected in (("3.2GB", "3.0G"), ("1.5TB", "1397.0G"), ("2000000kB", "1.9G"),
-                                      ("2000000KB", "1.9G"), ("5000MB", "4.7G"), ("0B", "0.0G"),
-                                      ("1.5GiB", "?"), ("lots", "?")):
-            with self.subTest(reclaimable=reclaimable):
+        for size, expected in (("3.2GB", "3.0G"), ("1.5TB", "1397.0G"), ("2000000kB", "1.9G"),
+                               ("2000000KB", "1.9G"), ("5000MB", "4.7G"), ("0B", "0.0G"),
+                               ("1.5GiB", "?"), ("lots", "?")):
+            with self.subTest(size=size):
                 (self.fake / "buildx_du_filter.txt").write_text(
-                    f"ID RECLAIMABLE SIZE LAST ACCESSED\nReclaimable:  {reclaimable}\nTotal: 1GB\n",
-                    encoding="utf-8", newline="\n")
+                    f"{self.HEADER}aaaaaaaaaa true {size} 4 days ago\n", encoding="utf-8", newline="\n")
                 _, kv = self.ok(self.run_script())
                 self.assertEqual(kv["est_build_cache"], expected)
+
+    def test_the_build_cache_estimate_sums_only_reclaimable_rows_without_a_summary(self):
+        # What real buildx prints with a filter: header and rows, no Reclaimable/Total lines.
+        for rows, expected in (
+                ("a true 1GB 1 day ago\nb* true 500MB 2 days ago\nc false 9GB 1 hour ago\n", "1.4G"),
+                ("a false 9GB 1 hour ago\n", "0.0G"),
+                ("", "0.0G"),
+                ("a true 1GB 1 day ago\n\nb true 1GB 2 days ago\n", "1.9G"),
+                ("a true 1GB 1 day ago\nb true\n", "?"),
+                ("a true 1GB 1 day ago\nb maybe 1GB 2 days ago\n", "?"),
+                ("a true 1GB 1 day ago\nb true 1.5GiB 2 days ago\n", "?"),
+                ("a true 1GB 1 day ago\r\nb true 1GB 2 days ago\r\n", "1.9G")):
+            with self.subTest(rows=rows):
+                (self.fake / "buildx_du_filter.txt").write_text(
+                    self.HEADER + rows, encoding="utf-8", newline="\n")
+                _, kv = self.ok(self.run_script())
+                self.assertEqual(kv["est_build_cache"], expected)
+        # No header at all (empty output or something else) is not trusted.
+        for text in ("", "Reclaimable: 1.5GB\nTotal: 1.5GB\n"):
+            with self.subTest(text=text):
+                (self.fake / "buildx_du_filter.txt").write_text(text, encoding="utf-8", newline="\n")
+                _, kv = self.ok(self.run_script())
+                self.assertEqual(kv["est_build_cache"], "?")
+
+    def test_the_build_cache_estimate_never_reads_a_summary_line(self):
+        # The unfiltered listing keeps its summary; only the filtered one is summed by rows.
+        (self.fake / "buildx_du.txt").write_text(
+            self.HEADER + "a true 1GB 1 day ago\nReclaimable: 9GB\nTotal: 9GB\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script())
+        self.assertEqual(kv["est_build_cache"], "0.9G")
 
     def test_the_build_cache_estimate_uses_the_prune_age(self):
         self.ok(self.run_script(env={"DISK_HYGIENE_BUILD_CACHE_AGE": "48h"}))

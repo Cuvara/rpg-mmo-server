@@ -364,20 +364,35 @@ build_cache_records=$(count_cache_records)
 
 # --- 2b. byte estimates known before any deletion ------------------------------------------
 # Never fatal: whatever cannot be read stays '?' and is left out of the total.
-# Build cache the system daemon would prune by age: the "Reclaimable:" line of
-# `buildx du --filter until=<age>` (docker decimal units: B kB KB MB GB TB).
+# Build cache the system daemon would prune by age: the sum of the SIZE of every record of
+# `buildx du --filter until=<age>` whose RECLAIMABLE column is true (docker decimal units:
+# B kB KB MB GB TB). buildx prints no Reclaimable/Total summary when a filter is set, so the
+# rows are summed. Header ("ID RECLAIMABLE SIZE LAST ACCESSED") then one record per row, ID
+# possibly followed by "*". A missing header or a row that cannot be parsed leaves it '?'.
+# The --max-used-space cap and docker-container builders are not part of it.
 estimate_build_cache() {
-  local out line unit bytes
+  local out sum
   out=$("$DOCKER" buildx du --filter "until=$BUILD_CACHE_AGE" 2>/dev/null) || return 0
-  while IFS= read -r line || [[ -n $line ]]; do
-    line=${line%$'\r'}
-    if [[ $line =~ ^Reclaimable:[[:space:]]+([0-9]+(\.[0-9]+)?)([kKMGT]?)B$ ]]; then
-      unit=${BASH_REMATCH[3]^^}
-      bytes=$(scale_bytes "${BASH_REMATCH[1]}" "$unit" 1000) || return 0
-      est_build_cache=$bytes
-      return 0
-    fi
-  done <<<"$out"
+  sum=$(awk '
+    { sub(/\r$/, "") }
+    NR == 1 { if ($1 != "ID") bad = 1; next }
+    NF == 0 { next }
+    NF < 3 || ($2 != "true" && $2 != "false") { bad = 1; next }
+    $2 == "false" { next }
+    $3 !~ /^[0-9]+(\.[0-9]+)?[kKMGT]?B$/ { bad = 1; next }
+    {
+      s = $3
+      sub(/B$/, "", s)
+      u = substr(s, length(s), 1)
+      e = 0
+      if (u ~ /[kKMGT]/) { sub(/[kKMGT]$/, "", s); e = index("KMGT", toupper(u)) }
+      m = 1
+      for (i = 0; i < e; i++) m *= 1000
+      total += s * m
+    }
+    END { if (bad || NR == 0) print "?"; else printf "%.0f\n", total }
+  ' <<<"$out") || return 0
+  [[ $sum =~ ^[0-9]+$ ]] && est_build_cache=$sum
   return 0
 }
 
@@ -567,8 +582,11 @@ fi
 #   - per repository the newest UNUSED_KEEP candidate IDs (by CreatedAt) are kept, and so is
 #     every ID younger than the age or with an unparsable date;
 #   - the rest goes by `docker image rm <repo>:<tag>` per tag of that ID in that repository:
-#     never forced, never by bare ID. The daemon refuses a tag removal for an image a container
-#     started using meanwhile, which counts as unused_images_rm_failed.
+#     never forced, never by bare ID. The daemon refuses to remove the last tag of an image a
+#     container started using meanwhile, which counts as unused_images_rm_failed.
+#   - unused_images_removed counts (repository, ID) pairs, not freed images: an ID that also
+#     carries a tag in another repository that stays is only untagged here, and est_images
+#     still counts it at its full size (the estimate is an upper bound).
 # Rows with tag <none> (dangling or digest-only) are never touched here; step 4 owns dangling.
 # Age 0 disables the step. Repository and tag names are validated before use.
 UNUSED_REPO_RE='^[a-z0-9][A-Za-z0-9._/:@-]*$'

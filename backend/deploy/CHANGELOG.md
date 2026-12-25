@@ -14,6 +14,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (images, build cache, journal, container logs, runner dirs); a dry run prints a `would free about` line (the images
   part is an upper bound) and the summary gains `unused_images_*` and `est_*` keys. Docs: `RUNBOOK-CLOUD-VM.md`
   "Disk hygiene (timer)". Updating the installed script on a host stays a human-gated operator step.
+- Disk hygiene build-cache estimate (s23 p6, review fix). `est_build_cache` is now the sum of the sizes of the
+  reclaimable records of `docker buildx du --filter until=<age>`; buildx prints no `Reclaimable:`/`Total:` summary
+  when a filter is set, so the earlier read of that line always gave `?` on a real host. A missing header or an
+  unparsable row still gives `?`. The runbook states that the build-cache part ignores the `BUILD_CACHE_MAX` cap, and
+  that `unused_images_removed` counts (repository, ID) pairs, so an ID that keeps a tag elsewhere is only untagged.
 - Tenant tree unification (s23 p6, drill findings F3, F1, F4). The runner tree (control plane, `/srv/hosting-tenants`
   by default) and the operator tree now share one host variable, `TENANT_PLATFORM_DIR` (absolute path of the runner
   tree's `backend/deploy`; unset keeps the old behaviour).

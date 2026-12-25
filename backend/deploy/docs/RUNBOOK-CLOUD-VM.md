@@ -887,7 +887,11 @@ as the unit, and is never an all-images prune (`docker image prune -a` and
   or with an unreadable creation date, is kept too.
 - The rest is removed by `docker image rm <repo>:<tag>` for each tag of that ID in that
   repository: never by bare ID and never with `-f`. If a container started using the image
-  meanwhile, the daemon refuses and the run counts `unused_images_rm_failed`.
+  meanwhile, the daemon refuses to remove its last tag and the run counts
+  `unused_images_rm_failed`.
+- `unused_images_removed` (`unused_images_would_remove` in dry run) counts (repository, ID)
+  pairs, not freed images. An ID that also carries a tag in another repository that stays is
+  only untagged by this step, and `est_images` still counts it at its full size.
 - Rows with tag `<none>` (dangling or digest-only) are not touched here; the dangling prune
   owns them. `UNUSED_IMAGE_AGE_DAYS=0` disables the step.
 - If the container or image lookup fails, the step is skipped, and so is the CD-image step
@@ -1024,9 +1028,13 @@ disk-hygiene: dry run would free about 4.1G (images 2.3G, build cache 1.0G, jour
 ```
 
 Read `images` as an upper bound: each image is counted at its full size, so layers shared
-with an image that stays are counted too, and the real gain is lower. The other parts are
-read from the daemon (`buildx du`, `journalctl --disk-usage` above `JOURNAL_MAX`, log sizes,
-stale runner entries). Run it by hand with `sudo rpg-disk-hygiene` (no `--apply`); it
+with an image that stays are counted too, and the real gain is lower. The build cache part is
+the sum of the sizes of the reclaimable records of `docker buildx du --filter until=<age>`
+(`BUILD_CACHE_AGE`; buildx prints no total when a filter is set, so the rows are summed). It
+covers the system builder's age-based prune only: the `BUILD_CACHE_MAX` cap and
+`docker-container` builders may free more, and records that share layers with images are
+counted in both parts. The other parts are read from the daemon (`journalctl --disk-usage`
+above `JOURNAL_MAX`, log sizes, stale runner entries). Run it by hand with `sudo rpg-disk-hygiene` (no `--apply`); it
 changes nothing.
 
 `held=1` means it skipped. `images_*` count image IDs, not tags. `images_rm_failed` above 0
