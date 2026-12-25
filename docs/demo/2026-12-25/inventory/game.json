@@ -1989,15 +1989,15 @@
       "area": "deploy",
       "repo": "rpg-mmo-server",
       "feature": "Release and rollback on a hosted tenant (build, release, rollback through the hosting platform)",
-      "state": "PARTIAL",
+      "state": "VERIFIED",
       "owner_action": "",
-      "evidence": "backend/deploy/docs/drills/2026-12-23-tenant-preflight.md section 'Release and rollback: BLOCKED' (no connected repository with the SGL package and content, so no build source). docs/plans/s13-platform-gaps/report.md row srv-tenant-preflight: create, status, logs, metrics live PASS; release and rollback re-scoped to an owner follow-up. The server-image release and rollback drill on the manual stack is recorded (backend/deploy/docs/drills/2026-12-10-release-rollback.md, 2026-12-16-migration-release.md). The 2026-12-25 fresh-tenant release/rollback PASS named in the parent backlog is NOT in rpg-mmo-server git at origin/develop (newest drill record is 2026-12-24; no 2026-12-25 file under backend/deploy/docs/drills); it may be recorded in the hosting repos, which this inventory does not read.",
-      "checked": "git ls-tree origin/develop -- backend/deploy/docs/drills (filter 2026-12-2); git show origin/develop:backend/deploy/docs/drills/2026-12-23-tenant-preflight.md",
+      "evidence": "Drill record docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md (read in this worktree): on 2026-12-25 02:50-02:59Z a fresh test tenant on the shared test host, through the hosting-platform control plane (hosting-platform f5e0aea, PR #44, an ancestor of the platform ref fedf3f8), passed register, connect and build of commit d2bc0e3 (build succeeded; publish skipped because no registry is configured). Stack create failed once, then retry-provision passed. Release PASS (backup skipped: first release on the tenant). Rollback PASS (backup taken through the sudo wrapper). Deprovision, disconnect, purge and token revoke PASS. History kept: backend/deploy/docs/drills/2026-12-23-tenant-preflight.md section 'Release and rollback: BLOCKED' (2026-12-23, no connected repository then) and docs/plans/s13-platform-gaps/report.md row srv-tenant-preflight; the server-image release and rollback drill on the manual stack is recorded in backend/deploy/docs/drills/2026-12-10-release-rollback.md and 2026-12-16-migration-release.md. Caveat: one drill on one test host; publish to a registry and content_hash_check were not exercised.",
+      "checked": "Read the drill record docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md in this worktree; read backend/deploy/docs/drills/2026-12-23-tenant-preflight.md at origin/develop",
       "changed_since_2026_12_23": "new",
       "prev_status": null,
-      "gap": "No release or rollback drill on a tenant is committed in this repository; the hosted release path rests on the 2026-12-10 manual-stack drill and on a record that this inventory could not find.",
-      "suggested_fix": "Commit the 2026-12-25 drill record (run id, build id, release id, rollback time) under backend/deploy/docs/drills or link the hosting repo record from backend/deploy/docs.",
-      "est_size": "S"
+      "gap": "",
+      "suggested_fix": "",
+      "est_size": null
     },
     {
       "id": "server-docs-package-compat",
