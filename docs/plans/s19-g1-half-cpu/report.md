@@ -4,7 +4,7 @@ PASS: https://github.com/Cuvara/rpg-mmo-server/pull/664, CI green (15 of 15 chec
 
 Candidate SHA: c6b4a9bea725f2f7e79994c161c89fbbfff8e5fc   (`git rev-parse HEAD` in the QA tree: c6b4a9bea725f2f7e79994c161c89fbbfff8e5fc - equal)
 QA agent: claude   Implementers: g1-half-cpu: claude
-Tree: the integration checkout (, branch test/measure/s19-g1-half-cpu)
+Tree: the integration checkout, branch test/measure/s19-g1-half-cpu
 
 ## Acceptance criteria
 | Task | Criterion | State | Evidence |
