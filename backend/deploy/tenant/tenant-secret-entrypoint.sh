@@ -77,6 +77,9 @@ nakama)
         fi
         set -- --socket.ssl_certificate "$NAKAMA_TLS_CERT" \
             --socket.ssl_private_key "$NAKAMA_TLS_KEY"
+        # Same line as the docker-compose.yml nakama entrypoint: one operator
+        # check (grep "TLS ON") serves both stack kinds.
+        echo "nakama: TLS ON for :7350 (console :7351 and metrics :9100 stay PLAINTEXT — ADR-24)"
     fi
     # Matchmaking knobs (ADR-37 decision 5): appended only when non-empty.
     # Mirrors docker-compose.yml so the tenant drift check holds.

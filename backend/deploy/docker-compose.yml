@@ -1265,6 +1265,7 @@ services:
     volumes:
       - ./monitoring/tenant-watch.sh:/tenant-watch.sh:ro
       - ${TENANT_WATCH_DIR:-./tenant/watch}:/watch:ro
+      - ${TENANT_PLATFORM_DIR:-.}/tenant/watch:/watch-platform:ro
       - tenant-watch-textfile:/textfile
 
   # Host networking reaches tenant loopback metrics without publishing a port.
@@ -1300,6 +1301,7 @@ services:
     volumes:
       - ./monitoring/prometheus-tenant.yaml:/etc/prometheus/tenant.yaml:ro
       - ${TENANT_WATCH_DIR:-./tenant/watch}:/watch:ro
+      - ${TENANT_PLATFORM_DIR:-.}/tenant/watch:/watch-platform:ro
 
   # ------------------------------------------------------------ log shipping
   # Container logs -> the Loki inside `lgtm`. Two services, one decision: the

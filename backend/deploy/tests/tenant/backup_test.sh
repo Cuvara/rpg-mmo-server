@@ -71,7 +71,42 @@ cat > "$WORK/bin/notify" <<'SHIM'
 printf '%s\n' "$*" >> "$FX/notify.log"
 [[ ${NOTIFY_FAIL:-0} != 1 ]]
 SHIM
-chmod +x "$WORK/bin/docker" "$WORK/bin/notify"
+# Platform-tree cases decrypt through this shim. It records which identity
+# opened which store and refuses a store opened with the other tree's identity,
+# so a tenant decrypted under the wrong tree fails its backup.
+cat > "$WORK/tree-age" <<'SHIM'
+#!/usr/bin/env bash
+set -euo pipefail
+identity='' decrypt=0
+args=("$@")
+while (($#)); do
+    case $1 in
+        -d) decrypt=1 ;;
+        -i) shift; identity=${1:-} ;;
+    esac
+    shift
+done
+if ((decrypt)); then
+    store=$(readlink -f /proc/self/fd/0)
+    tag=$(head -n 1 -- "$identity")
+    printf '%s %s\n' "$store" "$identity" >> "$FX/identity.log"
+    case $store in
+        "$(readlink -f "$FX")"/platform/*) [[ $tag == *PLATFORM* ]] || exit 1 ;;
+        *) [[ $tag != *PLATFORM* ]] || exit 1 ;;
+    esac
+fi
+exec bash "$TREE_AGE_REAL" "${args[@]}"
+SHIM
+# getent stand-in for the default platform identity: answers only for the uid
+# that owns the platform state dir, with the home directory the case chose.
+mkdir -p "$WORK/getent-bin"
+cat > "$WORK/getent-bin/getent" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == passwd && ${2:-} == "${GETENT_UID:-}" && -n ${GETENT_HOME:-} ]] || exit 2
+printf 'platform:x:%s:%s::%s:/bin/sh\n' "$2" "$2" "$GETENT_HOME"
+SHIM
+chmod +x "$WORK/bin/docker" "$WORK/bin/notify" "$WORK/getent-bin/getent"
+export TREE_AGE_REAL=$HERE/fake-age.sh
 export PATH=$WORK/bin:$PATH
 export TENANT_BACKUP_NOTIFY_CMD=$WORK/bin/notify
 export OFFSITE_AGE_CMD="bash $DEPLOY/db/tests/fake-age.sh"
@@ -87,7 +122,7 @@ if ((EUID == 0)); then echo 'RESULT=FAIL (run these tests as a non-root user)'; 
 unset TENANT_BACKUP_ENV_FILE AWS_PROFILE AWS_DEFAULT_REGION AWS_REGION ALERTMANAGER_URL OFFSITE_PRUNE_MODE OFFSITE_KEEP_MIN
 unset OFFSITE_S3_ENDPOINT OFFSITE_AGE_RECIPIENTS_FILE OFFSITE_RETENTION_DAYS OFFSITE_MAX_AGE_HOURS \
     FAKE_AWS_FAIL_LS FAKE_AWS_FAIL_CP_MATCH FAKE_AWS_TRUNCATE_MATCH FAKE_AWS_CORRUPT_MATCH FAKE_AWS_FAIL_HEAD FAKE_AWS_FAIL_RM \
-    FAKE_AGE_FAIL FAKE_AGE_PLAINTEXT BACKUP_KEEP
+    FAKE_AGE_FAIL FAKE_AGE_PLAINTEXT BACKUP_KEEP TENANT_PLATFORM_DIR TENANT_PLATFORM_SECRETS_IDENTITY
 new_case() {
     rm -rf -- "$FX"
     mkdir -p "$FX/state/env" "$FX/state/secrets" "$FX/state/tls/alpha" "$FX/state/tls/beta"
@@ -97,15 +132,20 @@ new_case() {
     printf 'age1fakeofflineonly\n' > "$WORK/recipients"
     printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n' > "$FX/state/tenants.tsv"
     local id
-    for id in alpha beta; do
-        printf 'tenant-%s\t/fixture/%s\trpg-t-%s\tcustom-%s\t21000\n' "$id" "$id" "$id" "$id" >> "$FX/state/tenants.tsv"
-        printf '%s\n' POSTGRES_USER=pg-user-marker POSTGRES_DB=pg-db-marker \
-            POSTGRES_GAME_USER=pg-user-marker POSTGRES_GAME_DB=pg-db-marker \
-            '# REDIS_PASSWORD: encrypted' 'IGNORED=$(touch forbidden)' > "$FX/state/env/$id.env"
-        printf '%s\n' REDIS_PASSWORD=redis-secret-marker POSTGRES_PASSWORD=pg-secret-marker POSTGRES_GAME_PASSWORD=pg-game-secret-marker POSTGRES_GAME_APP_PASSWORD=pg-app-secret-marker | bash "$HERE/fake-age.sh" -R "$WORK/recipients" > "$FX/state/secrets/$id.env.age"
-        printf 'TLS-PRIVATE-marker\n' | bash "$HERE/fake-age.sh" -R "$WORK/recipients" > "$FX/state/tls/$id/tls.key.age"
-    done
+    for id in alpha beta; do fixture_tenant "$FX/state" "$id" custom; done
     unset MISSING_CONTAINER NOTIFY_FAIL FAKE_AWS_FAIL_CP_MATCH FAKE_AGE_FAIL LOG_SECRETS
+}
+# One registered tenant in a state dir: registry row, env file, encrypted store
+# and TLS key ciphertext. Containers are named <prefix>-<id>-<kind>.
+fixture_tenant() {
+    local state=$1 id=$2 prefix=$3
+    mkdir -p "$state/env" "$state/secrets" "$state/tls/$id"
+    printf 'tenant-%s\t/fixture/%s\trpg-t-%s\t%s-%s\t21000\n' "$id" "$id" "$id" "$prefix" "$id" >> "$state/tenants.tsv"
+    printf '%s\n' POSTGRES_USER=pg-user-marker POSTGRES_DB=pg-db-marker \
+        POSTGRES_GAME_USER=pg-user-marker POSTGRES_GAME_DB=pg-db-marker \
+        '# REDIS_PASSWORD: encrypted' 'IGNORED=$(touch forbidden)' > "$state/env/$id.env"
+    printf '%s\n' REDIS_PASSWORD=redis-secret-marker POSTGRES_PASSWORD=pg-secret-marker POSTGRES_GAME_PASSWORD=pg-game-secret-marker POSTGRES_GAME_APP_PASSWORD=pg-app-secret-marker | bash "$HERE/fake-age.sh" -R "$WORK/recipients" > "$state/secrets/$id.env.age"
+    printf 'TLS-PRIVATE-marker\n' | bash "$HERE/fake-age.sh" -R "$WORK/recipients" > "$state/tls/$id/tls.key.age"
 }
 run() {
     STATUS=0
@@ -453,6 +493,168 @@ env_environment_wins() {
     [[ $STATUS == 0 && $(remote_manifest_count) == 1 ]] || return 1
     ! grep -Fq other-bucket "$FX/s3/calls.log" && [[ ! -e $FX/s3/bucket/other-bucket ]]
 }
+# Hosting-platform runner tree (TENANT_PLATFORM_DIR). The fixture is a second
+# backend/deploy tree under $FX/platform with its own registry, state dir and
+# identity; container prefixes differ per tree so the Docker log shows which
+# tree each dump came from.
+platform_case() {
+    new_case
+    PLATFORM=$FX/platform/backend/deploy
+    PSTATE=$PLATFORM/tenant/state
+    mkdir -p "$PSTATE"
+    printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n' > "$PSTATE/tenants.tsv"
+    local id
+    for id in "$@"; do fixture_tenant "$PSTATE" "$id" platform; done
+    export TENANT_PLATFORM_DIR=$PLATFORM TENANT_PLATFORM_SECRETS_IDENTITY=$WORK/platform-identity
+    printf 'AGE-SECRET-KEY-FAKE-PLATFORM-ONLY\n' > "$TENANT_PLATFORM_SECRETS_IDENTITY"
+    chmod 600 "$TENANT_PLATFORM_SECRETS_IDENTITY"
+    export TENANT_AGE_CMD="bash $WORK/tree-age"
+}
+row_for() { awk -F '\t' -v id="$1" '$1 == id {print $2 "\t" $3}' "$(manifest)"; }
+opened_with() {
+    local store=$1 identity=$2
+    grep -Fxq "$(readlink -f "$store") $identity" "$FX/identity.log"
+}
+platform_both_trees() {
+    platform_case gamma
+    run --apply
+    [[ $STATUS == 0 && $(remote_manifest_count) == 3 ]] || return 1
+    [[ $(awk -F '\t' '$3 == "success" && $4 ~ /^[0-9]+T[0-9]+Z$/ {n++} END {print n+0}' "$(manifest)") == 3 ]] || return 1
+    opened_with "$PSTATE/secrets/gamma.env.age" "$WORK/platform-identity" || return 1
+    opened_with "$FX/state/secrets/alpha.env.age" "$WORK/tenant-identity" || return 1
+    opened_with "$FX/state/secrets/beta.env.age" "$WORK/tenant-identity" || return 1
+    [[ $(wc -l < "$FX/identity.log") == 3 ]] || return 1
+    cmp "$PSTATE/secrets/gamma.env.age" "$FX/backups/gamma/secrets/gamma.env.age" || return 1
+    cmp "$PSTATE/tls/gamma/tls.key.age" "$FX/backups/gamma/secrets/tls.key.age" || return 1
+    local kind
+    for kind in postgres postgres-game redis; do
+        grep -Fq "platform-gamma-$kind" "$FX/docker.log" && grep -Fq "custom-alpha-$kind" "$FX/docker.log" || return 1
+    done
+    ! grep -Fq custom-gamma "$FX/docker.log" || return 1
+    [[ $(find "$FX/backups/runs" -name '*.tsv' | wc -l) == 1 && $(grep -c -- '--resolve' "$FX/notify.log") == 3 ]] || return 1
+    grep -Fq 'tenant gamma: success (offsite); tree platform' "$FX/output" &&
+        grep -Fq 'tenant alpha: success (offsite); tree primary' "$FX/output"
+}
+platform_wrong_identity() {
+    # The platform store opened with the primary identity fails that tenant only.
+    platform_case gamma
+    export TENANT_PLATFORM_SECRETS_IDENTITY=$WORK/tenant-identity
+    run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 2 ]] || return 1
+    [[ $(row_for gamma) == $'env\tfailed' && $(row_for alpha) == $'offsite\tsuccess' ]] || return 1
+    ! grep -Fq platform-gamma "$FX/docker.log"
+}
+platform_unset() {
+    # A platform tree on disk is ignored while TENANT_PLATFORM_DIR is unset.
+    platform_case gamma
+    unset TENANT_PLATFORM_DIR TENANT_PLATFORM_SECRETS_IDENTITY
+    run --apply
+    [[ $STATUS == 0 && $(remote_manifest_count) == 2 && ! -e $FX/backups/gamma ]] || return 1
+    [[ $(wc -l < "$(manifest)") == 3 ]] || return 1
+    ! grep -Fq platform-gamma "$FX/docker.log" && ! grep -Fq 'tree ' "$FX/output" &&
+        ! grep -Fq 'platform' "$FX/output" || return 1
+    run
+    [[ $STATUS == 0 ]] && grep -Fq 'DRY RUN: tenant alpha containers custom-alpha-{postgres,postgres-game,redis}' "$FX/output" &&
+        ! grep -Fq 'tree ' "$FX/output" && ! grep -Fq gamma "$FX/output"
+}
+platform_same_dir() {
+    # The wrapper case: the platform state dir is the primary one, read once
+    # and with the primary identity only.
+    new_case
+    mkdir -p "$FX/pd/tenant"
+    mv -- "$FX/state" "$FX/pd/tenant/state"
+    export TENANT_STATE_DIR=$FX/pd/tenant/state TENANT_PLATFORM_DIR=$FX/pd/./ \
+        TENANT_PLATFORM_SECRETS_IDENTITY=$WORK/platform-identity TENANT_AGE_CMD="bash $WORK/tree-age"
+    printf 'AGE-SECRET-KEY-FAKE-PLATFORM-ONLY\n' > "$TENANT_PLATFORM_SECRETS_IDENTITY"
+    chmod 600 "$TENANT_PLATFORM_SECRETS_IDENTITY"
+    run --apply
+    [[ $STATUS == 0 && $(remote_manifest_count) == 2 && $(wc -l < "$(manifest)") == 3 ]] || return 1
+    ! grep -Fq 'registry' "$(manifest)" || return 1
+    ! grep -Fq platform-identity "$FX/identity.log" || return 1
+    [[ $(grep -c 'its registry is read once' "$FX/output") == 1 ]]
+}
+platform_duplicate_id() {
+    platform_case alpha gamma
+    run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 2 ]] || return 1
+    [[ $(row_for alpha) == $'registry\tfailed' && $(row_for beta) == $'offsite\tsuccess' && $(row_for gamma) == $'offsite\tsuccess' ]] || return 1
+    [[ $(awk -F '\t' '$1 == "alpha"' "$(manifest)" | wc -l) == 1 ]] || return 1
+    # Nothing of alpha is read, dumped, copied or uploaded from either tree.
+    ! grep -Fq alpha "$FX/identity.log" || return 1
+    ! grep -Eq 'custom-alpha|platform-alpha' "$FX/docker.log" || return 1
+    [[ ! -e $FX/backups/alpha/secrets && ! -e $FX/s3/bucket/fixture-bucket/tenants/alpha ]] || return 1
+    grep -Fq 'registered in both the primary and the platform tenant registry' \
+        "$FX/backups/$(awk -F '\t' '$1 == "alpha" {print $6}' "$(manifest)")" || return 1
+    grep -- '--tenant alpha' "$FX/notify.log" | grep -Fq -- '--minutes 1500' &&
+        ! grep -- '--tenant alpha' "$FX/notify.log" | grep -Fq -- '--resolve'
+}
+platform_filter() {
+    platform_case gamma
+    run --apply --tenant gamma
+    [[ $STATUS == 0 && $(remote_manifest_count) == 1 && $(wc -l < "$(manifest)") == 2 ]] || return 1
+    [[ $(row_for gamma) == $'offsite\tsuccess' && ! -e $FX/backups/alpha ]] || return 1
+    ! grep -Fq custom- "$FX/docker.log" || return 1
+    run --apply --tenant unknown
+    [[ $STATUS == 1 ]] && grep -Fq 'Tenant unknown is not registered' "$FX/output"
+}
+platform_missing_registry() {
+    platform_case gamma
+    rm -- "$PSTATE/tenants.tsv"
+    run --apply
+    [[ $STATUS == 0 && $(remote_manifest_count) == 2 && $(wc -l < "$(manifest)") == 3 ]] || return 1
+    [[ $(grep -c '0 platform tenants' "$FX/output") == 1 ]] || return 1
+    # A platform directory that does not exist at all is the same case. The
+    # Docker stand-in keeps a BGSAVE marker per container; clear it so the rerun
+    # sees a fresh LASTSAVE.
+    rm -f -- "$FX"/save-*
+    export TENANT_PLATFORM_DIR=$FX/absent/backend/deploy
+    run --apply --tenant alpha
+    [[ $STATUS == 0 && $(grep -c '0 platform tenants' "$FX/output") == 1 ]] || return 1
+    # A relative path is a configuration error before any backup work.
+    rm -rf -- "$FX/backups" "$FX/docker.log" "$FX/notify.log" "$FX/s3"
+    export TENANT_PLATFORM_DIR=relative/backend/deploy
+    run --apply
+    no_backup_work && grep -Fq 'TENANT_PLATFORM_DIR must be an absolute path' "$FX/output"
+}
+platform_unreadable_registry() {
+    platform_case gamma
+    chmod 000 "$PSTATE/tenants.tsv"
+    run --apply
+    no_backup_work && grep -Fq 'Cannot read platform tenant registry' "$FX/output"
+}
+platform_dry_run() {
+    platform_case gamma
+    run
+    [[ $STATUS == 0 && ! -e $FX/backups && ! -e $FX/docker.log && ! -e $FX/s3 && ! -e $FX/notify.log && ! -e $FX/identity.log ]] || return 1
+    grep -Fq 'DRY RUN: tenant alpha containers custom-alpha-{postgres,postgres-game,redis}' "$FX/output" || return 1
+    grep -q '^\[tenant-backup\] DRY RUN: tenant alpha .*; tree primary$' "$FX/output" &&
+        grep -q '^\[tenant-backup\] DRY RUN: tenant gamma containers platform-gamma-.*; tree platform$' "$FX/output" || return 1
+    platform_case beta gamma
+    run
+    [[ $STATUS == 0 ]] && grep -Fq 'DRY RUN: tenant beta refused: registered in both the primary and the platform tenant registry' "$FX/output" &&
+        ! grep -Fq 'DRY RUN: tenant beta containers' "$FX/output"
+}
+platform_default_identity() {
+    # Unset TENANT_PLATFORM_SECRETS_IDENTITY: the identity under the home of
+    # the state dir owner, as getent reports it.
+    platform_case gamma
+    unset TENANT_PLATFORM_SECRETS_IDENTITY
+    local identity=$FX/phome/.config/rpg-mmo/tenant-secrets/identity
+    mkdir -p "${identity%/*}"
+    printf 'AGE-SECRET-KEY-FAKE-PLATFORM-HOME\n' > "$identity"
+    chmod 600 "$identity"
+    export PATH=$WORK/getent-bin:$PATH GETENT_HOME=$FX/phome GETENT_UID
+    GETENT_UID=$(stat -c %u "$PSTATE")
+    run --apply --tenant gamma
+    [[ $STATUS == 0 && $(row_for gamma) == $'offsite\tsuccess' ]] || return 1
+    opened_with "$PSTATE/secrets/gamma.env.age" "$identity" || return 1
+    # No passwd entry for the owner: the platform tenant fails, primary ones run.
+    rm -rf -- "$FX/backups"
+    export GETENT_UID=none
+    run --apply
+    [[ $STATUS == 1 && $(row_for gamma) == $'env\tfailed' && $(row_for alpha) == $'offsite\tsuccess' ]] || return 1
+    grep -Fq 'cannot resolve the platform secrets identity' "$FX/output"
+}
 cases=0 failures=0 unavailable=0
 check() {
     local label=$1; shift; cases=$((cases+1))
@@ -496,6 +698,16 @@ check 'database names survive while Redis, all PostgreSQL passwords and AWS secr
 check 'failure lasts 1500 minutes and a later success resolves the same tenant labels' recovery_notification
 check 'resolution delivery failure does not fail a successful backup' resolve_failure
 check 'held run lock refuses apply without manifest or page, permits dry run and releases on exit' run_locked
+check 'platform tree: both trees in one run, each tenant with its own state dir and identity' platform_both_trees
+check 'platform tree: a store opened with the other tree identity fails that tenant only' platform_wrong_identity
+check 'platform tree unset: platform registry ignored, output unchanged' platform_unset
+check 'platform state dir equal to the primary one is read once with the primary identity' platform_same_dir
+check 'tenant id in both registries is refused for that id only and paged' platform_duplicate_id
+check 'tenant filter selects a platform tenant' platform_filter
+check 'missing platform registry is zero platform tenants with one note; relative dir refused' platform_missing_registry
+check 'dry run names the tree of each tenant and the refused duplicate' platform_dry_run
+check 'default platform identity is under the home of the state dir owner' platform_default_identity
+check_env 'unreadable platform registry fails the run before any backup work' platform_unreadable_registry
 check_env 'env file 0600 owned by the running user supplies the offsite base' env_supplies_base
 check_env 'env file mode 0400 is accepted' env_read_only_mode
 check_env 'env file mode 0640 is refused before any backup work' env_group_readable
