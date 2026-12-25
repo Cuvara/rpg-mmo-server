@@ -4,7 +4,7 @@
   "plan": "s21-mvp-final-inventory",
   "task": "inv-platform-final",
   "supersedes": "docs/demo/2026-12-23/inventory/platform.json (58 rows; every id is kept)",
-  "method": "Every row re-read from git refs only (git ls-tree, git show, git grep, git log, git merge-base, git diff) in the sibling clones, never a working tree; CI facts from gh run list, gh run view and gh api on 2026-12-25. Every path named in a retained row was checked for existence at the refs below with a script over git ls-tree; whether a test passes is read from the CI runs in ci_runs, not assumed.",
+  "method": "Every row re-read from git refs only (git ls-tree, git show, git grep, git log, git merge-base, git diff) in the sibling clones, never a working tree; CI facts from gh run list, gh run view and gh api on 2026-12-25. Every path named in a retained row was checked for existence at the refs below with a script over git ls-tree; whether a test passes is read from the CI runs in ci_runs, not assumed. The 2026-12-25 live drill of the hosting platform is read from its sanitized record in rpg-mmo-server git (`docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`), not from a deployed system.",
   "state_vocabulary": {
     "VERIFIED": "Code merged at the ref and a green CI run on a ref whose git tree contains it, or a measurement or drill record in git; PR and merge commit are named in evidence.",
     "PARTIAL": "Part of the feature is proven; the gap field says what is missing.",
@@ -820,6 +820,7 @@
         "Where/tests @fedf3f8: Where: `server/src/http/stacks.ts`, `stack-health.ts`, `server/src/runner/` @fedf3f8. `server/test/http/stacks.test.ts`, `stack-health.test.ts`, `events-audit.test.ts`, `server/test/runner/tenant/executor.test.ts`; live acceptance `docs/acceptance/2026-12-15-control-plane-vm.md`",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
         "PR #44 (merge f5e0aea): `getStackHealth` now reports from the last host probe (contract 0.25.0: a fresh down probe is unhealthy, a stopped stack is stopped, a stale or never-probed stack is unknown)",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): `createStack` failed once (the provision script refused), the retry-provision call then passed; deprovision (`deleteStack`) succeeded at cleanup",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
@@ -942,11 +943,12 @@
         "Where @fedf3f8: `server/src/runner/github/`, `server/src/http/build-release-requests.ts`, `server/src/http/repository-setup.ts`; tests `server/test/runner/github.test.ts`, `server/test/stores/repository-connections.test.ts`, `server/test/http/repository-setup.test.ts`",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
         "PR #44 (merge f5e0aea): `createRepositorySetupState` issues a signed, single-use, tenant-bound setup_state (migrations 0038, 0039); a non-operator token can connect its one repository; an installation not restricted to the repository returns 422 installation-not-restricted; one that is not fresh returns 422 installation-not-fresh; attempts are locked and audited. Runbook `docs/operations/repository-connection.md`. See row hp-repo-setup-state",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): on a fresh test tenant connect repository returned 201 with status active; disconnect returned 204 and a second read 404; the token was revoked and the tenant resources were purged (the tenant record remains). The drill record does not mention the OAuth installation proof",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
-      "gap": "setup_state binds a connect to a tenant but is not cryptographic proof that the caller controls the GitHub App installation. The runbook walk (`docs/acceptance/2026-12-24-runbook-walk.md`) found the setup-state route missing in the deployed control plane at the time.",
-      "owner_action": "Turn on \"Request user authorization (OAuth) during installation\" in the GitHub App and the StudioHub proof flag (row hub-repo-installation-proof); deploy the s13 control plane to the test host.",
+      "gap": "setup_state binds a connect to a tenant but is not cryptographic proof that the caller controls the GitHub App installation. The runbook walk of 2026-12-24 (`docs/acceptance/2026-12-24-runbook-walk.md`) found the setup-state route missing in the deployed control plane at that time; the 2026-12-25 live drill deployed the s13 control plane to the test host and connected a repository (201, status active), which does not add the OAuth installation proof.",
+      "owner_action": "Turn on \"Request user authorization (OAuth) during installation\" in the GitHub App and the StudioHub proof flag (row hub-repo-installation-proof).",
       "suggested_fix": "After the owner switch, run one real customer connect end to end and record it.",
       "est_size": "S",
       "note": ""
@@ -960,16 +962,17 @@
       "prior_status": "partial",
       "change_vs_2026_12_23": "updated",
       "evidence": [
-        "Where/tests @fedf3f8: Where: `server/builder/build-sgl.sh`, `server/src/runner/build/`, `server/src/http/builds.ts` @fedf3f8. `server/test/http/builds.test.ts`, `server/test/runner/build.test.ts`, `server/builder/test/test_cases.py`, `server/test/builder/build-sgl.test.ts`; Live: `docs/acceptance/2026-12-20-build-release-hub.md` (fourth drill passed; first three stopped at builder defects, since fixed). v0 limits: the steps `contract_check`, `client_compile_check`, `customer_tests`, `content_validation` and `publish` are recorded `skipped`; images stay local on one shared build host (CHANGELOG)",
+        "Where/tests @fedf3f8: Where: `server/builder/build-sgl.sh`, `server/src/runner/build/`, `server/src/http/builds.ts` @fedf3f8. `server/test/http/builds.test.ts`, `server/test/runner/build.test.ts`, `server/builder/test/test_cases.py`, `server/test/builder/build-sgl.test.ts`; Live: `docs/acceptance/2026-12-20-build-release-hub.md` (fourth drill passed; first three stopped at builder defects, since fixed). v0 limits as written in the CHANGELOG: the steps `contract_check`, `client_compile_check`, `customer_tests`, `content_validation` and `publish` are recorded `skipped`; images stay local on one shared build host (PR #44 and the 2026-12-25 live build below supersede all of this except `publish` and the shared host)",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
         "PR #44 (merge f5e0aea): builder VERSION 3 runs `contract_check`, `content_validation`, `client_compile_check` and `customer_tests` (no network, non-root, read-only root, limits); VERSION 4 `publish` pushes to the configured registry and records a digest image_ref; with no registry configured publish is recorded skipped. The bash builder suite `server/test/builder/build-sgl.test.ts` runs in the Linux server job",
-        "Live: docs/acceptance/2026-12-20-build-release-hub.md (fourth drill passed). The runbook walk 2026-12-24 found the scanner image missing on the build host (FAIL row)",
+        "Live: docs/acceptance/2026-12-20-build-release-hub.md (fourth drill passed)",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): window 1 (02:39-02:49Z) deployed the control plane at hosting-platform f5e0aea (PR #44) with builder VERSION 4 and build contract 0.2, and rebuilt the sgl-scan image on the build host. Window 2 (02:50-02:59Z), fresh test tenant: the build of commit d2bc0e3 succeeded; fetch, shape_check, static_validation, sgl_identity, contract_check, client_compile_check, customer_tests, content_validation and native_aot_publish all ran and succeeded (none skipped); publish was skipped (no registry credential)",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
-      "gap": "Publish to a registry was never run live (the BUILDER_TEST_REGISTRY case is NOT_RUN in the s13 report and no registry is configured on the build host); the scanner image is not on the build host; the Python builder suite `server/builder/test/run.sh` is not run by any workflow; builds still run on one shared build host.",
+      "gap": "Publish to a registry was never run live (no registry credential on the build host; the BUILDER_TEST_REGISTRY case is NOT_RUN in the s13 report); the Python builder suite `server/builder/test/run.sh` is not run by any workflow; builds still run on one shared build host.",
       "owner_action": "",
-      "suggested_fix": "Configure one registry on the test build host, run one build with publish, load the scanner image, then plan a second build host.",
+      "suggested_fix": "Configure one registry on the test build host and run one build with publish, then plan a second build host.",
       "est_size": "M",
       "note": ""
     },
@@ -980,11 +983,12 @@
       "feature": "`sgl-scan`: static scan of customer Shared.GameLogic (rules SGL001 to SGL025)",
       "state": "VERIFIED",
       "prior_status": "verified",
-      "change_vs_2026_12_23": "unchanged",
+      "change_vs_2026_12_23": "updated",
       "evidence": [
         "Where/tests @fedf3f8: Where: `builder/sgl-scan/src/SglScan/`, `builder/sgl-scan/action/` @fedf3f8. `builder/sgl-scan/tests/SglScan.Tests/CaseTests.cs`, `EngineFixtureTests.cs`, `CliTests.cs`; The scanner image is not published (publication is a workflow dispatch plus owner steps)",
         "SGL scan image run 51340384689 success on df9dbd9 (PR #37), latest run of that workflow; the `sgl-scan` job (dotnet test builder/sgl-scan) is success in run 51715149365; `git diff df9dbd9 fedf3f8 -- builder/sgl-scan` touches README and sgl-scan.slnx only",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): the sgl-scan image was rebuilt on the build host in window 1; the live build's static_validation and sgl_identity steps succeeded",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
@@ -992,7 +996,7 @@
       "owner_action": "",
       "suggested_fix": "",
       "est_size": "",
-      "note": "The scanner image is not published (workflow_dispatch plus owner steps) and is absent from the test build host (runbook walk FAIL row)."
+      "note": "The scanner image is not published (workflow_dispatch plus owner steps). It was absent from the test build host at the 2026-12-24 runbook walk (FAIL row) and was rebuilt there on 2026-12-25 (live drill record)."
     },
     {
       "id": "hp-release-runner",
@@ -1001,11 +1005,12 @@
       "feature": "Release runner (3): `createRelease`, `listReleases`, `getRelease`; phases graceful stop, start, health check, join smoke; automatic rollback; engine-change backup guard",
       "state": "VERIFIED",
       "prior_status": "verified",
-      "change_vs_2026_12_23": "unchanged",
+      "change_vs_2026_12_23": "updated",
       "evidence": [
         "Where/tests @fedf3f8: Where: `server/src/runner/release/executor.ts`, `server/src/http/releases.ts` @fedf3f8. `server/test/http/releases.test.ts`, `server/test/runner/release.test.ts`, `server/test/runner/tenant/release-guard.test.ts`; live hub drill `docs/acceptance/2026-12-20-build-release-hub.md` (new and old damage rule observed through the StudioHub)",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
         "Live drill is the proof: docs/acceptance/2026-12-20-build-release-hub.md @fedf3f8 (new and old damage rule observed through the StudioHub)",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): release succeeded on a fresh test tenant after the control plane deploy (backup skipped 'first release, no deployed game logic'; join_smoke and identity_check succeeded)",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
@@ -1013,7 +1018,7 @@
       "owner_action": "",
       "suggested_fix": "",
       "est_size": "",
-      "note": "The 2026-12-23 live attempt (docs/acceptance/2026-12-23-release-rollback.md) aborted at the backup phase; the fix is in row hp-first-release-backup."
+      "note": "The 2026-12-23 live attempt (docs/acceptance/2026-12-23-release-rollback.md) aborted at the backup phase; the fix is in row hp-first-release-backup. The 2026-12-25 live drill (`docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`) then passed: release succeeded."
     },
     {
       "id": "hp-rollback",
@@ -1022,10 +1027,11 @@
       "feature": "Rollback (1): `rollbackRelease` to the previous succeeded deployment or a named build; refused when an older engine would meet newer game-state migrations",
       "state": "VERIFIED",
       "prior_status": "verified",
-      "change_vs_2026_12_23": "unchanged",
+      "change_vs_2026_12_23": "updated",
       "evidence": [
         "Where/tests @fedf3f8: Where: `server/src/runner/release/executor.ts`, `server/src/runner/tenant/release-guard.ts` @fedf3f8. `server/test/runner/release.test.ts`, `release-guard.test.ts`; explicit rollback in the hub drill record",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): rollback succeeded on the fresh test tenant; its backup step succeeded ('game-state schema 4') through the sudo wrapper",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
@@ -1111,9 +1117,9 @@
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
-      "gap": "Three runbooks were not walked: `agent-tokens.md`, `analytics-sink.md`, `mcp-publish.md`. Five walked steps FAILED and 34 were not run (paid resources, real tenants, key rotation). Eleven follow-ups are listed in the walk record.",
+      "gap": "Three runbooks were not walked: `agent-tokens.md`, `analytics-sink.md`, `mcp-publish.md`. Five walked steps FAILED in the walk of 2026-12-24 (not re-walked after the 2026-12-25 deploy) and 34 were not run (paid resources, real tenants, key rotation). Eleven follow-ups are listed in the walk record.",
       "owner_action": "",
-      "suggested_fix": "Walk the three remaining runbooks, close the five FAIL rows after the s13 control plane is deployed, re-walk.",
+      "suggested_fix": "Walk the three remaining runbooks and re-walk the five FAIL rows: the s13 control plane and the scanner image were put on the test hosts on 2026-12-25 (`docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`), so the scanner and setup-state rows may now pass, but the re-walk has not been run.",
       "est_size": "M",
       "note": ""
     },
@@ -1234,6 +1240,7 @@
         "Where @fedf3f8: test `server/test/http/stack-retry.test.ts`; runbook `docs/operations/incident-runbook.md` section 5.5; the retry is audited",
         "PR #44 (merge f5e0aea)",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): after one refused `createStack` provision, `retryStackProvision` (retry-provision) passed",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
@@ -1248,7 +1255,7 @@
       "area": "hosting-platform",
       "repo": "hosting-platform",
       "feature": "First release skips the pre-release backup with a recorded reason; later releases back up through a root-owned sudo wrapper and fail closed (contract 0.25.1)",
-      "state": "PARTIAL",
+      "state": "VERIFIED",
       "prior_status": null,
       "change_vs_2026_12_23": "new",
       "evidence": [
@@ -1256,14 +1263,15 @@
         "PR #44 (merge f5e0aea, task hp-first-release-backup)",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
         "Cause record: docs/acceptance/2026-12-23-release-rollback.md @fedf3f8 (the live release aborted at the backup phase; release and rollback \"NOT proven\" in that run)",
+        "Live drill 2026-12-25 (sanitized record `docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rpg-mmo-server): on a fresh test tenant the first release succeeded; its backup step was skipped with the recorded reason 'first release, no deployed game logic'; join_smoke and identity_check succeeded. The rollback that followed succeeded and its backup step succeeded ('game-state schema 4') through the sudo wrapper",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
-      "gap": "The fix is code and tests only. No live release with the fix is recorded on the platform side, and the 2026-12-23 record names release and rollback live as a tracked follow-up.",
+      "gap": "",
       "owner_action": "",
-      "suggested_fix": "Run one live release and one explicit rollback on a fresh tenant stack through the control plane and record it.",
-      "est_size": "S",
-      "note": ""
+      "suggested_fix": "",
+      "est_size": "",
+      "note": "The fail-closed path (backup refused or wrapper missing) was not exercised live; it is covered by the unit tests only."
     },
     {
       "id": "hp-scale-10k",
@@ -1294,7 +1302,7 @@
       "prior_status": "verified",
       "change_vs_2026_12_23": "state-changed",
       "evidence": [
-        "Where/tests @fedf3f8: Where: `agent-skills/.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `plugins/*/plugin.json` @fedf3f8. report records `claude plugin validate --strict` pass for all three (`docs/plans/s11-ai-agent-kit/report.md`)",
+        "Where/tests @fedf3f8: Where: `agent-skills/.claude-plugin/marketplace.json`, `agent-skills/.agents/plugins/marketplace.json`, `agent-skills/plugins/*/plugin.json` @fedf3f8. report records `claude plugin validate --strict` pass for all three (`docs/plans/s11-ai-agent-kit/report.md`)",
         "hosting-platform PR #38 (merge 0d4c7a9, 2026-12-24)",
         "hosting-platform Agent skills run 51705475646 success on f4862f7 (PR #45 merge, ancestor of fedf3f8). `git diff f4862f7 fedf3f8 -- agent-skills` is empty, so the run still covers agent-skills at main",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8",
@@ -1690,14 +1698,14 @@
       "prior_status": null,
       "change_vs_2026_12_23": "new",
       "evidence": [
-        "Where: GitHub organization runner list read with `gh api orgs/Cuvara/actions/runners` on 2026-12-25: runner vm-1 online, runner vm-2 offline, one more test runner online; workflows pick runners through the organization variable CI_RUNS_ON",
+        "Where: GitHub organization runner list read with `gh api orgs/Cuvara/actions/runners` on 2026-12-25: the first self-hosted runner online, the second self-hosted runner offline, one more test runner online; workflows pick runners through the organization variable CI_RUNS_ON",
         "hosting-platform sdk job editor-tests (runs 51726992982, 51710142288, 51715149335) did not start; annotation \"recent account payments have failed or your spending limit needs to be increased\"",
-        "Pipeline record: only runner vm-1 serves hosting-platform jobs, so runs queue and a main CI run took over 1h40m; runner vm-2 is systemd-disabled, probably by the CI runner memory guard"
+        "Pipeline record: only the first self-hosted runner serves hosting-platform jobs, so runs queue and a main CI run took over 1h40m; the second self-hosted runner is systemd-disabled, probably by the CI runner memory guard"
       ],
       "checked_at": "2026-12-25",
       "gap": "One runner serves hosting-platform; jobs on GitHub-hosted runners are blocked by billing; runs serialize on the single runner.",
-      "owner_action": "Fix Actions billing or the spending limit, and decide with ops whether runner vm-2 is enabled (check why it was disabled first).",
-      "suggested_fix": "Enable vm-2 after the memory-guard check; make runner health a CI precondition.",
+      "owner_action": "Fix Actions billing or the spending limit, and decide with ops whether the second self-hosted runner is enabled (check why it was disabled first).",
+      "suggested_fix": "Enable the second self-hosted runner after the memory-guard check; make runner health a CI precondition.",
       "est_size": "S",
       "note": ""
     },
@@ -1751,8 +1759,8 @@
         "total": 24
       },
       "hosting-platform": {
-        "VERIFIED": 19,
-        "PARTIAL": 7,
+        "VERIFIED": 20,
+        "PARTIAL": 6,
         "OWNER_GATE": 2,
         "MISSING": 0,
         "total": 28
@@ -1773,8 +1781,8 @@
       }
     },
     "total": {
-      "VERIFIED": 49,
-      "PARTIAL": 10,
+      "VERIFIED": 50,
+      "PARTIAL": 9,
       "OWNER_GATE": 14,
       "MISSING": 0,
       "total": 73
@@ -1824,8 +1832,8 @@
     {
       "priority": 5,
       "id": "G05",
-      "gate": "Self-hosted runner vm-2",
-      "owner_action": "Check why runner vm-2 is disabled (memory guard), then enable it.",
+      "gate": "Second self-hosted runner",
+      "owner_action": "Check why the second self-hosted runner is disabled (memory guard), then enable it.",
       "unblocks_rows": [
         "ops-ci-runners"
       ]
@@ -1906,7 +1914,7 @@
     }
   ],
   "limitations": [
-    "No deployed system was read: the Hub, the control plane and the tenant hosts were not queried, so deployment state (for example whether /docs answers 200 live, or whether the control plane runs contract 0.26.0) is not claimed.",
+    "No deployed system was read: the Hub, the control plane and the tenant hosts were not queried, so deployment state (for example whether /docs answers 200 live, or whether the control plane runs contract 0.26.0) is not claimed. One live drill record is cited (`docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md`, rows hp-first-release-backup, hp-builder, hp-release-runner, hp-rollback, hp-stack-lifecycle, hp-stack-retry, hp-repo-connection, hp-sgl-scan): it is a record in git and this task did not query any deployed system.",
     "VERIFIED means code at the ref plus a green CI run on an identical git tree, or a record in git; it is not a statement about production. Rows that need a live proof carry it as PARTIAL or OWNER_GATE.",
     "The two newest main push runs are red for infrastructure reasons (StudioHub 22dfa99, hosting-platform fedf3f8). Evidence uses the green runs on the PR heads whose git trees equal main; this task did not re-run either main run.",
     "The sdk job editor-tests did not start and the llms drift steps were skipped, so those two checks have no CI run behind them.",
@@ -1915,6 +1923,6 @@
     "Container suites need Docker, which is off locally by owner decision, so nothing was run locally.",
     "npm registry state was read with npm view (public registry), not from a git ref.",
     "Staff console modules (fleet, economy, game data, level design, liveops, players, servers, releases, monitoring) are not inventoried, as on 2026-12-23.",
-    "The game-server side of analytics export (rpg-mmo-server) and the rpg-mmo-server tenant drills are outside this platform inventory."
+    "The game-server side of analytics export (rpg-mmo-server) and the game-server tenant drills are outside this platform inventory; the one platform drill record cited here is the 2026-12-25 s13 release and rollback drill."
   ]
 }
