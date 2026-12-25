@@ -33,8 +33,30 @@ optional_secret() {
     printf '%s' "$value"
 }
 
+# True only when the secret file is not mounted at all: no file, no directory and
+# no symlink (a dangling symlink is not absent). A file that exists but is a
+# symlink, unreadable or not a regular file is NOT absent and still fails closed
+# in secret / optional_secret.
+secret_absent() {
+    file=${TENANT_SECRET_DIR:?}/$1
+    [ ! -e "$file" ] && [ ! -L "$file" ]
+}
+
+# Analytics-only secrets (REDIS_PASSWORD and ANALYTICS_PLAYER_KEY for nakama,
+# ANALYTICS_PLAYER_KEY for gameserver-dotnet) were added to the tenant mounts
+# after some tenant containers were created. Such a container keeps its old
+# mounts across a plain stop/start or a restart-policy restart while this
+# bind-mounted entrypoint is already new. Tolerate only that case: warn once on
+# stderr, naming the key and never a value, and let the caller run with
+# analytics disabled. Every other secret stays fail-closed.
+warn_old_mount() {
+    echo "tenant: WARNING: runtime secret file not mounted: $1 (container predates the analytics mounts); analytics disabled; recreate with: tenant.sh start <id> --apply" >&2
+}
+
 case ${TENANT_SECRET_WRAPPER:-} in
 nakama)
+    # Binary override so the wrapper is testable offline; compose never sets it.
+    nakama_bin=${TENANT_NAKAMA_BIN:-/nakama/nakama}
     db_password=$(secret POSTGRES_PASSWORD)
     jwt_secret=$(secret JWT_SECRET)
     JWT_SECRET=$jwt_secret
@@ -44,7 +66,7 @@ nakama)
     http_key=$(secret NAKAMA_HTTP_KEY)
     [ -n "${POSTGRES_USER:-}" ] || POSTGRES_USER=nakama
     [ -n "${POSTGRES_DB:-}" ] || POSTGRES_DB=nakama
-    /nakama/nakama migrate up \
+    "$nakama_bin" migrate up \
         --database.address "$POSTGRES_USER:$db_password@postgres:5432/$POSTGRES_DB"
     set --
     if [ -n "${NAKAMA_TLS_CERT:-}" ] || [ -n "${NAKAMA_TLS_KEY:-}" ]; then
@@ -74,21 +96,32 @@ nakama)
     # Analytics export (ADR 0004): runtime env only, same order as
     # docker-compose.yml. The password and the player key come from the
     # runtime secret files; the key is never echoed.
-    redis_password=$(secret REDIS_PASSWORD)
-    analytics_player_key=$(optional_secret ANALYTICS_PLAYER_KEY)
-    if [ -n "${REDIS_ADDR:-}" ]; then
-        set -- "$@" --runtime.env "REDIS_ADDR=$REDIS_ADDR"
+    # A container created before these two files were mounted runs with the
+    # whole analytics export off: no half-configured Redis export starts.
+    analytics_mounted=1
+    for name in REDIS_PASSWORD ANALYTICS_PLAYER_KEY; do
+        if secret_absent "$name"; then
+            warn_old_mount "$name"
+            analytics_mounted=0
+        fi
+    done
+    if [ "$analytics_mounted" = 1 ]; then
+        redis_password=$(secret REDIS_PASSWORD)
+        analytics_player_key=$(optional_secret ANALYTICS_PLAYER_KEY)
+        if [ -n "${REDIS_ADDR:-}" ]; then
+            set -- "$@" --runtime.env "REDIS_ADDR=$REDIS_ADDR"
+        fi
+        if [ -n "$redis_password" ]; then
+            set -- "$@" --runtime.env "REDIS_PASSWORD=$redis_password"
+        fi
+        if [ -n "$analytics_player_key" ]; then
+            set -- "$@" --runtime.env "ANALYTICS_PLAYER_KEY=$analytics_player_key"
+        fi
+        if [ -n "${ANALYTICS_STREAM_MAXLEN:-}" ]; then
+            set -- "$@" --runtime.env "ANALYTICS_STREAM_MAXLEN=$ANALYTICS_STREAM_MAXLEN"
+        fi
     fi
-    if [ -n "$redis_password" ]; then
-        set -- "$@" --runtime.env "REDIS_PASSWORD=$redis_password"
-    fi
-    if [ -n "$analytics_player_key" ]; then
-        set -- "$@" --runtime.env "ANALYTICS_PLAYER_KEY=$analytics_player_key"
-    fi
-    if [ -n "${ANALYTICS_STREAM_MAXLEN:-}" ]; then
-        set -- "$@" --runtime.env "ANALYTICS_STREAM_MAXLEN=$ANALYTICS_STREAM_MAXLEN"
-    fi
-    exec /nakama/nakama "$@" \
+    exec "$nakama_bin" "$@" \
         --name rpg-nakama-local \
         --database.address "$POSTGRES_USER:$db_password@postgres:5432/$POSTGRES_DB" \
         --logger.level DEBUG \
@@ -125,7 +158,13 @@ gameserver-dotnet)
     export JOIN_TOKEN_SECRET REDIS_PASSWORD NAKAMA_HTTP_KEY TRANSPORT_KEY GAME_DB_URL
     # Analytics pseudonym key (ADR 0004): empty file = analytics disabled, so
     # the variable is exported only when non-empty. Never echoed.
-    ANALYTICS_PLAYER_KEY=$(optional_secret ANALYTICS_PLAYER_KEY)
+    # A container created before the mount existed has no file: warn, disable.
+    if secret_absent ANALYTICS_PLAYER_KEY; then
+        warn_old_mount ANALYTICS_PLAYER_KEY
+        ANALYTICS_PLAYER_KEY=
+    else
+        ANALYTICS_PLAYER_KEY=$(optional_secret ANALYTICS_PLAYER_KEY)
+    fi
     if [ -n "$ANALYTICS_PLAYER_KEY" ]; then
         export ANALYTICS_PLAYER_KEY
     else

@@ -5,6 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Tenant recreate after an overlay change (s20). On 2026-12-25 the tenant `bklaunch` crash-looped after a plain
+  stop/start. Its containers predated `f7f290ad`, which added the `REDIS_PASSWORD` and `ANALYTICS_PLAYER_KEY` mounts.
+  The refreshed, bind-mounted `tenant/tenant-secret-entrypoint.sh` then failed closed on the missing files. Two fixes:
+  - `tenant/tenant-secret-entrypoint.sh` tolerates old mounts for the analytics-only secrets. When the file is not
+    mounted, it prints a warning that names the key and the fix, then starts with analytics disabled. Every other
+    secret, and a symlinked or unreadable analytics file, still fails closed (`tests/tenant/entrypoint_compat_test.sh`).
+  - `host/sync-tenant-tree.sh` compares the compose overlays and the entrypoint before and after `--apply`. When they
+    changed, it recreates each running tenant with `tenant/tenant.sh start <id> --apply` as `--owner`. `--no-recreate`
+    prints the commands instead (`tests/tenant/sync_tree_test.sh`, `docs/RUNBOOK-CLOUD-VM.md` section 15).
+    `tests/tenant/tenant_test.sh` now also runs `sync_tree_test.sh`, so CI covers it.
+
 ### Added
 - S13 platform gaps: root-owned tenant backup wrapper `/usr/local/sbin/rpg-tenant-backup` with a single sudoers rule
   (`templates/sudoers-tenant-backup`: the deploy account may run only `--apply --tenant <id>` as root), a
