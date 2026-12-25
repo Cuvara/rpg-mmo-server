@@ -26,6 +26,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (timer)" and `host/disk-hygiene.env.example`. Installing or applying on the VM stays a human-gated step.
 
 ### Added
+- Drill record `docs/drills/2026-12-25-disk-hygiene-apply.md`: the s31 disk hygiene follow-up installed and run once with
+  `--apply` on the cloud test VM after a dry run and a keep-set gate (2 CD images removed, step failures 0, about
+  103 MiB freed, disk still at 90%), plus the capacity and CI flake follow-ups.
 - Disk hygiene gaps (s31, test VM at 3.45 GiB free of 47.39 with a 2.9 GB build cache and 3.8 GB of unused tagged
   images). `rpg-disk-hygiene` builds one keep set before any image step: every image a container uses, each tenant's
   current and previous release (`DISK_HYGIENE_TENANT_STATE_DIRS`, read as data) and, per
