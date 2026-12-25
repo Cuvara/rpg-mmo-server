@@ -28,6 +28,8 @@ const (
 	RPCLedgerList = "admin_ledger_list"
 	// RPCPurchaseList pages the purchase records of one game. Server-only.
 	RPCPurchaseList = "admin_purchase_list"
+	// RPCPlayerSearch finds players by exact user id or username. Server-only.
+	RPCPlayerSearch = "admin_player_search"
 	// RPCPurchaseValidate validates a store receipt and grants its bundle.
 	// Client sessions only (rate-limited); the user comes from the session.
 	RPCPurchaseValidate = "purchase_validate"

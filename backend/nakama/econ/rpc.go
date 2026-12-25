@@ -199,6 +199,44 @@ type PurchaseListResponse struct {
 	Cursor    string           `json:"cursor,omitempty"`
 }
 
+// --- admin_player_search (server-only) ---
+
+// MaxPlayerSearchQueryLen bounds the admin_player_search query (bytes).
+const MaxPlayerSearchQueryLen = 128
+
+// PlayerSearchRequest is the admin_player_search payload. Query is matched
+// exactly, as a user id (canonical UUID) and as a username.
+type PlayerSearchRequest struct {
+	GameID string `json:"game_id,omitempty"`
+	Query  string `json:"query"`
+}
+
+// PlayerCharacter is one roster entry of a found player in the requested game.
+type PlayerCharacter struct {
+	CharacterID string `json:"character_id"`
+	Name        string `json:"name"`
+	Slot        int    `json:"slot"`
+}
+
+// PlayerSummary is one admin_player_search match.
+type PlayerSummary struct {
+	UserID      string `json:"user_id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	// CreateTime is unix seconds.
+	CreateTime int64 `json:"create_time"`
+	Online     bool  `json:"online"`
+	// Characters is the roster of the requested game in slot order, never
+	// null.
+	Characters []PlayerCharacter `json:"characters"`
+}
+
+// PlayerSearchResponse is the admin_player_search response: at most two
+// players (the id match first, then the username match), never null.
+type PlayerSearchResponse struct {
+	Players []PlayerSummary `json:"players"`
+}
+
 // --- purchase_validate (client session only) ---
 
 // PurchaseValidateRequest is the purchase_validate payload. The beneficiary
