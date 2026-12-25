@@ -2110,13 +2110,15 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(self.removed_tags(), [image_id(61)])
         self.assertEqual(kv["dangling_mode"], "per-id")
 
-    def test_a_failed_per_id_dangling_removal_is_counted_and_exits_three(self):
+    def test_a_refused_per_id_dangling_removal_is_counted_but_does_not_fail_the_run(self):
+        # Docker refuses `image rm <id>` for an ID with child images or several digests;
+        # with OnFailure= wired that must not alert on every run.
         env = self.dangling_scenario()
         (self.fake / "rm_fail").write_text("", encoding="utf-8")
         proc = self.run_script("--apply", env=env)
-        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         _, kv = self.summary(proc)
-        self.assertEqual((kv["dangling_rm_failed"], kv["dangling_removed"], kv["step_failures"]), ("1", "0", "1"))
+        self.assertEqual((kv["dangling_rm_failed"], kv["dangling_removed"], kv["step_failures"]), ("1", "0", "0"))
 
     def test_without_a_dangling_id_in_the_keep_set_the_bulk_prune_stays(self):
         self.images.append(f"<none>\t<none>\t{image_id(70)}\t{created(30)}")
@@ -2703,7 +2705,9 @@ class DiskHygieneProbeTests(unittest.TestCase):
                          (DEPLOY / "host" / "disk-hygiene.sh", tree / "host" / "disk-hygiene.sh"),
                          (DEPLOY / "host" / "disk-hygiene.env.example", tree / "host" / "disk-hygiene.env.example"),
                          (DEPLOY / "systemd" / "rpg-disk-hygiene.service", tree / "systemd" / "rpg-disk-hygiene.service"),
-                         (DEPLOY / "systemd" / "rpg-disk-hygiene.timer", tree / "systemd" / "rpg-disk-hygiene.timer")):
+                         (DEPLOY / "systemd" / "rpg-disk-hygiene.timer", tree / "systemd" / "rpg-disk-hygiene.timer"),
+                         (DEPLOY / "systemd" / "rpg-notify-failure@.service",
+                          tree / "systemd" / "rpg-notify-failure@.service")):
             shutil.copy(src, dst)
         root = pathlib.Path(self.tmp.name) / "inst-root"
         root.mkdir(exist_ok=True)

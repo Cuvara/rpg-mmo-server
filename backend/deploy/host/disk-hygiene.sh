@@ -1076,8 +1076,10 @@ dangling_step() {
         if "$DOCKER" image rm "$id2" >/dev/null 2>&1; then
           dangling_removed=$((dangling_removed + 1))
         else
+          # Docker refuses a plain `image rm <id>` for an ID with child images or
+          # several digests. That recurs on every run, so it is counted in the
+          # summary but is not a step failure (OnFailure= would fire every run).
           dangling_rm_failed=$((dangling_rm_failed + 1))
-          fail_step
         fi
       else
         dangling_removed=$((dangling_removed + 1))

@@ -158,7 +158,7 @@ for k in Result ExecMainStatus ExecMainExitTimestamp ActiveState; do
   echo "service.$k=$(show_value "$service_out" "$k")"
 done
 
-sha_of() { # file -> hex digest or empty
+sha_of() { # prints the hex digest of a file, or nothing
   local h=''
   have "$SHA256SUM" || return 0
   [[ -f $1 && -r $1 ]] || return 0
