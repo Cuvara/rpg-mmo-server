@@ -135,4 +135,4 @@ else
 fi
 echo "sgl-golden: vectors are .json and sgl-identity.py hashes only .cs files, so SglIdentity.cs does not change with the vectors."
 echo "sgl-golden: run python3 SglTools/sgl-identity.py --sgl-dir $sgl_path --write only if you changed .cs files."
-echo "sgl-golden: aoi.json and snapshot_merger.json are replay-only (no generator)."
+echo "sgl-golden: aoi.json, snapshot_merger.json, command_opcodes.json and custom_fields.json are replay-only (no generator)."

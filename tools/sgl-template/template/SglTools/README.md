@@ -138,7 +138,7 @@ bash SglTools/sgl-golden.sh [--sgl-path <path>] [--check]
 - With `--check` it regenerates into a temp directory, writes nothing, and exits 1 if any committed vector differs.
 - `--sgl-path` is relative to the Unity project root (or absolute); the default is `Packages/com.rpgmmo.shared-gamelogic`.
 
-`aoi.json` and `snapshot_merger.json` have no generator and stay replay-only. Edit them by hand or with your own tool
+`aoi.json`, `snapshot_merger.json`, `command_opcodes.json` and `custom_fields.json` have no generator and stay replay-only. Edit them by hand or with your own tool
 and keep the format.
 
 `sgl-identity.py` hashes only `.cs` files, so regenerating vectors does not change `SglIdentity.cs`. A rule change in a

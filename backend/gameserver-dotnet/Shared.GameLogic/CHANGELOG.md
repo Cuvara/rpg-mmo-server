@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-25
+
+### Fixed
+- The `sgl-template` customer test suite now replays `custom_fields.json`, so `VectorCoverageTests` passes and the template release asset builds again. No API, golden vector or simulation change; engine contract stays `0.4`.
+
 ## [0.14.0] - 2026-12-24
 
 ### Added
