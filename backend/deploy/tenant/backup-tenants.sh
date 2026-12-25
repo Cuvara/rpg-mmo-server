@@ -35,7 +35,7 @@ done
 BACKUP_ENV_DEFAULT=/etc/rpg-mmo/tenant-backup.env
 BACKUP_ENV_KEYS=(TENANT_OFFSITE_S3_BASE OFFSITE_AGE_RECIPIENTS OFFSITE_AGE_RECIPIENTS_FILE
     TENANT_SECRETS_RECIPIENTS_FILE TENANT_STATE_DIR TENANT_BACKUP_ROOT TENANT_SECRETS_IDENTITY
-    OFFSITE_S3_ENDPOINT OFFSITE_RETENTION_DAYS OFFSITE_PRUNE_MODE OFFSITE_KEEP_MIN
+    TENANT_PLATFORM_DIR TENANT_PLATFORM_SECRETS_IDENTITY OFFSITE_S3_ENDPOINT OFFSITE_RETENTION_DAYS OFFSITE_PRUNE_MODE OFFSITE_KEEP_MIN
     OFFSITE_MAX_AGE_HOURS BACKUP_KEEP AWS_PROFILE AWS_DEFAULT_REGION AWS_REGION
     AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN ALERTMANAGER_URL)
 backup_env_refuse() {
@@ -261,36 +261,107 @@ record_offsite_set() {
     done
 }
 
-# Capture the registry once; provisioning publishes it atomically. Never source
-# tenant env files: only the explicit connection keys are read with lib.sh.
-ROWS=()
-if [[ -e $STATE_DIR/tenants.tsv ]]; then
-    [[ -r $STATE_DIR/tenants.tsv ]] || { echo 'Cannot read tenant registry' >&2; exit 1; }
-    mapfile -t ROWS < "$STATE_DIR/tenants.tsv"
+# Two registry trees. The primary tree is STATE_DIR (the checkout this script
+# runs from, or TENANT_STATE_DIR). TENANT_PLATFORM_DIR optionally names the
+# backend/deploy directory of the hosting-platform runner tree, whose tenants
+# the control plane provisions and whose secret stores are encrypted to that
+# tree owner's age identity. Its state dir is $TENANT_PLATFORM_DIR/tenant/state;
+# its identity is TENANT_PLATFORM_SECRETS_IDENTITY, or by default the identity
+# under the home directory of the uid that owns that state dir (the pair the
+# sudo wrapper pins). Each tenant runs with its own tree's state dir and
+# identity; the backup root, run lock, manifest and notifications are shared.
+# A platform state dir that resolves to STATE_DIR is read once, as primary.
+PLATFORM_DIR=${TENANT_PLATFORM_DIR:-}
+PLATFORM_STATE_DIR=''
+PLATFORM_IDENTITY=''
+if [[ -n $PLATFORM_DIR ]]; then
+    [[ $PLATFORM_DIR == /* && $PLATFORM_DIR != *$'\t'* && $PLATFORM_DIR != *$'\n'* ]] ||
+        { echo 'TENANT_PLATFORM_DIR must be an absolute path' >&2; exit 1; }
+    PLATFORM_STATE_DIR=$PLATFORM_DIR/tenant/state
+    if [[ $(realpath -m -- "$PLATFORM_STATE_DIR") == "$(realpath -m -- "$STATE_DIR")" ]]; then
+        echo '[tenant-backup] platform state dir is the primary state dir; its registry is read once' >&2
+        PLATFORM_STATE_DIR=''
+    fi
 fi
-IDS=() PREFIXES=()
-declare -A SEEN=()
-for row in "${ROWS[@]}"; do
-    IFS=$'\t' read -r environment directory project prefix ports <<< "$row"
-    [[ $environment == tenant-* ]] || continue
-    id=${environment#tenant-}
-    valid_id "$id" && [[ $prefix =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { echo 'Malformed tenant registry identity' >&2; exit 1; }
-    [[ -z ${SEEN[$id]+x} ]] || { echo 'Duplicate tenant registry identity' >&2; exit 1; }
-    SEEN[$id]=1
-    selected "$id" || continue
-    IDS+=("$id"); PREFIXES+=("$prefix")
+# The platform identity default: <home of the state dir owner>/.config/... .
+# Returns 1 when the owner or its home cannot be resolved.
+platform_identity_resolve() {
+    local uid home
+    if [[ -n ${TENANT_PLATFORM_SECRETS_IDENTITY:-} ]]; then
+        PLATFORM_IDENTITY=$TENANT_PLATFORM_SECRETS_IDENTITY
+        return 0
+    fi
+    uid=$(stat -c %u -- "$PLATFORM_STATE_DIR" 2>/dev/null) || return 1
+    [[ $uid =~ ^[0-9]+$ ]] || return 1
+    home=$(getent passwd "$uid" 2>/dev/null | head -n 1 | cut -d: -f6) || return 1
+    [[ $home == /* ]] || return 1
+    PLATFORM_IDENTITY=$home/.config/rpg-mmo/tenant-secrets/identity
+}
+
+# Capture each registry once; provisioning publishes it atomically. Never source
+# tenant env files: only the explicit connection keys are read with lib.sh.
+# A duplicate id inside one registry fails the run. An id present in both
+# registries is refused for that id only: it is never backed up under the
+# other tree's identity, and the other tenants still run.
+IDS=() PREFIXES=() TREES=()
+declare -A TREE_OF=()
+registry_read() {
+    local file=$1 tree=$2 row environment directory project prefix ports id
+    local -a rows=()
+    local -A here=()
+    if [[ ! -e $file ]]; then
+        [[ $tree == primary ]] ||
+            printf '[tenant-backup] platform tenant registry %s does not exist; 0 platform tenants\n' "$file" >&2
+        return 0
+    fi
+    if [[ ! -r $file ]]; then
+        if [[ $tree == primary ]]; then echo 'Cannot read tenant registry' >&2
+        else echo 'Cannot read platform tenant registry' >&2; fi
+        exit 1
+    fi
+    mapfile -t rows < "$file"
+    for row in "${rows[@]}"; do
+        IFS=$'\t' read -r environment directory project prefix ports <<< "$row"
+        [[ $environment == tenant-* ]] || continue
+        id=${environment#tenant-}
+        valid_id "$id" && [[ $prefix =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { echo 'Malformed tenant registry identity' >&2; exit 1; }
+        [[ -z ${here[$id]+x} ]] || { echo 'Duplicate tenant registry identity' >&2; exit 1; }
+        here[$id]=1
+        if [[ -n ${TREE_OF[$id]+x} ]]; then TREE_OF[$id]=both; continue; fi
+        TREE_OF[$id]=$tree
+        selected "$id" || continue
+        IDS+=("$id"); PREFIXES+=("$prefix"); TREES+=("$tree")
+    done
+}
+registry_read "$STATE_DIR/tenants.tsv" primary
+[[ -z $PLATFORM_STATE_DIR ]] || registry_read "$PLATFORM_STATE_DIR/tenants.tsv" platform
+for i in "${!IDS[@]}"; do
+    [[ ${TREE_OF[${IDS[i]}]} != both ]] || TREES[i]=duplicate
 done
 for id in "${FILTER[@]}"; do
-    [[ -n ${SEEN[$id]+x} ]] || { printf 'Tenant %s is not registered\n' "$id" >&2; exit 1; }
+    [[ -n ${TREE_OF[$id]+x} ]] || { printf 'Tenant %s is not registered\n' "$id" >&2; exit 1; }
 done
 if ((${#IDS[@]} == 0)); then echo '[tenant-backup] no tenants selected (no tenants in registry)'; exit 0; fi
+DUPLICATE_REASON='registered in both the primary and the platform tenant registry'
 if [[ $APPLY == 0 ]]; then
     for i in "${!IDS[@]}"; do
-        printf '[tenant-backup] DRY RUN: tenant %s containers %s-{postgres,postgres-game,redis}; dumps %s/%s; offsite %s/%s\n' \
-            "${IDS[i]}" "${PREFIXES[i]}" "$ROOT" "${IDS[i]}" "$BASE" "${IDS[i]}"
+        if [[ ${TREES[i]} == duplicate ]]; then
+            printf '[tenant-backup] DRY RUN: tenant %s refused: %s\n' "${IDS[i]}" "$DUPLICATE_REASON"
+            continue
+        fi
+        tree_note=''
+        [[ -z $PLATFORM_DIR ]] || tree_note="; tree ${TREES[i]}"
+        printf '[tenant-backup] DRY RUN: tenant %s containers %s-{postgres,postgres-game,redis}; dumps %s/%s; offsite %s/%s%s\n' \
+            "${IDS[i]}" "${PREFIXES[i]}" "$ROOT" "${IDS[i]}" "$BASE" "${IDS[i]}" "$tree_note"
     done
     exit 0
 fi
+for tree in "${TREES[@]}"; do
+    [[ $tree == platform ]] || continue
+    platform_identity_resolve ||
+        printf '[tenant-backup] cannot resolve the platform secrets identity; platform tenants fail\n' >&2
+    break
+done
 umask 077
 # Serialize applies sharing this backup root, before any manifest or dump writes.
 # Contention is an operator/run error, not a tenant failure: exit without paging.
@@ -307,7 +378,7 @@ export TENANT_BACKUP_DOCKER
 export -f docker docker.exe
 failed=0
 for i in "${!IDS[@]}"; do
-    id=${IDS[i]} prefix=${PREFIXES[i]}
+    id=${IDS[i]} prefix=${PREFIXES[i]} tree=${TREES[i]}
     step=env result=failed set_id='' dumps=''
     log_dir=$ROOT/$id/logs
     mkdir -p -- "$log_dir"
@@ -316,6 +387,20 @@ for i in "${!IDS[@]}"; do
     # a previous run's diagnostics, even on clocks with coarse resolution.
     log_file=$(mktemp "$log_dir/$(date -u +%Y%m%dT%H%M%S%NZ)-XXXXXX.log")
     log_name=${log_file##*/}
+    if [[ $tree == duplicate ]]; then
+        # Refused before any secret is read: no dump, copy, upload or decrypt.
+        step=registry
+        printf '[tenant-backup] refusing tenant %s: %s\n' "$id" "$DUPLICATE_REASON" > "$log_file"
+        prune_logs "$log_dir"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$step" "$result" '' '' "$id/logs/$log_name" >> "$MANIFEST"
+        printf '[tenant-backup] tenant %s: %s (%s: %s); log: %s\n' "$id" "$result" "$step" "$DUPLICATE_REASON" "$log_file"
+        failed=1
+        notify_backup "$id" "$step" "$result"
+        continue
+    fi
+    # Each tenant reads its own tree's state dir and secrets identity.
+    tenant_state=$STATE_DIR
+    [[ $tree != platform ]] || tenant_state=$PLATFORM_STATE_DIR
     # Persist progress outside the subshell without exposing credentials to the
     # parent. Redact secrets before persisting the helper diagnostics.
     printf 'env\n' > "$WORK/step"
@@ -325,6 +410,13 @@ for i in "${!IDS[@]}"; do
         # Isolate each load failure so other tenants still back up. Both sides
         # of the inner pipeline inherit the same in-memory redaction values.
         trap tenant_secrets_cleanup EXIT
+        STATE_DIR=$tenant_state
+        if [[ $tree == platform ]]; then
+            [[ -n $PLATFORM_IDENTITY ]] || tenant_fail 'platform secrets identity cannot be resolved'
+            export TENANT_SECRETS_IDENTITY=$PLATFORM_IDENTITY
+        fi
+        # Configure age for this tenant's identity, never one a caller cached.
+        TENANT_SECRETS_CONFIGURED=0
         export TENANT_ID=$id TENANT_SECRETS_LOADED=0
         TENANT_SECRETS=()
         [[ -r $STATE_DIR/env/$id.env ]] || exit 1
@@ -403,7 +495,11 @@ for i in "${!IDS[@]}"; do
     done
     prune_logs "$log_dir"
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$step" "$result" "$set_id" "$dumps" "$id/logs/$log_name" >> "$MANIFEST"
-    printf '[tenant-backup] tenant %s: %s (%s); log: %s\n' "$id" "$result" "$step" "$log_file"
+    if [[ -n $PLATFORM_DIR ]]; then
+        printf '[tenant-backup] tenant %s: %s (%s); tree %s; log: %s\n' "$id" "$result" "$step" "$tree" "$log_file"
+    else
+        printf '[tenant-backup] tenant %s: %s (%s); log: %s\n' "$id" "$result" "$step" "$log_file"
+    fi
     if [[ $result != success ]]; then failed=1; fi
     notify_backup "$id" "$step" "$result"
 done
