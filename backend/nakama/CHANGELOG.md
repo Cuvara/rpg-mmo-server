@@ -16,6 +16,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   returned, and checks that the overflow case dropped at least 49 events.
 
 ### Added
+- **`admin_player_search` RPC for the customer admin console (F5).** Server-only
+  (`runtime.http_key`; a client session gets code 7 before parsing). Payload
+  `{game_id?, query}`; `query` is trimmed, 1..128 bytes, else code 3 `invalid_field: query`.
+  Exact matches only (user id when the query is a UUID, exact username), deduplicated,
+  id match first, at most 2 results. Response lists `user_id`, `username`, `display_name`,
+  `create_time`, `online` and the roster of the resolved game. Go `admin.PlayerSearchRPC`,
+  name `econ.RPCPlayerSearch`. `wire.proto` is unchanged.
+- **Console coverage audit (F5).** The console actions ban, mute, kick, wallet adjust,
+  delivery and report list/resolve were already served by `moderation_ban`,
+  `moderation_mute`, `moderation_kick` (and `moderation_lift`/`moderation_get`),
+  `admin_wallet_adjust`, `admin_deliver`, `moderation_reports_list` and
+  `moderation_report_resolve`, each with tests. Search was the only missing RPC.
 - **Analytics events export, Nakama side (hosting-platform ADR 0004, F3).** New package
   `analytics`: an emitter that appends the `login` and `purchase` events to the Redis
   stream `events:analytics` (`XADD ... MAXLEN ~ <maxlen> * type <type> payload <json>`).
