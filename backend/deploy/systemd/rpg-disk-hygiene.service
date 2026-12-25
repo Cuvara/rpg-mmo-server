@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily disk hygiene for the RPG VM (build cache, unused images, idle runner workspaces, journal)
+Description=Disk hygiene for the RPG VM (images, build and buildx caches, container logs, idle runner workspaces, journal)
 After=docker.service
 
 [Service]

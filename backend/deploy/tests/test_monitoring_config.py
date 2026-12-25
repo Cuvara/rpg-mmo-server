@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -33,6 +34,58 @@ class MonitoringConfigTests(unittest.TestCase):
         self.assertIn("gameserver-data", service["networks"])
         self.assertIn("gameserver-data",
                       override["services"]["gameserver-dotnet-map02"]["networks"])
+
+    def test_lgtm_healthcheck_requires_grafana_and_prometheus(self):
+        check = load(DEPLOY / "docker-compose.yml")["services"]["lgtm"]["healthcheck"]
+        self.assertEqual(check["interval"], "10s")
+        self.assertEqual(check["timeout"], "5s")
+        self.assertEqual(check["retries"], 12)
+        self.assertEqual(check["start_period"], "30s")
+        test = check["test"]
+        self.assertEqual(test[0], "CMD-SHELL")
+        self.assertEqual(len(test), 2)
+        command = test[1]
+        grafana = "curl -fsS http://localhost:3000/api/health"
+        prometheus = "curl -fsS http://localhost:9090/-/ready"
+        self.assertIn(grafana, command)
+        self.assertIn(prometheus, command)
+        self.assertNotIn("wget", command)
+        # Probes are joined with && so either failure fails the check.
+        self.assertRegex(command, r"3000/api/health[^&|;]*&&\s*curl[^|;]*9090/-/ready")
+        self.assertNotIn(";", command)
+
+    def test_lgtm_healthcheck_exit_status_follows_each_probe(self):
+        sh = shutil.which("sh")
+        if os.name == "nt":
+            sh = next((str(p) for p in (
+                Path(r"C:\Program Files\Git\usr\bin\sh.exe"),
+                Path(r"C:\Program Files\Git\bin\sh.exe"),
+            ) if p.is_file()), None)
+        if not sh:
+            self.skipTest("POSIX sh unavailable")
+        command = load(DEPLOY / "docker-compose.yml")["services"]["lgtm"]["healthcheck"]["test"][1]
+        cases = (("none", 0), ("3000", 1), ("9090", 1), ("both", 1))
+        with tempfile.TemporaryDirectory() as directory:
+            shim = Path(directory)
+            # The fake curl exits 22 when the URL contains the chosen port marker.
+            (shim / "curl").write_text(
+                '#!/bin/sh\n'
+                'for a in "$@"; do\n'
+                '  case "$a" in\n'
+                '    *:3000/*) case ",$FAIL," in *,3000,*|*,both,*) exit 22;; esac;;\n'
+                '    *:9090/*) case ",$FAIL," in *,9090,*|*,both,*) exit 22;; esac;;\n'
+                '  esac\n'
+                'done\n'
+                'exit 0\n', encoding="utf-8", newline="\n")
+            (shim / "curl").chmod(0o755)
+            for fail, expected in cases:
+                with self.subTest(fail=fail):
+                    env = dict(os.environ, FAIL=fail,
+                               PATH=str(shim) + os.pathsep + os.environ.get("PATH", ""))
+                    result = subprocess.run([sh, "-c", command], env=env,
+                                            capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode != 0, bool(expected),
+                                     result.stdout + result.stderr)
 
     def test_map02_is_discovered_without_a_static_target(self):
         config = load(DEPLOY / "monitoring/prometheus.yaml")
@@ -142,6 +195,17 @@ class MonitoringConfigTests(unittest.TestCase):
                 expected = [a.replace("retention.time=15d", "retention.time=30d")
                              .replace("retention.size=20GB", "retention.size=50GB") for a in stock]
                 self.assertEqual(args, expected)
+
+    def test_tenant_watch_survives_transient_errors(self):
+        # A failed automatic restart is never retried by dockerd, so the script
+        # must not exit in loop mode: every exit belongs to the ONCE path.
+        compose = load(DEPLOY / "docker-compose.yml")
+        self.assertIn(compose["services"]["tenant-watch"]["restart"], ("unless-stopped", "always"))
+        lines = (DEPLOY / "monitoring/tenant-watch.sh").read_text(encoding="utf-8").splitlines()
+        exits = [l for l in lines if re.search(r"\bexit\b", l) and not l.lstrip().startswith("#")]
+        self.assertTrue(exits)
+        for line in exits:
+            self.assertIn("TENANT_WATCH_ONCE", line, line)
 
 
 if __name__ == "__main__":

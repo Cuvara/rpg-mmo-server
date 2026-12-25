@@ -1,0 +1,7 @@
+# Installed by bootstrap.sh --phase tenant-backup as /etc/sudoers.d/rpg-tenant-backup
+# (root:root 0440, validated with visudo -c -f before install and visudo -c after).
+# The deploy account may run only the root-owned backup wrapper, only as root and
+# only with the arguments "--apply --tenant <id>" (a sudo 1.9.10+ regular
+# expression that must match the whole argument string). The wrapper checks the
+# tenant id again with the stricter rule of backup-tenants.sh.
+hp-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rpg-tenant-backup ^--apply --tenant [a-z0-9][a-z0-9-]*$

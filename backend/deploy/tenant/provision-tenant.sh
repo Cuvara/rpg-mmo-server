@@ -36,6 +36,7 @@ tenant_tier_apply "${REQUESTED_TIER:-starter}"
 if [[ $APPLY == 1 ]]; then tenant_plugin_check warn; fi
 [[ -r $EXAMPLE ]] || tenant_fail "Cannot read env template: $EXAMPLE"
 case ${TENANT_VOLUME_CHECK:-auto} in auto|skip) ;; *) tenant_fail 'TENANT_VOLUME_CHECK must be auto or skip' ;; esac
+case ${TENANT_PORT_CHECK:-auto} in auto|skip) ;; *) tenant_fail 'TENANT_PORT_CHECK must be auto or skip' ;; esac
 # Resolve limits before locking or creating state. The final template assignment wins.
 declare -A LIMITS=()
 while IFS= read -r line || [[ -n $line ]]; do
@@ -73,13 +74,19 @@ SAVE_CONCURRENCY=$(tenant_env_get "$BUDGET_ENV" GAMESERVER_SAVE_CONCURRENCY) || 
 tenant_db_budget_check "${#TENANT_GAMESERVER_SERVICES[@]}" "$DB_POOL" "$SAVE_CONCURRENCY"
 if [[ $APPLY == 1 ]]; then tenant_secrets_config; fi
 # Runtime secret files (and the TLS key, when TLS is on) are chowned to 65532
-# with sudo -n at start and deploy, so a non-root operator needs it with or
-# without TLS. Refuse before any state is written.
+# with `sudo -n chown 65532:65532 -- <file>` at start and deploy, so a non-root
+# operator needs exactly that right, with or without TLS, and no other sudo
+# right: removal at stop and deprovision is a plain unlink in directories the
+# caller owns (tenant_runtime_unlink_check). `sudo -l <command>` asks the
+# policy whether that one command is allowed without running it, so a runner
+# whose sudoers holds only the chown rule passes. The probe path is never
+# touched. Refuse before any state is written.
 if [[ $APPLY == 1 && $(id -u) != 0 ]]; then
-    sudo -n true 2>/dev/null || tenant_fail 'Cannot set tenant runtime secret owner at start: sudo -n true failed; nothing published'
+    sudo -n -l /usr/bin/chown 65532:65532 -- /nonexistent-probe >/dev/null 2>&1 ||
+        tenant_fail 'Cannot set tenant runtime secret owner at start: sudo -n chown 65532:65532 is not permitted; nothing published'
 fi
 tenant_lock
-declare -A RESERVED=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()
+declare -A RESERVED=() LIVE=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()
 VALUES[TENANT_TIER]=$TENANT_TIER
 VALUES[GAMESERVER_DB_MAX_POOL_SIZE]=$DB_POOL
 VALUES[GAMESERVER_SAVE_CONCURRENCY]=$SAVE_CONCURRENCY
@@ -158,6 +165,30 @@ tenant_block_free() {
         i=$((i+1))
     done
 }
+# Registries only know this tree's tenants: a port another tree (or anything
+# else) holds on this host is taken too. A registered row keeps its block (its
+# own containers hold it), so only a fresh or a stored --reuse-secrets block is
+# checked, and ports held by this tenant's own compose project never count.
+# preflight-isolation.sh stays the authority; this only steers the allocator.
+if [[ -z $ROW ]]; then
+    if [[ ${TENANT_PORT_CHECK:-auto} == skip ]]; then
+        printf 'Live port check: skipped (TENANT_PORT_CHECK=skip)\n'
+    elif LIVE_PORTS=$(tenant_live_ports "$PROJECT"); then
+        while IFS= read -r port; do [[ -z $port ]] || LIVE[$port]=1; done <<< "$LIVE_PORTS"
+    elif [[ $APPLY == 1 ]]; then
+        tenant_fail 'Cannot check live host ports: docker ps failed or Docker is unavailable (TENANT_PORT_CHECK=skip explicitly bypasses this check)'
+    else
+        printf 'WARNING: Cannot check live host ports: docker ps failed or Docker is unavailable.\n' >&2
+    fi
+fi
+# Print the first port of the block that is held on this host; 1 when none is.
+tenant_block_live() {
+    local port
+    for port in "$@"; do
+        if [[ -n ${LIVE[$((10#$port))]:-} ]]; then printf '%s' "$((10#$port))"; return 0; fi
+    done
+    return 1
+}
 base=-1
 if [[ -n $ROW ]]; then
     IFS=, read -r -a candidate_ports <<< "${ROW##*$'\t'}"
@@ -166,13 +197,25 @@ if [[ -n $ROW ]]; then
 elif [[ $REUSE_SECRETS == 1 ]]; then
     candidate_ports=()
     for key in "${PORT_KEYS[@]}"; do candidate_ports+=("${STORED_VALUES[$key]:-}"); done
-    if tenant_block_free "${candidate_ports[@]}"; then base=$((10#${candidate_ports[0]})); fi
+    if tenant_block_free "${candidate_ports[@]}"; then
+        if live_port=$(tenant_block_live "${candidate_ports[@]}"); then
+            printf 'Live port check: stored block %s not reused (port %s held on this host)\n' "$((10#${candidate_ports[0]}))" "$live_port"
+        else
+            base=$((10#${candidate_ports[0]}))
+        fi
+    fi
 fi
 if [[ $base == -1 ]]; then
     for ((n=0; n<100; n++)); do
         candidate_ports=()
         for ((i=0; i<${#PORT_KEYS[@]}; i++)); do candidate_ports+=("$((20000+100*n+i))"); done
-        if tenant_block_free "${candidate_ports[@]}"; then base=$((20000+100*n)); break; fi
+        tenant_block_free "${candidate_ports[@]}" || continue
+        if live_port=$(tenant_block_live "${candidate_ports[@]}"); then
+            printf 'Live port check: skipped slot %s (port %s held on this host)\n' "$n" "$live_port"
+            continue
+        fi
+        base=$((20000+100*n))
+        break
     done
 fi
 [[ $base != -1 ]] || tenant_fail 'No free tenant port block'

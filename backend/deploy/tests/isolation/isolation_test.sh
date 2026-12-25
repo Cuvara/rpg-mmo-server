@@ -10,7 +10,7 @@ FIX=$HERE/fixtures
 PROVISION=$DEPLOY/tenant/provision-tenant.sh
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
-export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip
+export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PORT_CHECK=skip
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
 export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
 export DOCKER_SHIM_LOG=$WORK/docker.log
@@ -50,6 +50,8 @@ cat > "$WORK/bin/sudo" <<'SHIM'
 printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/sudo.log"
 [[ ${TENANT_TEST_SUDO_DENY:-0} != 1 && ${1:-} == -n ]] || exit 1
 shift
+# `sudo -n -l <command>` is provision's permission probe; it never runs it.
+if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
 cat > "$WORK/bin/chmod" <<'SHIM'

@@ -227,6 +227,51 @@ tenant_fixed_reserved_ports() {
     printf '%s\n' 6432 6433 7379 8349 8350 8351 9500 9000 9300 9502 9501 4100 8000 9002 9101 9103 {7000..7100}
 }
 
+# Print every host port that something else holds on this host right now, one
+# per line: host ports published by running containers whose compose project is
+# not $1, plus TCP and UDP listeners reported by `ss -ltun` (when ss exists).
+# Registries only know their own tree; two tenant trees on one Docker host see
+# each other only here. Ports published by containers of project $1 never count:
+# they are the tenant's own, and their docker-proxy listeners are excluded from
+# the ss list too. Parsing matches preflight-isolation.sh check 3, which stays
+# the authority: the HOST port is the tail after the last colon. Every docker
+# call reads </dev/null, because the CLI reads stdin and would eat loop input.
+# Returns 1 when Docker is unavailable or `docker ps` fails; callers fail closed.
+tenant_live_ports() {
+    local own=$1 names name line port owner addr
+    local -a published=()
+    local -A own_ports=() foreign=()
+    command -v docker > /dev/null 2>&1 || return 1
+    names=$(docker ps --format '{{.Names}}' < /dev/null 2> /dev/null) || return 1
+    while IFS= read -r name; do
+        name=${name%$'\r'}
+        [[ -n $name ]] || continue
+        published=()
+        while IFS= read -r line; do
+            port=${line##*:}
+            port=${port%$'\r'}
+            if [[ $port =~ ^[0-9]+$ ]]; then published+=("$((10#$port))"); fi
+        done < <(docker port "$name" < /dev/null 2> /dev/null || true)
+        (( ${#published[@]} )) || continue
+        # A container we cannot attribute is foreign: never assume it is ours.
+        owner=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$name" < /dev/null 2> /dev/null) || owner=''
+        owner=${owner%$'\r'}
+        for port in "${published[@]}"; do
+            if [[ -n $own && $owner == "$own" ]]; then own_ports[$port]=1; else foreign[$port]=1; fi
+        done
+    done <<< "$names"
+    if command -v ss > /dev/null 2>&1; then
+        while IFS= read -r addr; do
+            port=${addr##*[:.]}
+            port=${port%$'\r'}
+            [[ $port =~ ^[0-9]+$ ]] || continue
+            port=$((10#$port))
+            [[ -n ${own_ports[$port]:-} ]] || foreign[$port]=1
+        done < <(ss -ltun 2> /dev/null < /dev/null | awk '{print $5}' || true)
+    fi
+    for port in "${!foreign[@]}"; do printf '%s\n' "$port"; done
+}
+
 # Backup/restore use POSTGRES_GAME_USER (admin); startup migrations share the
 # game server pool. Keep four connections of conservative operator headroom.
 tenant_db_budget_check() {

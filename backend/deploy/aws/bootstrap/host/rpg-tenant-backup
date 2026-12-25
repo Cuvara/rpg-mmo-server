@@ -1,0 +1,96 @@
+#!/bin/bash
+# Root entry point for one tenant's release backup, called by the platform
+# transport as: sudo -n /usr/local/sbin/rpg-tenant-backup --apply --tenant <id>
+#
+# The sudoers rule (templates/sudoers-tenant-backup) allows only this path with
+# that argument shape. This wrapper checks the arguments again, then runs the
+# root-owned code copy under LIB with a fixed, clean environment. The caller
+# cannot choose the code, the state directory, the env file or any variable.
+# It never prints a value from the environment or the env file.
+set -euo pipefail
+set +x
+
+# --- constants (tests substitute this block) ---
+readonly LIB=/usr/local/lib/rpg-tenant-backup
+readonly ENV_FILE=/etc/rpg-mmo/tenant-backup.env
+readonly STATE_DIR=/srv/hosting-tenants/backend/deploy/tenant/state
+readonly IDENTITY=/home/hp-deploy/.config/rpg-mmo/tenant-secrets/identity
+readonly OWNER_UID=0
+# --- end constants ---
+
+# Dependency closure of tenant/backup-tenants.sh --apply, relative to LIB
+# (same layout as backend/deploy in the repository). .env.example is the public
+# template (no values) from which tenant/secrets.sh learns the allowed MINIO_*
+# secret keys; without it a tenant store holding those keys would be refused.
+readonly CLOSURE=(
+  tenant/backup-tenants.sh
+  tenant/lib.sh
+  tenant/secrets.sh
+  db/backup.sh
+  db/redis-backup.sh
+  db/offsite-backup.sh
+  monitoring/notify.sh
+  .env.example
+)
+
+usage() {
+  printf 'usage: rpg-tenant-backup --apply --tenant <id>\n' >&2
+  exit 2
+}
+
+refuse() {
+  printf 'rpg-tenant-backup: refusing: %s %s\n' "$1" "$2" >&2
+  exit 1
+}
+
+# Same rule as valid_id in tenant/backup-tenants.sh.
+valid_id() { [[ $1 =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $1 != *--* ]]; }
+
+# A path is trusted when it is not a symlink, has the expected type, is owned
+# by OWNER_UID or root, and is not writable by group or others. In production
+# OWNER_UID is 0, so only root qualifies.
+check_path() {
+  local path=$1 kind=$2 info uid mode
+  [[ ! -L $path ]] || refuse "$path" 'is a symlink'
+  case $kind in
+    file) [[ -f $path ]] || refuse "$path" 'is not a regular file' ;;
+    dir) [[ -d $path ]] || refuse "$path" 'is not a directory' ;;
+  esac
+  info=$(stat -c '%u %a' -- "$path" 2>/dev/null) || refuse "$path" 'cannot be inspected'
+  uid=${info%% *}
+  mode=${info#* }
+  [[ $uid == "$OWNER_UID" || $uid == 0 ]] || refuse "$path" 'has an untrusted owner'
+  (( (8#$mode & 8#022) == 0 )) || refuse "$path" 'is group- or other-writable'
+}
+
+check_tree() {
+  local relative path dir
+  for relative in "${CLOSURE[@]}"; do
+    path=$LIB/$relative
+    check_path "$path" file
+    dir=$(dirname -- "$path")
+    while :; do
+      check_path "$dir" dir
+      [[ $dir != / ]] || break
+      dir=$(dirname -- "$dir")
+    done
+  done
+}
+
+(($# == 3)) || usage
+[[ $1 == --apply && $2 == --tenant ]] || usage
+valid_id "$3" || usage
+tenant=$3
+
+[[ $EUID == "$OWNER_UID" ]] || refuse "uid $EUID" 'is not the owner uid'
+[[ $LIB == /* ]] || refuse "$LIB" 'is not absolute'
+check_tree
+
+exec /usr/bin/env -i \
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  HOME=/root \
+  LANG=C.UTF-8 \
+  TENANT_BACKUP_ENV_FILE="$ENV_FILE" \
+  TENANT_STATE_DIR="$STATE_DIR" \
+  TENANT_SECRETS_IDENTITY="$IDENTITY" \
+  /bin/bash "$LIB/tenant/backup-tenants.sh" --apply --tenant "$tenant"

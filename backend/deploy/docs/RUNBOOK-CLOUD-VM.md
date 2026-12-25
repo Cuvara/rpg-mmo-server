@@ -193,6 +193,26 @@ Run the disable commands before `./stack.sh down`: `stack.sh` names only the
 network was not tested. `./stack.sh health` does not look at monitoring; a stack with
 monitoring on or off reads the same five OK lines.
 
+**`rpg-lgtm` unhealthy means a bundled component died.** The container healthcheck
+requires both Grafana (`http://localhost:3000/api/health`) and Prometheus
+(`http://localhost:9090/-/ready`), probed with `curl`. The image bundles Grafana,
+Prometheus, Loki and the OTLP collector in one container, so one dead component turns the
+container `unhealthy`. This was seen on 2026-12-23: the root disk filled, Prometheus died,
+and metrics were lost for about 7 hours because the old check probed Grafana only and the
+container stayed `healthy`.
+
+Recovery (no volume removal, no config change):
+
+```bash
+df -h /                                   # free disk first if the root filesystem is full (see Disk hygiene)
+docker restart rpg-lgtm                   # plain restart; keeps the lgtm-data volume
+docker inspect --format '{{.State.Health.Status}}' rpg-lgtm   # expect "healthy" after the start period
+docker exec rpg-lgtm curl -fsS http://localhost:3000/api/health
+docker exec rpg-lgtm curl -fsS http://localhost:9090/-/ready
+```
+
+Both probes must succeed. A restart on a full disk fails again, so free space first.
+
 ## 1. Provider firewall first
 
 Create the security group / cloud firewall **before** the first `up`, from the table
@@ -743,6 +763,32 @@ moment, including images you may still need to roll back to. Use the daily
 For gameplay-network failures beyond this list: `../../docs/NETWORKING.md`
 (troubleshooting table).
 
+### `rpg-tenant-watch` exited
+
+**Symptom.** `docker ps -a` shows `rpg-tenant-watch` as `Exited (1)` after the root disk was full, although
+compose sets `restart: unless-stopped`. `docker inspect` shows `RestartCount` 1 and a `State.Error` such as
+`failed to mount : mkdir /var/lib/docker/rootfs/overlayfs/<container id>: no space left on device`.
+
+**Cause.** A full disk made a textfile write fail and the script (under `set -eu`) ended. The daemon tried one
+automatic restart, which failed on the same full disk. `dockerd` does not retry a failed automatic restart, under any
+restart policy, so the container stays exited. Current `tenant-watch.sh` no longer exits on a failed run in loop mode
+(it retries at the normal interval and keeps the previous textfile; a stale `rpg_tenant_watch_last_run_timestamp_seconds`
+is the signal). A container started before that fix still runs the old script.
+
+**Recovery.**
+
+1. Free disk first (see [Disk hygiene (timer)](#disk-hygiene-timer)); confirm with `df -h /`.
+2. Take a short deploy hold (see [Measurement deploy hold](#measurement-deploy-hold)), then
+   `docker start rpg-tenant-watch` (this one container only; no compose, no volume or config change).
+3. Check it runs (`docker inspect -f '{{.State.Status}} {{.RestartCount}}' rpg-tenant-watch`), that the textfile
+   `tenant_watch.prom` in volume `rpg-mmo-meta_tenant-watch-textfile` is rewritten every 15 s, and that
+   `rpg_tenant_probe_up` reaches Prometheus. Clear the hold.
+4. If `docker exec rpg-node-exporter ls /textfile` fails, node-exporter predates the textfile mount: recreate it from the
+   current compose under the `monitoring` profile (`up -d --no-deps node-exporter`, under a short hold).
+5. The script is a single-file bind mount: a checkout update reaches a running container only after a restart.
+
+Record: [drill 2026-12-24](drills/2026-12-24-tenant-watch-restart.md).
+
 ### Disk hygiene (timer)
 
 **Incident, 2026-12-17.** The root filesystem of the cloud test VM (29 GB, at the
@@ -763,39 +809,58 @@ fix (2026-12-16, 90% used, 2.9 GB free):
 | Tagged images `rpg-mmo/gameserver-dotnet` and `rpg-mmo/gateway` | about 60 tags, mostly CD SHA tags |
 
 The timer `rpg-disk-hygiene.timer` runs the script `rpg-disk-hygiene` (source
-`backend/deploy/host/disk-hygiene.sh`) daily to keep the VM below 80%. Design:
+`backend/deploy/host/disk-hygiene.sh`) twice a day (08:30 and 20:30 UTC) to keep the VM
+below 80%. Design:
 `docs/plans/vm-disk-hygiene/design.md`.
 
 **What it does**, in this order, as root:
 
 1. Skips the whole run while a deploy hold is valid (see below).
-2. Removes images created by CD that no container uses (Revision 1 rules below), then
-   prunes dangling images.
-3. Prunes the build cache: records unused for 72 h, then a cap of 1 GB. This runs after
-   the image step because the containerd image store shares layers between images and
-   cache, so cache freed by an image removal is pruned in the same run.
-4. Does the same cache and dangling-image prune on the rootless Docker daemon of
-   `ghrunner`, when its socket exists.
-5. For each idle self-hosted runner: removes stale entries under `_work/_temp`, stale
-   repository workspaces and old `_diag` files.
-6. Runs `journalctl --vacuum-size=200M`.
+2. Removes images created by CD that no container uses, keeping the newest N image IDs
+   per repository and the rollback image (retention rules below), then prunes dangling
+   images.
+3. Prunes the build cache of the default builder: records unused for 72 h, then a cap of
+   1 GB. This runs after the image step because the containerd image store shares layers
+   between images and cache, so cache freed by an image removal is pruned in the same run.
+4. Prunes the same way (age, then cap) the cache of every buildx `docker-container`
+   builder of the system daemon. Such a builder keeps its cache in a volume of its own that
+   the default-builder prune does not reach. A builder and its volume are pruned, never
+   removed.
+5. Does the same cache, buildx builder and dangling-image prune on the rootless Docker
+   daemon of `ghrunner`, when its socket exists.
+6. Truncates to zero every container `json-file` log larger than `CONTAINER_LOG_MAX`
+   (200M), only at the exact path `<DOCKER_ROOT>/containers/<id>/<id>-json.log`, and only
+   for a regular file that is not a symlink. Rotated files and other paths are untouched.
+7. For each idle self-hosted runner: removes stale entries under `_work/_temp`, stale
+   repository workspaces (7 days) and `_diag` files (their own age, 2 days).
+8. Runs `journalctl --vacuum-size=200M`.
 
 An `--apply` run takes a single-instance lock first (below), so the timer and a manual run
 never overlap. The steps are best effort: a failed step is counted in `step_failures`, the
 remaining steps still run, the summary is printed and the exit code reports it.
 
-**Image selection (Revision 1).** A CD tag is `<40 hex>` or `<game>-<40 hex>`; `cd.yml`
+**Image selection.** A CD tag is `<40 hex>` or `<game>-<40 hex>`; `cd.yml`
 puts both on the same image ID. The script groups the tags of each configured repository
 by image ID. An ID is a candidate only when every tag it carries is a CD tag. An ID with
 any other tag (`dev`, `<game>-dev`, `prev-*`, `drill-*`, task tags) is kept whole. Of the
 candidates it keeps the newest 3 IDs per repository, and removes the others created more
-than 2 days ago and not used by any container, by `docker image rm <repo>:<tag>` for each
-tag (no `-f`).
+than 1 day ago and not used by any container, by `docker image rm <repo>:<tag>` for each
+tag (no `-f`). CD builds several images a day, so the former 2-day age kept every candidate
+and removed nothing (see the 2026-12-24 retention fix below).
+
+The running image and its rollback image are always kept. An ID that any container uses
+(any state) is never removed, and the next older candidate ID of the same repository (by
+creation time) is kept too, because a CD rollback re-runs the previous SHA tag. This is
+counted in `images_kept_rollback`.
 
 **What it never does:**
 
-- It never removes or prunes a volume, and never runs `docker system prune`.
-- It never removes an image that any container uses, in any state (running or exited).
+- It never removes or prunes a volume, never removes a buildx builder (no `buildx rm`) or a
+  builder volume, and never runs `docker system prune`.
+- It never deletes tenant data or backups, and never touches `/etc/docker/daemon.json` (only
+  the installer does) or restarts dockerd.
+- It never removes an image that any container uses, in any state (running or exited), nor
+  the rollback image of one that a container uses.
 - It never removes an image that carries a non-CD tag, and only touches the repositories
   in `DISK_HYGIENE_IMAGE_REPOS`.
 - It never deletes in the workspace of a runner that has a running job
@@ -804,11 +869,12 @@ tag (no `-f`).
 - It never touches runner `_tool`, `_actions`, runner binaries or credentials, and never
   follows a symlink out of the runner directory.
 - It does nothing while a deploy hold is held (no Docker call, no file change, no journal
-  vacuum). It prints `disk-hygiene: skipped, deploy hold present` and exits 0. An expired
+  vacuum, no log truncation). It prints `disk-hygiene: skipped, deploy hold present` and exits 0. An expired
   hold is ignored. A hold file with no `expires=` counts as held.
 
-**Schedule.** `OnCalendar=*-*-* 20:30:00 UTC` (03:30 in the owner's timezone) with
-`RandomizedDelaySec=15m`, so a run starts between 20:30 and 20:45 UTC, away from
+**Schedule.** `OnCalendar=*-*-* 08,20:30:00 UTC` (twice a day, since 2026-12-24; it was
+once at 20:30) with `RandomizedDelaySec=15m`, so a run starts between 08:30 and 08:45 UTC
+and between 20:30 and 20:45 UTC, away from
 `rpg-offsite-backup` (03:20 UTC) and the tenant backups (04:45 UTC). `Persistent=true`:
 a run missed while the VM was off starts at boot. The service is `Type=oneshot` with
 `Nice=10` and idle I/O priority. It has no `OnFailure=`: `rpg-notify-failure@` is not
@@ -822,14 +888,18 @@ with all lines commented. `DISK_HYGIENE_` keys:
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `HOLD_FILES` | `/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold` | Hold files; empty value disables the check |
-| `BUILD_CACHE_AGE` | `72h` | Cache records unused for longer are pruned |
-| `BUILD_CACHE_MAX` | `1gb` | Cap for the remaining cache |
-| `IMAGE_AGE_DAYS` | `2` | Candidate images must be older than this |
-| `IMAGE_KEEP` | `3` | Newest candidate IDs kept per repository |
+| `BUILD_CACHE_AGE` | `72h` | Cache records unused for longer are pruned (default builder and buildx builders) |
+| `BUILD_CACHE_MAX` | `1gb` | Cap for the remaining cache (same builders) |
+| `IMAGE_AGE_DAYS` | `1` | Candidate images must be older than this (default was `2` until 2026-12-24) |
+| `IMAGE_KEEP` | `3` | Newest candidate IDs kept per repository (the rollback image of a used ID is kept on top) |
 | `IMAGE_REPOS` | `rpg-mmo/gameserver-dotnet rpg-mmo/gateway` | Repositories whose CD images may be removed |
-| `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd gets cache and dangling prune only |
+| `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd gets cache, buildx builder and dangling prune only |
 | `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
-| `WORKSPACE_AGE_DAYS` | `7` | Runner entries untouched for longer are removed |
+| `WORKSPACE_AGE_DAYS` | `7` | Runner `_work` entries untouched for longer are removed |
+| `DIAG_AGE_DAYS` | `2` | Runner `_diag` files older than this are removed |
+| `CONTAINER_LOG_MAX` | `200M` | A container `json-file` log above this is truncated; `K`, `M` or `G` suffix; `0` disables the step |
+| `DOCKER_ROOT` | `/var/lib/docker` | Docker data root of the system daemon (absolute path); logs are truncated only under it |
+| `GETENT` | `getent` | Command that finds the home of a rootless user (buildx state lives under it); tests put a fake here |
 | `JOURNAL_MAX` | `200M` | `journalctl --vacuum-size` cap |
 | `LOCK_FILE` | `/run/rpg-disk-hygiene.lock` | Lock file of the single-instance lock (`--apply` only) |
 
@@ -846,6 +916,25 @@ It copies the script to `/usr/local/sbin/rpg-disk-hygiene` (a copy, not a link i
 checkout that CD rewrites), the units to `/etc/systemd/system/`, then runs
 `systemctl daemon-reload` and `systemctl enable --now rpg-disk-hygiene.timer`. After a CD
 change to the script, run the install command again to update the installed copy.
+
+The installer also sets two host-level log caps (both idempotent):
+
+- **journald.** It writes the drop-in `/etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf`
+  with `SystemMaxUse=200M` (0644) and restarts `systemd-journald` only when the drop-in
+  changed. The daily vacuum then has a standing cap behind it.
+- **Docker json-file logs.** It sets `log-driver` `json-file` with `log-opts` `max-size`
+  `50m` and `max-file` `3` in `/etc/docker/daemon.json`: it creates the file when absent,
+  merges the keys (python3 required) when the file exists without `log-driver` and
+  `log-opts`, and keeps it untouched when it has either key. It refuses, before writing
+  anything, a file that is not valid JSON or not a JSON object, and a missing python3 when
+  the file exists. A real run validates the new file with `dockerd --validate` first.
+  `--no-docker-log-caps` skips this step.
+
+**dockerd is never restarted by the installer, and you must not restart it on the shared
+VM.** `live-restore` is off, so a dockerd restart stops or restarts every container
+(tenants, CI, monitoring). The `daemon.json` log options apply only to containers created
+after the next planned dockerd restart. Until then, the script's log truncation
+(`CONTAINER_LOG_MAX`) is the cap for existing containers.
 
 **Run by hand.**
 
@@ -864,8 +953,15 @@ another task's hold.
 **Read the summary.** One line, counts and sizes only, no image names or paths:
 
 ```
-disk-hygiene: mode=apply held=0 use_before=90% use_after=84% avail_before=2.9G avail_after=4.5G build_cache_records=48 images_removed=40 images_rm_failed=0 images_kept_in_use=3 images_kept_newest=6 images_kept_other_tags=34 rootless_daemons=1 runners_idle=2 runners_busy=1 runner_entries_removed=3 journal_max=200M
+disk-hygiene: mode=apply held=0 use_before=90% use_after=84% avail_before=2.9G avail_after=4.5G build_cache_records=48 images_removed=40 images_rm_failed=0 images_kept_in_use=3 images_kept_newest=6 images_kept_other_tags=34 rootless_daemons=1 runners_idle=2 runners_busy=1 runner_entries_removed=3 journal_max=200M images_kept_rollback=2 buildx_builders=2 container_logs_over_cap=1 container_logs_truncated=1
 ```
+
+This is a shape example: the first keys keep the values of the 2026-12-17 run, and the keys
+added on 2026-12-24 are appended at the end, so a parser of the older line keeps working.
+The new keys: `images_kept_rollback` (rollback image IDs kept), `buildx_builders` (buildx
+`docker-container` builders pruned), `container_logs_over_cap` (logs above
+`CONTAINER_LOG_MAX`) and `container_logs_truncated` (logs truncated; in dry run
+`container_logs_would_truncate`).
 
 `held=1` means it skipped. `images_*` count image IDs, not tags. `images_rm_failed` above 0
 means a removal was refused (for example a container was created after the scan); it does
@@ -895,6 +991,14 @@ the path.
 **If the disk alert fires.** Run the timer by hand (above) first. If `use_after` is still
 over 80%, find what grew (`docker system df`, `sudo du -xh --max-depth=1 /var /home | sort -h`)
 before deleting anything by hand; never prune volumes without a backup (section 8).
+
+**2026-12-24 retention fix.** The root filesystem filled again (88% used, 5.9 GB free) with
+the timer installed and running. Four causes: the 2-day image age kept every CD image
+(`images_removed=0`), one container log reached 1.3 GB with no cap, the buildx
+`docker-container` builders of the rootless daemon held about 3.3 GB of cache that no prune
+reached, and `_diag` shared the 7-day workspace age. The script and installer now do what
+this section describes. Measurements, commits, tests and the apply record:
+[drills/2026-12-24-vm-disk-retention.md](drills/2026-12-24-vm-disk-retention.md).
 
 **First run (2026-12-17).** Two real runs on the VM, each under the deploy hold of the
 task that owns this timer, no runner job active.
@@ -2016,3 +2120,81 @@ worked) but every existing session token dies, and clients need the new
 **If the rehearsal is a drill,** terminate the VM and delete its security group when
 done, and prove it with `aws ec2 describe-instances` and `describe-security-groups`.
 Never stop or change the live VM to run one.
+
+---
+
+## 15. Refresh the platform tenant tree
+
+The hosting platform's control plane runs the tenant commands (`backend/deploy/tenant/`,
+`backend/deploy/preflight-isolation.sh`) over SSH, as a non-sudo user that is a member of
+`docker`, inside a **deployed copy of this repository**: a plain tree with no `.git`, laid
+out like the repository root (the examples use `/srv/hosting-tenants` and the user
+`hp-deploy`). Nothing updates that copy by itself, so a fix merged here does not reach the
+runner until you refresh the tree. `host/sync-tenant-tree.sh` does it.
+
+What it does: it overlays the tracked files of one commit over the tree and writes the
+commit sha to `<target>/COMMIT`. It never deletes a file, and it never writes
+`backend/deploy/tenant/state/` (registry, env files, TLS, secrets, history),
+`backend/deploy/modules/*.so` (the built Nakama plugin) or any `.env`, even if a later
+commit tracks one. It is a dry run unless you pass `--apply`. Both modes print a prerequisite
+report for the tree's current needs (`prereq <name>: ok|missing (<fix>)`): the owner in the
+`docker` group, `docker`, `age` and `age-keygen`, the owner's age identity under
+`~<owner>/.config/rpg-mmo/tenant-secrets/identity` (regular file, owned by the owner,
+mode 0600, outside the tree), `TENANT_RUNTIME_DIR` (default `/dev/shm/rpg-mmo-tenants`,
+tmpfs, creatable by the owner), `python3`, `openssl`, `curl` and `go` (or a prebuilt
+`TENANT_SMOKETEST_BIN`, which the root environment of the script must export for the check to see it).
+
+The script refuses (exit 3) while a tenant state lock exists at
+`<target>/backend/deploy/tenant/state/.lock`, and while a valid deploy hold exists unless
+you pass `--hold-ok`. A lock is never bypassed: wait for the tenant operation, or inspect a
+stale lock by hand. Exit codes: 0 ok, 2 usage, 3 refused, 4 a prerequisite is still missing
+after `--apply`, 1 other (not root, unreadable archive, an archive that lacks
+`backend/deploy/tenant/tenant.sh` or `backend/deploy/preflight-isolation.sh`).
+
+Take your own short deploy hold first (the "Measurement deploy hold" procedure in §12, with
+an `expires=` of at most 60 minutes), so no CD deploy or runner job runs against the tree
+while it changes. Then, from a workstation with the repository checked out at the commit to
+deploy:
+
+```bash
+sha=$(git rev-parse HEAD)          # the commit to lay down; push it first if the VM must not run unmerged code
+
+# 1. Dry run: plan, refusal check, prerequisite report. Nothing on the host changes.
+git archive --format=tar "$sha" | ssh <admin-user>@<vm-host> \
+  sudo bash /srv/hosting-tenants/backend/deploy/host/sync-tenant-tree.sh \
+  --archive - --commit "$sha" --hold-ok
+
+# 2. Apply. Add --create-identity only when the report shows age-identity missing.
+git archive --format=tar "$sha" | ssh <admin-user>@<vm-host> \
+  sudo bash /srv/hosting-tenants/backend/deploy/host/sync-tenant-tree.sh \
+  --archive - --commit "$sha" --hold-ok --apply
+```
+
+The very first refresh of a tree that predates this script has no copy of the script on
+the host. Pipe it from the workstation instead: `ssh <admin-user>@<vm-host> sudo bash -s --
+--archive <archive-on-host> --commit "$sha" --apply < backend/deploy/host/sync-tenant-tree.sh`,
+after copying the archive to the host with `scp`. Refresh once with this form and the in-tree
+copy exists from then on.
+
+`--hold-ok` says that you hold the deploy hold yourself; leave it out while no hold of your
+own exists and the script then refuses under anyone else's. `--create-identity` (with
+`--apply`) creates a missing identity as the owner with `age-keygen`, mode 0600 in a 0700
+directory, and prints only its **public** recipient line. The private key is never printed.
+Record the recipient wherever the platform keeps its recovery recipients; do not copy the
+identity off the host.
+
+Then prove the refreshed tree with a dry-run provision, as the owner (the same user the
+control plane uses), so the isolation preflight runs against the new scripts and nothing is
+written or started:
+
+```bash
+ssh <owner>@<vm-host>
+cd /srv/hosting-tenants/backend/deploy
+cat ../../COMMIT                    # the sha you just applied
+./tenant/tenant.sh provision <tenant-id>     # no --apply: dry run, prints the preflight result
+```
+
+A dry-run provision that stops at `Isolation preflight failed; nothing written or started`
+names the failing check on the lines above it; fix that cause (see `TENANT-ISOLATION.md`)
+and do not skip the preflight. Finally remove your hold file, confirm it is gone, and record
+the hold window (start, end, purpose) in the run notes.

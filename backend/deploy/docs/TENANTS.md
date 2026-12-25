@@ -85,7 +85,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tests/tenant/restore_test.sh` | Offline restore contracts using the existing offsite, PostgreSQL and Redis helpers with fake docker, age and aws |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 | `tests/tenant/export_test.sh` | Offline export contracts (fake docker): dry run writes nothing, `--apply` manifest and checksums, no secrets or other tenants, failure exits non-zero; `tenant_test.sh` runs it as one case |
-| `tests/tenant/secrets_test.sh` | Offline contracts for encrypted tenants: migration (dry run, idempotence, conflicts), deploy-time decryption and cleanup, runtime directory rules, and that no secret value remains in state, the deploy tree or the runtime directory; `tenant_test.sh` runs it as one case |
+| `tests/tenant/secrets_test.sh` | Offline contracts for encrypted tenants: migration (dry run, idempotence, conflicts), deploy-time decryption and cleanup, runtime directory rules (including the unlink checks before 65532-owned runtime files are removed: caller-owned, no sticky bit, 0700 secrets directory), and that no secret value remains in state, the deploy tree or the runtime directory; `tenant_test.sh` runs it as one case |
 | `tests/tenant/rotate_test.sh` | Offline contracts for `rotate`: every class, dry run, `--client-release`, rollback and the rotation log; `tenant_test.sh` runs it as one case |
 | `tests/tenant/fake-age.sh` | Stdin/stdout stand-in for `age` and `age-keygen` used by the tenant suites when real `age` is not on PATH |
 | `tests/tenant/purge_test.sh` | Offline purge contracts (fake docker): 18 refusal modes, export and waiver happy paths, dry run, failed-removal retry, backup-lock refusal, tenant id `tenant`, reused ids and per-volume statuses, each checking that another tenant and the main stack stay untouched; `tenant_test.sh` runs it as one case |
@@ -105,7 +105,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
-| `provision <id>` | `--tier starter\|standard` (default `starter`), `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
+| `provision <id>` | `--tier starter\|standard` (default `starter`), `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls`; for the [live port check](#live-host-ports) `docker ps --format {{.Names}}`, `docker port` and `docker inspect` of each container, and `ss -ltun` (all read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; non-root caller without the `sudo -n chown 65532:65532` right, TLS or not (`sudo -n chown 65532:65532 is not permitted; nothing published`, see [Non-root runner permissions](#non-root-runner-permissions)); no free port block (registry or live); preflight failed; template limits missing or empty; volume check failed under `--apply`; live port check failed under `--apply` (`Cannot check live host ports: docker ps failed or Docker is unavailable`); lock timeout |
 | `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory, removes the tenant's recorded anonymous volumes and their ledger | `docker ps -a` (read only) with `--apply` unless `--force`; `docker volume inspect` and `docker volume rm` of recorded anonymous volumes only | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
 | `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id, CIDR or region; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
@@ -247,7 +247,10 @@ never regenerated silently.
 - Port block: if the registry row still exists, its ports are kept and no second row is
   appended (only the env file is rewritten). Without a row, the ports in the stored file
   are kept when all 18 form a free block against `environments.tsv`, the registry and
-  the reserved list; otherwise the lowest free block is allocated.
+  the reserved list, and no port of it is [held on this host](#live-host-ports) by anything
+  other than the tenant's own compose project; otherwise the lowest free block is allocated
+  (the plan says `Live port check: stored block <base> not reused (port <p> held on this host)`
+  when the live check moved it).
 - `GAME_DB_URL` and `GAMESERVER_PUBLIC_ADDR` are recomputed from the chosen ports and the
   reused password. If `TENANT_PUBLIC_HOST` is present in the live or retired env file, it is
   kept and the game address becomes `<stored-host>:<chosen-base+2>`, even if the block moves.
@@ -1438,6 +1441,47 @@ Reserved set:
 - the `stack.sh --scratch` ports: 6432 6433 7379 8349 8350 8351 9500 9000 9300 9502 9501 4100
 - the `docker-compose.override.yml` host ports: 8000 9000 9002 9101 9103
 - the k3d range 7000 to 7100
+- for a fresh block only: every port [held on this host right now](#live-host-ports)
+
+### Live host ports
+
+The registry only knows the tenants of its own tree (`tenant/state/tenants.tsv`). Two tenant
+trees with separate registries can run on one Docker host, and then each allocator would see
+the other's block as free. That is what failed in the s12 drill: a fresh provision picked slot 0
+while another tree's tenant containers published 20000 to 20010, and the
+[preflight](#preflight) refused it (`port 20000 (gateway) is published by container ...`).
+
+So a fresh allocation also skips every slot with a port that is taken on this host now:
+
+- host ports published by running containers (`docker ps --format {{.Names}}`, then
+  `docker port <name>`, the host port after the last colon, as the preflight parses it);
+- TCP and UDP listeners from `ss -ltun` (column 5, the port after the last colon or dot), when
+  `ss` exists.
+
+Only running containers are read. A stopped tenant of another tree keeps its port bindings
+but publishes nothing, so the allocator can give its block to a new tenant here; that other
+tree's preflight then refuses its next `start` (port published by another project). Before
+provisioning on a host shared by two trees, check `docker ps -a` for stopped tenant containers.
+
+Ports published by containers whose `com.docker.compose.project` label is the tenant's own project
+(`rpg-t-<id>`) never count, and neither do their `docker-proxy` listeners in the `ss` list.
+A container without that label counts as foreign. The check applies to the fresh first-fit loop
+and to the stored block of `--reuse-secrets`; a tenant that still has a registry row keeps its
+block unchanged (its own containers hold it). Each skipped slot prints one line, port numbers only:
+
+```text
+Live port check: skipped slot 0 (port 20000 held on this host)
+```
+
+Failure is closed: when Docker is missing or `docker ps` fails, a dry run prints
+`WARNING: Cannot check live host ports: docker ps failed or Docker is unavailable.` on stderr and
+allocates from the registries alone; `--apply` refuses with exit `1` and writes nothing.
+`TENANT_PORT_CHECK=skip` bypasses the check explicitly and prints
+`Live port check: skipped (TENANT_PORT_CHECK=skip)` (offline harnesses with a Docker stub do this).
+
+The live check only steers the allocator. `preflight-isolation.sh` stays the authority on ports and
+names, and still runs before anything is written. Two tenant trees on one host also need distinct
+tenant ids: the container names `rpgt-<id>-*` would collide, and the preflight checks them.
 
 ## Standard tier: two map servers
 
@@ -1929,8 +1973,9 @@ or addresses remote clients use with `--tls-host <ip-or-dns>` (repeatable; it ne
 | `tenant/state/tls/<id>/tls.key.age` | 0600 | age ciphertext of the private key; the only form of the key on the state disk |
 | `$TENANT_RUNTIME_DIR/<id>/tls/tls.key` | 0400, owner `65532:65532` | decrypted key in tmpfs while the tenant runs; the gateway and Nakama run as 65532 and must read it. Removed by `stop`, `deprovision`, `purge` and by any failing `start`, `deploy` or `rotate` |
 
-The runtime key is root-or-`65532` readable only. A non-root operator needs `sudo -n chown 65532:65532`; without it
-`provision` refuses before it creates any state and names `--no-tls` as the local-test alternative. Nothing
+The runtime key is root-or-`65532` readable only. A non-root operator needs `sudo -n chown 65532:65532`, and
+nothing else, see [Non-root runner permissions](#non-root-runner-permissions); without it `provision` refuses
+before it creates any state, with or without `--no-tls` (the runtime secret files need the same owner). Nothing
 under `state/` is committed, and the scripts never print or log key bytes. `provision` generates the pair in a
 temporary directory under the runtime root, encrypts the key and removes the plaintext before it publishes the
 certificate directory, so a plaintext `tls.key` never lands in `state/`.
@@ -1939,6 +1984,32 @@ certificate directory, so a plaintext `tls.key` never lands in `state/`.
 shows the fingerprint again. The env file records `TLS_DIR` and the fixed in-container paths, see
 [Env file and secrets](#env-file-and-secrets). `docker-compose.tls.yml` is added to every printed and
 executed compose command for the tenant, see [Printed commands](#printed-commands).
+
+### Non-root runner permissions
+
+A non-root runner (the control plane's SSH user on a host, for example) needs exactly one sudo right
+for the whole customer lifecycle (`provision`, `start`, `stop`, `deploy`, `rotate`, `deprovision`,
+`status`, `logs`):
+
+```
+<runner> ALL=(root) NOPASSWD: /usr/bin/chown 65532\:65532 *
+```
+
+Do not grant more, and in particular not `ALL`, `true`, `rm`, `shred` or `cat`. What each step does:
+
+| Step | Privileged? | How |
+|------|-------------|-----|
+| `provision --apply` precheck | probe only | `sudo -n -l /usr/bin/chown 65532:65532 -- /nonexistent-probe` asks the policy whether that one command is allowed, without running it or touching the path. Refusal: `Cannot set tenant runtime secret owner at start: sudo -n chown 65532:65532 is not permitted; nothing published`, before any state is written. Root skips the probe |
+| `start`, `deploy`, `rotate`: publish runtime secret files and the runtime TLS key | yes | `sudo -n chown 65532:65532 -- <temporary file>`, then a rename inside the caller's directory |
+| `provision`, `rotate`: generate and encrypt the TLS pair | no | the pair is generated owned by the caller in a temporary directory under the runtime root; the plaintext key is shredded as its owner |
+| `stop`, `deprovision`, a failed `start`: remove runtime files | no | plain unlink. Unlinking a file needs write access to its directory, not ownership of the file, so 65532-owned 0400 files go without sudo. Before removing anything the scripts prove that the runtime root and every directory under the tenant's subtree is owned by the caller, has no sticky bit and is not writable by group or others, and that the runtime root and `secrets/` are exactly 0700; otherwise they refuse with `tenant: Refusing to remove tenant runtime files: <path>: <problem>` and remove nothing. `shred` is not used there: it cannot overwrite a file owned by another uid and adds nothing on tmpfs |
+| `secrets-migrate` (operator verb, legacy plaintext only) | yes, for a legacy key owned by another uid | `sudo -n cat` and `sudo -n shred`/`rm` of the legacy plaintext; without them it fails naming the missing right (`... is not permitted; run secrets-migrate as root`). Run it as root once; the normal lifecycle never reaches it |
+
+`status` and `logs` need no sudo. `tests/tenant/tenant_test.sh` proves the rule with a sudo shim that
+allows only `-n -l /usr/bin/chown 65532:65532 -- <path>` and `-n chown 65532:65532 -- <path>`: a
+non-root TLS tenant provisions, starts, stops, starts again and deprovisions with no other sudo call,
+and a policy without the chown right (even one where `sudo -n true` passes) refuses provision with
+the message above.
 
 ### Reuse and deprovision
 
@@ -2084,6 +2155,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_PREFLIGHT` | `auto` (run preflight); `skip` to omit |
 | `TENANT_LOCK_TIMEOUT` | `30` seconds to wait for the state lock; integer `>= 0`, `0` fails at once |
 | `TENANT_VOLUME_CHECK` | `auto` (query `docker volume ls`); `skip` bypasses the existing-volume check |
+| `TENANT_PORT_CHECK` | `auto` (a fresh or reused-without-row port block skips ports held on this host, see [Live host ports](#live-host-ports)); `skip` allocates from the registries alone. Any other value exits `1` |
 | `TENANT_DEPLOY_TIMEOUT` | `120` seconds to wait for health per game server service (`deploy`); integer `>= 1` |
 | `TENANT_DEPLOY_POLL` | `2` seconds between health polls; integer `>= 0`, `0` checks once without waiting |
 | `TENANT_SMOKE_TIMEOUT` | `120` seconds for the smoketest (`deploy`); integer `>= 1` |
@@ -2133,7 +2205,8 @@ concurrent provisions. The TLS cases cover: the default dry run (overlay printed
 (no overlay, `TLS: off`), the env keys, file modes and the `65532` owner request, repeatable `--tls-host`,
 `--reuse-secrets` keeping the exact certificate and key bytes (live and retired), refusal for a missing, empty
 or unreadable stored pair, a certificate directory alone counting as existing state, non-root runs with and
-without `sudo -n chown`, no key bytes in output, and the generator refusing to publish a pair without the
+without `sudo -n chown` (including a strict shim that allows only the chown rule through provision, start,
+stop and deprovision, and a policy where `sudo -n true` passes but chown does not), no key bytes in output, and the generator refusing to publish a pair without the
 required owner. `deploy_test.sh` (also run by `tenant_test.sh` as one case) uses fake
 `docker`, `curl` and `go` programs on `PATH` and covers: a good image going live (env key and
 history), a broken image rolled back by itself on a failed health check and on a failed

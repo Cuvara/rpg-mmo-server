@@ -24,6 +24,14 @@ class TenantWatchRegistrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
         return result.stdout.decode()
 
+    def bash_result(self, script):
+        # Like bash, but returns (returncode, output) without asserting success.
+        result = subprocess.run(
+            [BASH, "-s"], input=script.replace("\r\n", "\n").encode(),
+            capture_output=True,
+        )
+        return result.returncode, (result.stdout + result.stderr).decode()
+
     def setUp(self):
         # Let bash allocate its own paths, including when Windows uses WSL bash.
         self.work = self.bash("mktemp -d\n").strip()
@@ -113,10 +121,17 @@ cat > "$TENANT_WATCH_TEST_WORK/bin/chown" <<'SHIM'
 #!/usr/bin/env bash
 exit 0
 SHIM
+# `sudo -n -l <command>` is provision's permission probe for the chown it
+# runs at start; it lists, never runs, the command. The listing is allowed
+# unless the marker file sudo-list-refused exists (a refused listing, exit 1).
 cat > "$TENANT_WATCH_TEST_WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
 [[ ${1:-} == -n ]] || exit 1
 shift
+if [[ ${1:-} == -l ]]; then
+    [[ ! -e $TENANT_WATCH_TEST_WORK/sudo-list-refused ]]
+    exit
+fi
 exec "$@"
 SHIM
 chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
@@ -181,6 +196,21 @@ grep -q '"stack":"rpg-t-acme"' "$TENANT_WATCH_DIR/acme.json"
 grep -q "127.0.0.1:${row_ports[19]}" "$TENANT_WATCH_DIR/acme.json"
 grep -q 'compose.map02.yml' "$TENANT_WATCH_TEST_WORK/docker.log"
 ''')
+
+    def test_provision_refused_when_sudo_listing_refused(self):
+        # The `sudo -n -l` precheck only runs for a non-root operator.
+        if self.bash("id -u\n").strip() == "0":
+            self.skipTest("sudo precheck runs only for a non-root operator")
+        self.shell('touch "$TENANT_WATCH_TEST_WORK/sudo-list-refused"')
+        code, output = self.bash_result(
+            "set -euo pipefail; " + self.exports
+            + ' export PATH="$TENANT_WATCH_TEST_WORK/bin:$PATH"; bash '
+            + shlex.quote(self.deploy + "/tenant/tenant.sh")
+            + " provision acme --no-tls --apply 2>&1\n"
+        )
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("sudo -n chown 65532:65532 is not permitted", output)
+        self.shell('! grep -q "^tenant-acme" "$TENANT_STATE_DIR/tenants.tsv" 2>/dev/null; test ! -e "$TENANT_WATCH_DIR"')
 
     def test_provision_does_not_register(self):
         self.provision()

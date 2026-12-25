@@ -8,9 +8,13 @@ interval=${TENANT_WATCH_INTERVAL:-15}
 timeout=${TENANT_WATCH_TIMEOUT:-5}
 out_file="$out_dir/tenant_watch.prom"
 
-mkdir -p "$out_dir"
+# A failed run (full disk, unwritable dir, failed mv) must not end the loop:
+# docker does not retry a failed automatic restart, so exiting here leaves the
+# container stopped for good. The old tenant_watch.prom stays; its stale
+# last_run timestamp is the signal.
 run_once() {
     tmp="$out_dir/.tenant_watch.prom.$$"
+    mkdir -p "$out_dir" || return 1
     count=0
     body=''
     now=$(date +%s)
@@ -37,7 +41,7 @@ run_once() {
 rpg_tenant_probe_up{tenant=\"$tenant\",service=\"$service\"} $up"
         done < "$file"
     done
-    {
+    content=$(
         echo '# HELP rpg_tenant_probe_up Whether the tenant service probe succeeded.'
         echo '# TYPE rpg_tenant_probe_up gauge'
         printf '%s\n' "$body" | sed '/^$/d'
@@ -47,12 +51,18 @@ rpg_tenant_probe_up{tenant=\"$tenant\",service=\"$service\"} $up"
         echo '# HELP rpg_tenant_watch_last_run_timestamp_seconds Unix timestamp of the last probe run.'
         echo '# TYPE rpg_tenant_watch_last_run_timestamp_seconds gauge'
         echo "rpg_tenant_watch_last_run_timestamp_seconds $now"
-    } > "$tmp"
-    mv "$tmp" "$out_file"
+    ) || return 1
+    # One write with its status checked: set -e does not apply inside a
+    # function called from an if.
+    printf '%s\n' "$content" > "$tmp" || { rm -f "$tmp" || :; return 1; }
+    mv "$tmp" "$out_file" || { rm -f "$tmp" || :; return 1; }
 }
 
 while :; do
-    run_once
+    if run_once; then :; else
+        [ "${TENANT_WATCH_ONCE:-0}" = 1 ] && exit 1
+        echo "tenant-watch: run failed, retrying in ${interval}s" >&2 || :
+    fi
     [ "${TENANT_WATCH_ONCE:-0}" = 1 ] && exit 0
-    sleep "$interval"
+    sleep "$interval" || sleep 1 || :
 done

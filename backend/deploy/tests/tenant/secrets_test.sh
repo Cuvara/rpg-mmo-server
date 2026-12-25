@@ -25,7 +25,7 @@ while IFS= read -r candidate; do
     fi
 done < <(type -ap docker)
 TENANT=$WORK/deploy/tenant/tenant.sh
-export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PLUGIN_CHECK=skip TENANT_LOCK_TIMEOUT=0
+export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PORT_CHECK=skip TENANT_PLUGIN_CHECK=skip TENANT_LOCK_TIMEOUT=0
 unset TENANT_ENV_EXAMPLE TENANT_ENVIRONMENTS_TSV TENANT_TLS
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
@@ -63,14 +63,39 @@ cat > "$WORK/bin/chown" <<'SHIM'
 printf '%s\n' "$*" >> "$SECRETS_FX_WORK/chown.log"
 [[ ${SECRETS_FX_CHOWN_FAIL:-0} != 1 ]]
 SHIM
+# `sudo -n -l <command>` is provision's permission probe for the chown it
+# runs at start; it lists, never runs, the command.
 cat > "$WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
 [[ ${1:-} == -n ]] || exit 1
 shift
+if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
-export SECRETS_REAL_STAT
-SECRETS_REAL_STAT=$(command -v stat)
+# Resolve the real binaries with `command -p` so a shim a calling harness (for
+# example tenant_test.sh's fake-root `id` and `stat`) left on PATH is never
+# taken for the real one: a nested run must behave like a standalone run.
+export SECRETS_REAL_STAT SECRETS_REAL_ID
+SECRETS_REAL_STAT=$(command -p -v stat)
+SECRETS_REAL_ID=$(command -p -v id)
+# `id -u` reports $SECRETS_FX_UID when a case sets it (a case that needs an
+# explicit uid); otherwise the real uid.
+cat > "$WORK/bin/id" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${1:-} == -u && $# -eq 1 && -n ${SECRETS_FX_UID:-} ]]; then printf '%s\n' "$SECRETS_FX_UID"
+else exec "$SECRETS_REAL_ID" "$@"; fi
+SHIM
+# A non-root uid for the cases that test the owner == effective uid rule.
+SECRETS_NONROOT_UID=$("$SECRETS_REAL_ID" -u)
+[[ $SECRETS_NONROOT_UID != 0 ]] || SECRETS_NONROOT_UID=65531
+# A harness's fake-root `id`, placed behind the shim above on PATH by the
+# control case that proves the leak cannot change the result.
+mkdir -p "$WORK/leak" || exit 1
+cat > "$WORK/leak/id" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${1:-} == -u ]]; then printf '0\n'; else exec "$SECRETS_REAL_ID" "$@"; fi
+SHIM
+chmod +x "$WORK/leak/id" || exit 1
 cat > "$WORK/bin/stat" <<'SHIM'
 #!/usr/bin/env bash
 if [[ ${SECRETS_FX_FOREIGN_IDENTITY:-0} == 1 && ${2:-} == %u && ${!#} == "$TENANT_SECRETS_IDENTITY" ]]; then
@@ -79,13 +104,17 @@ elif [[ ${SECRETS_FX_FOREIGN_RUNTIME:-0} == 1 && ${2:-} == %u && ${!#} == "$TENA
     printf '%s\n' "$(( $(id -u) + 1 ))"
 elif [[ -n ${SECRETS_FX_FOREIGN_PATH:-} && ${2:-} == %u && ${!#} == "$SECRETS_FX_FOREIGN_PATH" ]]; then
     printf '%s\n' "$(( $(id -u) + 1 ))"
+elif [[ -n ${SECRETS_FX_RUNTIME_FILE_OWNER:-} && ${2:-} == %u && -f ${!#} && ! -L ${!#} &&
+        ( ${!#} == "$TENANT_RUNTIME_DIR"/*/secrets/* || ${!#} == "$TENANT_RUNTIME_DIR"/*/tls/tls.key ) ]]; then
+    # On a host these files belong to the container uid 65532.
+    printf '%s\n' "$SECRETS_FX_RUNTIME_FILE_OWNER"
 elif [[ ${SECRETS_FX_NOT_TMPFS:-0} == 1 && ${1:-} == -f && ${3:-} == %T ]]; then
     printf 'ext2/ext3\n'
 else exec "$SECRETS_REAL_STAT" "$@"; fi
 SHIM
 export SECRETS_REAL_MV SECRETS_REAL_MKDIR
-SECRETS_REAL_MV=$(command -v mv)
-SECRETS_REAL_MKDIR=$(command -v mkdir)
+SECRETS_REAL_MV=$(command -p -v mv)
+SECRETS_REAL_MKDIR=$(command -p -v mkdir)
 cat > "$WORK/bin/mv" <<'SHIM'
 #!/usr/bin/env bash
 if [[ ${SECRETS_FX_PUBLISH_FAIL:-0} == 1 && ${!#} == "$TENANT_STATE_DIR/tls/sample" ]]; then exit 81; fi
@@ -309,6 +338,7 @@ runtime_secret_refresh() {
 
 tls_key_published_before_certificate() {
     expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
     (
         source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample
         tenant_runtime_tls_prepare; TENANT_RUNTIME_KEEP=1
@@ -342,6 +372,7 @@ runtime_secrets_render() {
     local tls=${1:-on}
     if [[ $tls == on ]]; then expect_exit 0 bash "$TENANT" provision sample --apply || return 1
     else expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1; fi
+    # shellcheck disable=SC2034 # read by the sourced library, or a placeholder field
     (
         source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample
         tenant_secrets_load; tenant_runtime_secrets_prepare; tenant_runtime_tls_prepare
@@ -377,13 +408,68 @@ identity_refusal() {
         permissions) chmod 644 "$path" ;;
         deploy) cp "$path" "$WORK/deploy/identity"; TENANT_SECRETS_IDENTITY=$WORK/deploy/identity ;;
         state) mkdir -p "$TENANT_STATE_DIR"; cp "$path" "$TENANT_STATE_DIR/identity"; TENANT_SECRETS_IDENTITY=$TENANT_STATE_DIR/identity ;;
-        owner) export SECRETS_FX_FOREIGN_IDENTITY=1 ;;
+        owner) export SECRETS_FX_FOREIGN_IDENTITY=1 SECRETS_FX_UID=$SECRETS_NONROOT_UID ;;
+        owner-leaked-root)
+            # Same rule, with a harness's fake-root `id` behind the shim on
+            # PATH: it must not turn the refusal into an acceptance.
+            export SECRETS_FX_FOREIGN_IDENTITY=1 SECRETS_FX_UID=$SECRETS_NONROOT_UID
+            export PATH=$WORK/bin:$WORK/leak:$PATH
+            [[ $(id -u) == "$SECRETS_NONROOT_UID" && $(PATH=$WORK/leak:$PATH id -u) == 0 ]] || return 1 ;;
     esac
     export TENANT_SECRETS_IDENTITY
     before=$(snapshot)
     expect_exit 1 bash "$TENANT" provision sample --no-tls --apply || return 1
     chmod 600 "$path"
     [[ $(snapshot) == "$before" && ! -e $TENANT_STATE_DIR/env/sample.env ]] && grep -Fq 'identity' "$WORK/stderr"
+}
+# Source the library directly so the effective-uid seam can be redefined after
+# sourcing (it is a function, never an environment variable). The stat shim
+# reports the identity as owned by another uid when SECRETS_FX_FOREIGN_IDENTITY=1.
+identity_config_as() {
+    local effective=$1
+    (
+        cd "$WORK/deploy" || exit 1
+        export DEPLOY_DIR=$WORK/deploy STATE_DIR=$TENANT_STATE_DIR TMPDIR=$WORK/case-$cases
+        # shellcheck source=../../tenant/lib.sh
+        source "$WORK/deploy/tenant/lib.sh"
+        eval "tenant_effective_uid() { printf '%s\\n' '$effective'; }"
+        [[ $(tenant_effective_uid) == "$effective" ]] || exit 3
+        tenant_secrets_config
+        [[ $TENANT_SECRETS_CONFIGURED == 1 && $TENANT_SECRETS_IDENTITY_RESOLVED == "$(realpath -m -- "$TENANT_SECRETS_IDENTITY")" ]]
+    )
+}
+identity_foreign_owner() {
+    local kind=$1 path=$TENANT_SECRETS_IDENTITY secret copies
+    export SECRETS_FX_FOREIGN_IDENTITY=1
+    case "$kind" in
+        root-0600) chmod 600 "$path" ;;
+        root-0640) chmod 640 "$path" ;;
+        root-0604) chmod 604 "$path" ;;
+        root-symlink)
+            ln -s "$path" "$WORK/case-$cases/identity-link" || return 1
+            TENANT_SECRETS_IDENTITY=$WORK/case-$cases/identity-link ;;
+        non-root) chmod 600 "$path" ;;
+    esac
+    export TENANT_SECRETS_IDENTITY
+    case "$kind" in
+        root-0600)
+            expect_exit 0 identity_config_as 0 || return 1
+            # The key is read in place: nothing in the case tree (TMPDIR and
+            # STATE_DIR live there) holds a copy of it.
+            secret=$(grep -m1 '^AGE-SECRET-KEY-' "$path") || return 1
+            copies=$(grep -rlF -- "$secret" "$WORK/case-$cases" || true)
+            [[ -z $copies ]] || { printf 'identity key copied to: %s\n' "$copies"; return 1; } ;;
+        root-0640|root-0604)
+            expect_exit 1 identity_config_as 0 || { chmod 600 "$path"; return 1; }
+            chmod 600 "$path"
+            grep -Fq 'Tenant secrets identity must have no group or other permissions' "$WORK/stderr" ;;
+        root-symlink)
+            expect_exit 1 identity_config_as 0 || return 1
+            grep -Fq 'Tenant secrets identity is missing' "$WORK/stderr" ;;
+        non-root)
+            expect_exit 1 identity_config_as "$(( $(id -u) + 2 ))" || return 1
+            grep -Fq 'Tenant secrets identity must be owned by the effective user' "$WORK/stderr" ;;
+    esac
 }
 runtime_refusal() {
     local kind=$1
@@ -495,6 +581,74 @@ for service, target in [('nakama', '/nakama/tls'), ('gateway', '/etc/gateway/tls
     assert mount['target'] == target and mount['type'] == 'bind'
     assert mount['read_only'] and mount['bind']['create_host_path'] is False
 PY
+}
+
+# Removal of 65532-owned runtime files is a plain unlink, proven safe first:
+# every directory owned by the caller, no sticky bit, not group or other
+# writable, and the runtime root and secrets directory exactly 0700.
+runtime_tree() {
+    local t=$TENANT_RUNTIME_DIR/sample
+    mkdir -p "$t/tls" "$t/secrets" &&
+        chmod 700 "$TENANT_RUNTIME_DIR" "$t/secrets" && chmod 755 "$t" "$t/tls" &&
+        printf 'fixture-key\n' > "$t/tls/tls.key" && chmod 400 "$t/tls/tls.key" &&
+        printf 'fixture-crt\n' > "$t/tls/tls.crt" && chmod 644 "$t/tls/tls.crt" &&
+        printf 'fixture-secret' > "$t/secrets/JWT_SECRET" && chmod 400 "$t/secrets/JWT_SECRET"
+}
+runtime_unlink() {
+    local kind=$1 t=$TENANT_RUNTIME_DIR/sample fn=tenant_runtime_tls_remove path problem
+    runtime_tree || return 1
+    export SECRETS_FX_RUNTIME_FILE_OWNER=65532
+    [[ $(stat -c %u -- "$t/secrets/JWT_SECRET") == 65532 && $(stat -c %u -- "$t/tls/tls.key") == 65532 ]] || return 1
+    case "$kind" in
+        owned)
+            expect_exit 0 library tenant_runtime_tls_remove || return 1
+            [[ ! -e $t && -d $TENANT_RUNTIME_DIR ]]
+            return ;;
+        owned-secrets)
+            expect_exit 0 library tenant_runtime_secrets_remove || return 1
+            [[ ! -e $t/secrets && -f $t/tls/tls.key ]]
+            return ;;
+        sticky-tls) chmod 1755 "$t/tls"; path=$t/tls; problem='directory has the sticky bit (mode 1755)' ;;
+        sticky-secrets)
+            chmod 1700 "$t/secrets"; path=$t/secrets; problem='directory has the sticky bit (mode 1700)'
+            fn=tenant_runtime_secrets_remove ;;
+        foreign-tls)
+            export SECRETS_FX_FOREIGN_PATH=$t/tls; path=$t/tls
+            problem="directory owned by uid $(( $(id -u) + 1 )), not the effective user $(id -u)" ;;
+        foreign-secrets)
+            export SECRETS_FX_FOREIGN_PATH=$t/secrets; path=$t/secrets fn=tenant_runtime_secrets_remove
+            problem="directory owned by uid $(( $(id -u) + 1 )), not the effective user $(id -u)" ;;
+        group-writable) chmod 775 "$t/tls"; path=$t/tls; problem='directory is writable by group or others (mode 775)' ;;
+        secrets-mode) chmod 750 "$t/secrets"; path=$t/secrets; problem='directory must have mode 0700 (mode 750)' ;;
+        *) return 1 ;;
+    esac
+    expect_exit 1 library "$fn" || return 1
+    grep -Fxq "tenant: Refusing to remove tenant runtime files: $path: $problem" "$WORK/stderr" &&
+        [[ -f $t/tls/tls.key && -f $t/tls/tls.crt && -f $t/secrets/JWT_SECRET ]]
+}
+# The same refusal through the customer verb: stop takes the containers down,
+# then refuses to unlink in a sticky TLS directory and keeps every file.
+runtime_unlink_stop_refuses_sticky() {
+    local t=$TENANT_RUNTIME_DIR/sample
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    export SECRETS_FX_RUNTIME_FILE_OWNER=65532
+    chmod 1755 "$t/tls" || return 1
+    expect_exit 1 bash "$TENANT" stop sample --apply || return 1
+    grep -Fxq "tenant: Refusing to remove tenant runtime files: $t/tls: directory has the sticky bit (mode 1755)" "$WORK/stderr" &&
+        grep -Fq 'Cannot remove tenant runtime TLS directory' "$WORK/stderr" &&
+        [[ -f $t/tls/tls.key && -f $t/secrets/JWT_SECRET ]] || return 1
+    chmod 755 "$t/tls" && expect_exit 0 bash "$TENANT" stop sample --apply && [[ ! -e $t ]]
+}
+# Start and stop with runtime files reported as owned by the container uid.
+runtime_lifecycle_container_owned() {
+    export SECRETS_FX_RUNTIME_FILE_OWNER=65532
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    [[ $(stat -c %u -- "$TENANT_RUNTIME_DIR/sample/tls/tls.key") == 65532 ]] || return 1
+    expect_exit 0 bash "$TENANT" stop sample --apply && [[ ! -e $TENANT_RUNTIME_DIR/sample ]] || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    expect_exit 0 bash "$TENANT" deprovision sample --apply && [[ ! -e $TENANT_RUNTIME_DIR/sample ]]
 }
 
 # --- ANALYTICS_PLAYER_KEY (ADR 0004 section 3) ---
@@ -616,6 +770,10 @@ run_case 'start refuses a legacy plaintext env with the exact migration hint' le
 run_case 'compose refuses container creation before secrets are loaded' compose_guard
 run_case 'compose receives file paths without exporting secret values' subshell_environment
 for kind in missing permissions deploy state owner; do run_case "identity refuses $kind" identity_refusal "$kind"; done
+run_case 'identity refuses owner even with a fake-root id behind the shim on PATH' identity_refusal owner-leaked-root
+run_case 'root accepts a foreign-owned 0600 identity in place, without a copy' identity_foreign_owner root-0600
+for kind in root-0640 root-0604 root-symlink; do run_case "root refuses a foreign-owned identity: $kind" identity_foreign_owner "$kind"; done
+run_case 'non-root refuses a foreign-owned 0600 identity (direct library call)' identity_foreign_owner non-root
 for kind in mode symlink filesystem owner; do run_case "runtime root refuses $kind" runtime_refusal "$kind"; done
 run_case 'retirement moves ciphertext, removes runtime keys, and reuse reads retired secrets' retire_store
 run_case 'failed env rename preserves the old config and migration can retry' interrupted_migrate before
@@ -641,5 +799,13 @@ for verb in start stop deprovision; do
         run_case "$verb refuses foreign runtime $location before any mutation" foreign_runtime_refuses_before_mutation "$verb" "$location"
     done
 done
+for kind in owned owned-secrets; do
+    run_case "runtime removal unlinks 65532-owned files in caller-owned directories ($kind)" runtime_unlink "$kind"
+done
+for kind in sticky-tls sticky-secrets foreign-tls foreign-secrets group-writable secrets-mode; do
+    run_case "runtime removal refuses $kind and removes nothing" runtime_unlink "$kind"
+done
+run_case 'stop refuses to unlink runtime files in a sticky TLS directory and keeps them' runtime_unlink_stop_refuses_sticky
+run_case 'start, stop and deprovision remove runtime files owned by the container uid' runtime_lifecycle_container_owned
 if (( failures )); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
 printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"
