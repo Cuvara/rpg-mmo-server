@@ -181,7 +181,7 @@ unless a bound in section 8 says so.
 | Quantity | U0 | U1 | U2 | U3 | Reason |
 |---|---|---|---|---|---|
 | Initial joins, players failed | 3/3, 0 | 3/3, 0 | 3/3, 0 | 3/3, 0 | **R.** Same as the G3 option C S01 gate |
-| Unplanned `session_closed` or `reconnect_attempt` on a client with no injected drop | 0 | 0 | 0 | 0 | **R.** A control that reconnects on its own means the WAN path or host is not clean; the cell is INVALID for attribution (section 9) |
+| Unplanned `session_closed` or `reconnect_attempt` on a client with no injected drop | 0 | 0 | 0 | 0 | **R.** A control that reconnects on its own means the WAN path or host is not clean; the cell is INVALID for attribution (section 9) (amended 2026-12-25, section 15: an unplanned `session_closed` is FAIL unless the record shows a client-side cause) |
 | Drops attempted | 0 | 30 | 30 | 15 | Schedule. Drops that did not complete are counted, never dropped from the denominator silently |
 | Server `hold_state kind=hold` lines for the run's three users | 0 | **30** | 0 | **15** | **R.** One per abrupt drop. A missing line makes that drop `unevaluable` |
 | Server `hold_state kind=release` lines (excluding the run-end leaves) | 0 | 0 | **30** | 0 | **R.** Every graceful leave reaches the server as a release (the #544 class of loss, here on the Unity transport, which has had the leave flush since Netcode 0.48.0) |
@@ -255,14 +255,14 @@ non-dropped clients within 250 ms; no leaked entity; the bounds of 8.1.
 
 **Cell FAIL** is any of: a rejoin that fails, or lands after the hold; an entity mismatch; a clean
 sample that misses on position or hp; a damaged sample not restored; a MISS; a leaked entity; a
-non-dropped client disturbed (gap above 250 ms, or a session close). A FAIL is a result, not a reason to rerun.
+non-dropped client disturbed (gap above 250 ms, or a session close) (amended 2026-12-25, section 15: a session close with a client-side cause is INVALID, not FAIL). A FAIL is a result, not a reason to rerun.
 
 **Cell INCONCLUSIVE** (excluded, rerun if time allows, never reported as a pass): fewer than 20 clean
 evaluated samples; unevaluable above 10 %; a harness divergence that changes what a row means.
 
 **Cell INVALID** (excluded, not failed): preflight P1-P7 fails; a host-guard event inside the cell; a
 server restart or a deploy inside the cell; `players_online` not 0 at the start; enemy AI off in
-`/status`; the control reconnects on its own; the cut is not both-directions silent (a snapshot reaches
+`/status`; the control reconnects on its own (amended 2026-12-25, section 15: this covers an unplanned `reconnect_attempt` that does not follow an unplanned `session_closed`, and a session close with a client-side cause); the cut is not both-directions silent (a snapshot reaches
 the dropped player inside the cut); a firewall rule left after the cell or a rule that touched another
 player; the three player copies do not have equal hashes; the client-host-bound rule triggers.
 
@@ -401,3 +401,62 @@ None is a docs change, and section 11 gate 6 requires each to be reviewed and me
 before a go. No prerequisite was replaced by a manual step. The run needs, in this order: R1, R2
 and R3 merged with SHAs, then R4 item 5 and R5 read again, then the human gates 1 to 5 of section 11
 and a window of section 10 (about 75 min after the G3 steps, or at least 100 min alone).
+
+## 15. Amendment, 2026-12-25 (post hoc, before any G5 run): unplanned session close
+
+**This amendment is post hoc.** It was written after the pre-registration (sections 1 to 13) and
+after task `r3-churnjudge-unity` implemented the adapter, and it changes how one observation is
+judged. It was written **before any G5 cell was run**: section 14 records the verdict NOT READY, no
+cell started, no run id exists and this record contains no measured value. It is an owner decision.
+Sections 1 to 14 are not rewritten; section 6.1 and section 8.2 only carry a pointer to this section.
+
+### 15.1 The contradiction
+
+Two texts of this record disagree about an unplanned session close of a client with no injected drop.
+
+- Section 6.1, row "Unplanned `session_closed` or `reconnect_attempt` on a client with no injected
+  drop": "A control that reconnects on its own means the WAN path or host is not clean; the cell is
+  INVALID for attribution (section 9)".
+- Section 8.2, **Cell FAIL**: "a non-dropped client disturbed (gap above 250 ms, or a session
+  close)". Section 8.2, **Cell INVALID**: "the control reconnects on its own".
+
+A session close of a non-dropped client is INVALID in 6.1 and FAIL in 8.2. The r3 adapter applied
+INVALID always, which hides a real server-side disturbance of a non-dropped client behind an
+exclusion.
+
+### 15.2 The rule
+
+An **unplanned `session_closed`** is a `session_closed` event outside every drop-to-rejoin interval
+of the same client and before that client's teardown (its first `quit_requested` or `finish` event after its last drop interval). In every cell
+(`u0`, `u1`, `u2`, `u3`, `cal`):
+
+- An unplanned `session_closed` is **FAIL** (8.2: a non-dropped client disturbed).
+- It is **INVALID** instead when the client's own TestLab events file shows a **client-side cause**.
+  A client-side cause is both of these:
+  - (a) **No server-initiated close reason.** The `cause` of the `session_closed` event (Netcode
+    `DisconnectCause`) is not `Kicked`, `ServerDisconnect` or `PeerClosed`. An absent `cause`
+    counts as none.
+  - (b) **Process exit or crash.** In the same events file, after the close and with no
+    `reconnected` or `in_world` event between, there is an `error` event, or a `finish` event whose
+    outcome is not `completed` or `left` (`error`, `aborted`, `destroyed`, `quit`, or no outcome), or the file ends
+    with no `finish` event (a crash).
+- INVALID still outranks FAIL when both hold in one cell.
+
+### 15.3 Unplanned `reconnect_attempt`
+
+Netcode reconnects after every non-local close, so an unplanned `session_closed` is normally
+followed by a `reconnect_attempt`. If that attempt were judged alone it would be INVALID ("the
+control reconnects on its own") and INVALID would outrank every FAIL of this rule, which would make
+the rule dead. Therefore an unplanned `reconnect_attempt` that follows an unplanned
+`session_closed` of the same client, with no `reconnected` event (or `in_world` of a relaunched process) between, is **judged with that
+close** (FAIL or INVALID by 15.2). Any other unplanned `reconnect_attempt` stays INVALID: it is the
+case "the control reconnects on its own" of 6.1 and 8.2.
+
+### 15.4 Implementation
+
+The r3 churnjudge Unity adapter (`backend/loadtest/churnjudge`, command `churnjudge-unity`)
+implements this rule. Its judgement JSON gains `observer_unplanned_session_closed_client_side`,
+`observer_unplanned_session_closed_fail`, `observer_unplanned_reconnect_attempt_after_close` and
+`unplanned_session_closes` (per close: user, events file, line, cause, reason, client_side, exit
+evidence). Tests cover a close without a client-side cause (FAIL) and one with it (INVALID). This
+amendment changes no bound, no expected value and no measured value.
