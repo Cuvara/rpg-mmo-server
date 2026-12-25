@@ -8,10 +8,12 @@
 #   - skipped while a deploy hold is in force (hold files are parsed as data, never sourced);
 #   - never removes an image that any container (running or not) uses;
 #   - the unused-image step covers every repository NOT in IMAGE_REPOS or the exclude list: it
-#     keeps the newest UNUSED_IMAGE_KEEP image IDs per repository and every ID younger than
-#     UNUSED_IMAGE_AGE_DAYS, keeps an ID that carries a tag in an IMAGE_REPOS or excluded
-#     repository whole, and removes only by <repo>:<tag>, never by bare ID and never forced (the
-#     daemon itself refuses a tag removal for an image a container started using meanwhile);
+#     keeps the newest UNUSED_IMAGE_KEEP image IDs per repository, every ID younger than
+#     UNUSED_IMAGE_AGE_DAYS and the rollback image of an ID in use (the next older ID of that
+#     repository by CreatedAt, unused_images_kept_rollback), keeps an ID that carries a tag in an
+#     IMAGE_REPOS or excluded repository whole, and removes only by <repo>:<tag>, never by bare
+#     ID and never forced (the daemon itself refuses a tag removal for an image a container
+#     started using meanwhile);
 #   - removes tagged images by image ID, only when every tag of the ID in its repository is a
 #     CD tag (bare 40-hex SHA or <game>-<sha>), and only after the newest IMAGE_KEEP IDs;
 #   - keeps the running image and its rollback image: an ID used by any container (any state)
@@ -22,7 +24,13 @@
 #   - an oversized container json log is truncated in place (dockerd appends with O_APPEND)
 #     only when its driver is json-file and it is a regular file, not a symlink, at exactly
 #     <DOCKER_ROOT>/containers/<id>/<id>-json.log; rotated files and other paths are untouched;
-#   - never uses an all-images prune, a system-wide prune or any volume command;
+#   - never uses a system-wide prune or any volume command, and never an all-images prune with
+#     one documented exception: the rootless runner daemons (DISK_HYGIENE_ROOTLESS_USERS) get
+#     `image prune -a --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (0 = dangling only, as before),
+#     never on the system daemon. That daemon holds CI build images only; docker itself never
+#     prunes an image a container uses. The whole rootless step runs only while no Runner.Worker
+#     process exists (a running worker or a pgrep error skips every rootless daemon, fail closed,
+#     counted as rootless_skipped_busy), and is re-checked right before each daemon's prune;
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
 #   - fences job acceptance while a runner is cleaned: stops the runner's systemd unit (listener
 #     only, a running worker survives), re-checks, cleans, restarts it, also on error or signal;
@@ -50,9 +58,12 @@ Usage: rpg-disk-hygiene [--apply | --dry-run] [--help]
 Dry run is the default: the script reads state and prints what it would remove.
 --apply performs the deletions. It prunes unused CD images (keep-last-N per repository, never
 the image a container uses or its rollback image), old unused images of every other repository
-(DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS, newest DISK_HYGIENE_UNUSED_IMAGE_KEEP kept per repository,
-never an image any container uses), the build cache of the system daemon, the
-buildx docker-container builders and the rootless daemons, truncates container json logs over
+(DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS, default 1, 0 = off; newest DISK_HYGIENE_UNUSED_IMAGE_KEEP
+kept per repository, never an image any container uses nor its rollback image), the build cache
+of the system daemon, the buildx docker-container builders and the rootless daemons (only while
+no Runner.Worker process runs: unused images older than DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS,
+default 24, 0 = dangling images only, then the build cache with its size cap; never a volume),
+truncates container json logs over
 DISK_HYGIENE_CONTAINER_LOG_MAX, cleans idle runner _work and _diag and vacuums the journal.
 Both modes estimate the bytes freed; a dry run prints one "would free about" line with the total.
 Configuration is read from DISK_HYGIENE_* environment
@@ -92,7 +103,7 @@ BUILD_CACHE_MAX=${DISK_HYGIENE_BUILD_CACHE_MAX:-1gb}
 IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-1}
 IMAGE_KEEP=${DISK_HYGIENE_IMAGE_KEEP:-3}
 IMAGE_REPOS=${DISK_HYGIENE_IMAGE_REPOS-rpg-mmo/gameserver-dotnet rpg-mmo/gateway}
-UNUSED_IMAGE_AGE_DAYS=${DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-7}
+UNUSED_IMAGE_AGE_DAYS=${DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-1}
 UNUSED_IMAGE_KEEP=${DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}
 UNUSED_IMAGE_EXCLUDE_REPOS=${DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}
 TENANT_STATE_DIRS=${DISK_HYGIENE_TENANT_STATE_DIRS-/opt/rpg-mmo/deploy/tenant/state}
@@ -104,6 +115,9 @@ ALERT_MIN_FREE=${DISK_HYGIENE_ALERT_MIN_FREE:-5G}
 ALERT_MAX_USE_PCT=${DISK_HYGIENE_ALERT_MAX_USE_PCT:-90}
 TEXTFILE=${DISK_HYGIENE_TEXTFILE:-}
 ROOTLESS_USERS=${DISK_HYGIENE_ROOTLESS_USERS-ghrunner}
+# Age in hours of an unused image the rootless runner daemons prune (`image prune -a`); 0 keeps
+# the dangling-only prune with IMAGE_AGE_DAYS.
+ROOTLESS_IMAGE_AGE_HOURS=${DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS:-24}
 RUNNER_DIRS=${DISK_HYGIENE_RUNNER_DIRS-/home/gha-runner/actions-runner /home/ghrunner/actions-runner-1 /home/ghrunner/actions-runner-2}
 WORKSPACE_AGE_DAYS=${DISK_HYGIENE_WORKSPACE_AGE_DAYS:-7}
 DIAG_AGE_DAYS=${DISK_HYGIENE_DIAG_AGE_DAYS:-2}
@@ -134,6 +148,7 @@ need_match DISK_HYGIENE_IMAGE_KEEP "$IMAGE_KEEP" '^[0-9]+$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS "$UNUSED_IMAGE_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_KEEP "$UNUSED_IMAGE_KEEP" '^[0-9]+$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS "$UNUSED_IMAGE_EXCLUDE_REPOS" '^[A-Za-z0-9._/:@ -]*$'
+need_match DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS "$ROOTLESS_IMAGE_AGE_HOURS" '^[0-9]+$'
 need_match DISK_HYGIENE_WORKSPACE_AGE_DAYS "$WORKSPACE_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_DIAG_AGE_DAYS "$DIAG_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_JOURNAL_MAX "$JOURNAL_MAX" '^[0-9]+[KMGT]?$'
@@ -185,6 +200,7 @@ read -r -a unused_excl_arr <<<"$UNUSED_IMAGE_EXCLUDE_REPOS"
 # Decimal numbers for arithmetic: a leading zero ("08") must not read as octal.
 UNUSED_AGE_DAYS=$((10#$UNUSED_IMAGE_AGE_DAYS))
 UNUSED_KEEP=$((10#$UNUSED_IMAGE_KEEP))
+ROOTLESS_AGE_HOURS=$((10#$ROOTLESS_IMAGE_AGE_HOURS))
 read -r -a user_arr <<<"$ROOTLESS_USERS"
 read -r -a runner_arr <<<"$RUNNER_DIRS"
 
@@ -241,6 +257,11 @@ avail_before_bytes=''
 avail_after_bytes=''
 use_before_pct=''
 use_after_pct=''
+# Rollback images the unused-image step keeps, and the rootless daemons a running
+# Runner.Worker (or a pgrep error) skipped and those pruned (dry run: would prune).
+unused_images_kept_rollback=0
+rootless_skipped_busy=0
+rootless_pruned=0
 
 # Byte estimates: a plain integer once known, '?' while unknown. They are filled in before the
 # step that deletes the matching data, in both modes, and never make the run fail.
@@ -347,8 +368,9 @@ compute_alert() { # avail_bytes use_pct
 
 print_summary() {
   local removed_key=images_removed entries_key=runner_entries_removed truncated_key=container_logs_truncated
-  local unused_key=unused_images_removed dangling_key=dangling_removed
+  local unused_key=unused_images_removed dangling_key=dangling_removed rootless_key=rootless_pruned
   if ! is_apply; then
+    rootless_key=rootless_would_prune
     removed_key=images_would_remove
     unused_key=unused_images_would_remove
     dangling_key=dangling_would_remove
@@ -385,7 +407,9 @@ print_summary() {
     "$tenant_state_dirs_read" "$tenant_state_failed" "$images_kept_by_rule"
   printf ' dangling_mode=%s %s=%s dangling_kept=%s dangling_rm_failed=%s' \
     "$dangling_mode" "$dangling_key" "$dangling_removed" "$dangling_kept" "$dangling_rm_failed"
-  printf ' disk_alert=%s disk_alert_reason=%s\n' "$disk_alert" "$disk_alert_reason"
+  printf ' disk_alert=%s disk_alert_reason=%s' "$disk_alert" "$disk_alert_reason"
+  printf ' unused_images_kept_rollback=%s rootless_skipped_busy=%s %s=%s\n' \
+    "$unused_images_kept_rollback" "$rootless_skipped_busy" "$rootless_key" "$rootless_pruned"
 }
 
 # node-exporter textfile metrics (--apply only, DISK_HYGIENE_TEXTFILE set). Written to a temp
@@ -917,6 +941,10 @@ fi
 #     excluded repository (kept whole, reported as kept_excluded);
 #   - per repository the newest UNUSED_KEEP candidate IDs (by CreatedAt) are kept, and so is
 #     every ID younger than the age or with an unparsable date;
+#   - per repository the rollback image of each ID in use is kept: among the IDs of that
+#     repository that are in use, kept by a rule or candidates, sorted by CreatedAt newest
+#     first, the one right after an in-use ID (unused_images_kept_rollback, counted only when
+#     no earlier reason keeps it; same rule as images_kept_rollback in step 3);
 #   - the rest goes by `docker image rm <repo>:<tag>` per tag of that ID in that repository:
 #     never forced, never by bare ID. The daemon refuses to remove the last tag of an image a
 #     container started using meanwhile, which counts as unused_images_rm_failed.
@@ -932,8 +960,10 @@ unused_image_step() {
   # A failed container or image lookup or keep set already skipped step 3 and counted the failure.
   ((IMAGE_STATE_OK && KEEP_OK)) || return 0
   local repo tag id created key d t z epoch now age_limit idx sorted epoch2 id2 tag2 all_removed
-  local -A whole=() excl_ids=() pair_seen=() pair_state=() pair_tags=() repo_cands=()
-  local -a tags=()
+  local kind kind2 i
+  local -A whole=() excl_ids=() pair_seen=() pair_state=() pair_tags=() repo_cands=() repo_rows=()
+  local -A rollback=()
+  local -a tags=() row_ids=() row_kinds=()
 
   # IDs kept whole: any tag in a CD repository or an excluded repository. kept_excluded counts
   # each such ID once: every ID with a tag in an excluded repository, and every candidate ID
@@ -959,20 +989,27 @@ unused_image_step() {
     key=$repo$'\t'$id
     if [[ -z ${pair_seen[$key]+x} ]]; then
       pair_seen[$key]=1
+      kind=''
       if [[ -n ${protected[$id]:-} ]]; then
         unused_images_kept_in_use=$((unused_images_kept_in_use + 1))
         pair_state[$key]=skip
+        kind=u
       elif kept_by_rule "$id"; then
         images_kept_by_rule=$((images_kept_by_rule + 1))
         pair_state[$key]=skip
+        kind=r
       elif [[ -n ${whole[$id]:-} ]]; then
         excl_ids[$id]=1
         pair_state[$key]=skip
       else
         pair_state[$key]=cand
+        kind=c
+      fi
+      if [[ -n $kind ]]; then
         read -r d t z _ <<<"$created"
         epoch=$(date -u -d "${d:-} ${t:-} ${z:-}" +%s 2>/dev/null) || epoch=-1
-        repo_cands[$repo]+="$epoch"$'\t'"$id"$'\n'
+        [[ $kind != c ]] || repo_cands[$repo]+="$epoch"$'\t'"$id"$'\n'
+        repo_rows[$repo]+="$epoch"$'\t'"$id"$'\t'"$kind"$'\n'
       fi
     fi
     if [[ ${pair_state[$key]} == cand ]]; then
@@ -988,6 +1025,24 @@ unused_image_step() {
 
   ((${#repo_cands[@]})) || return 0
   for repo in "${!repo_cands[@]}"; do
+    # Rollback protection, as in step 3: every ID of the repository that is in use, kept by a
+    # rule or a candidate, sorted newest first by CreatedAt; the row right after an in-use ID is
+    # the image a rollback would re-run. It is kept when it is a candidate (otherwise it is
+    # kept for its own reason already).
+    sorted=$(printf '%s' "${repo_rows[$repo]}" | sort -t$'\t' -k1,1nr -k2,2)
+    row_ids=()
+    row_kinds=()
+    while IFS=$'\t' read -r epoch2 id2 kind2; do
+      [[ -n ${id2:-} ]] || continue
+      row_ids+=("$id2")
+      row_kinds+=("$kind2")
+    done <<<"$sorted"
+    rollback=()
+    for ((i = 0; i + 1 < ${#row_ids[@]}; i++)); do
+      if [[ ${row_kinds[i]} == u && ${row_kinds[i + 1]} == c ]]; then
+        rollback[${row_ids[i + 1]}]=1
+      fi
+    done
     sorted=$(printf '%s' "${repo_cands[$repo]}" | sort -t$'\t' -k1,1nr -k2,2)
     idx=0
     while IFS=$'\t' read -r epoch2 id2; do
@@ -997,6 +1052,8 @@ unused_image_step() {
         unused_images_kept_newest=$((unused_images_kept_newest + 1))
       elif ((epoch2 < 0 || now - epoch2 < age_limit)); then
         unused_images_kept_young=$((unused_images_kept_young + 1))
+      elif [[ -n ${rollback[$id2]:-} ]]; then
+        unused_images_kept_rollback=$((unused_images_kept_rollback + 1))
       else
         estimate_image "$id2"
         if is_apply; then
@@ -1209,10 +1266,32 @@ container_log_step() {
 }
 container_log_step
 
-# --- 6. rootless daemons: build cache, buildx builders and dangling images only ----------
+# --- 6. rootless runner daemons: unused images, build cache and buildx builders ------------
+# These daemons belong to the CI runners (DISK_HYGIENE_ROOTLESS_USERS) and hold build images
+# only. The step runs only while no Runner.Worker process exists: a running worker, or pgrep
+# failing (rc > 1), skips every rootless daemon (fail closed, rootless_skipped_busy counts the
+# daemons skipped), and the check is repeated right before each daemon's prune. For an idle
+# daemon --apply runs `image prune -a -f --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (docker
+# never prunes an image a container uses; ROOTLESS_IMAGE_AGE_HOURS=0 keeps the dangling-only
+# prune with IMAGE_AGE_DAYS), then the build cache by age and by size cap, then the buildx
+# builders. Never a volume command, never a system prune. A dry run changes nothing and counts
+# the idle daemons an apply run would prune (rootless_would_prune).
 # buildx keeps builder state under $HOME/.docker/buildx and `runuser -u` does not reset HOME, so
 # the rootless user's home (from getent passwd; absolute and existing, else empty) is passed in
 # the env; with no valid home the buildx step of that user is skipped.
+WORKER_RC=0
+WORKER_LINES=''
+load_workers() {
+  WORKER_RC=0
+  WORKER_LINES=$("$PGREP" -a -x Runner.Worker 2>/dev/null) || WORKER_RC=$?
+}
+
+# True (0) when any Runner.Worker process runs or pgrep cannot tell (rc other than 1 = none).
+any_worker_running() {
+  load_workers
+  ((WORKER_RC != 1))
+}
+
 ROOTLESS_HOME=''
 rootless_docker() { # user uid args...
   local user=$1 uid=$2
@@ -1233,21 +1312,51 @@ user_home() { # prints the home directory of user $1 when it is an absolute exis
   return 0
 }
 
-for user in ${user_arr[@]+"${user_arr[@]}"}; do
-  uid=$(id -u "$user" 2>/dev/null) || continue
-  [[ -e $RUN_USER_DIR/$uid/docker.sock ]] || continue
-  rootless_daemons=$((rootless_daemons + 1))
-  if is_apply; then
+rootless_step() {
+  local user uid i
+  local -a users=() uids=()
+  for user in ${user_arr[@]+"${user_arr[@]}"}; do
+    uid=$(id -u "$user" 2>/dev/null) || continue
+    [[ -e $RUN_USER_DIR/$uid/docker.sock ]] || continue
+    rootless_daemons=$((rootless_daemons + 1))
+    users+=("$user")
+    uids+=("$uid")
+  done
+  ((${#users[@]})) || return 0
+  # Gate for the whole step: with a worker running (or pgrep failing) no daemon is touched.
+  if any_worker_running; then
+    rootless_skipped_busy=${#users[@]}
+    return 0
+  fi
+  for ((i = 0; i < ${#users[@]}; i++)); do
+    user=${users[i]}
+    uid=${uids[i]}
+    if ! is_apply; then
+      rootless_pruned=$((rootless_pruned + 1))
+      continue
+    fi
+    # Re-check right before this daemon's prune: a job may have started meanwhile.
+    if any_worker_running; then
+      rootless_skipped_busy=$((rootless_skipped_busy + 1))
+      continue
+    fi
+    rootless_pruned=$((rootless_pruned + 1))
     ROOTLESS_HOME=$(user_home "$user")
-    # Dangling images first, then the build cache (same order as the system daemon).
-    rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
+    # Images first, then the build cache (same order as the system daemon).
+    if ((ROOTLESS_AGE_HOURS > 0)); then
+      rootless_docker "$user" "$uid" image prune -a -f --filter "until=${ROOTLESS_AGE_HOURS}h" >/dev/null 2>&1 || fail_step
+    else
+      rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
+    fi
     rootless_docker "$user" "$uid" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
     rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
     if [[ -n $ROOTLESS_HOME ]]; then
       buildx_step rootless_docker "$user" "$uid"
     fi
-  fi
-done
+  done
+  return 0
+}
+rootless_step
 
 # --- 7. runner work dirs ----------------------------------------------------------------
 # Revision 2: a runner listener can accept a job between the last Runner.Worker check and the
@@ -1292,13 +1401,7 @@ trap on_exit EXIT
 trap 'on_signal 130' INT
 trap 'on_signal 143' TERM
 
-WORKER_RC=0
-WORKER_LINES=''
-load_workers() {
-  WORKER_RC=0
-  WORKER_LINES=$("$PGREP" -a -x Runner.Worker 2>/dev/null) || WORKER_RC=$?
-}
-
+# load_workers (step 6) fills WORKER_RC and WORKER_LINES.
 # True (0) when runner dir $1 must be treated as busy. A pgrep error (rc > 1) or a worker
 # whose command line does not start with a configured runner's bin/ makes every runner busy.
 runner_busy() {
