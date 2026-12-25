@@ -14,6 +14,103 @@ TENANT_RUNTIME_KEEP=${TENANT_RUNTIME_KEEP:-0}
 TENANT_RUNTIME_CLEANUP_ON_EXIT=${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0}
 declare -ag TENANT_SECRET_TEMP_FILES=()
 
+# The tmpfs root that holds the decrypted runtime files of every tenant this
+# account runs. TENANT_RUNTIME_DIR names it explicitly and is used as given.
+# Unset (or empty), the default is per account: <prefix>-<uid>, where <prefix>
+# is /dev/shm/rpg-mmo-tenants and <uid> is the effective uid (`id -u`). Two
+# accounts on one host therefore never share a root, so a root another account
+# created first cannot refuse this one. TENANT_RUNTIME_DEFAULT_PREFIX replaces
+# the prefix for tests; leave it unset on a host. The same default is computed
+# in tenant/purge-state.py and host/sync-tenant-tree.sh; keep them in step.
+tenant_runtime_root() {
+    if [[ -n ${TENANT_RUNTIME_DIR:-} ]]; then
+        printf '%s\n' "$TENANT_RUNTIME_DIR"
+    else
+        printf '%s-%s\n' "${TENANT_RUNTIME_DEFAULT_PREFIX:-/dev/shm/rpg-mmo-tenants}" "$(id -u)"
+    fi
+}
+
+# The legacy shared default (the bare prefix) that tenants started before the
+# per-account default still mount. Prints it, and succeeds, only when
+# TENANT_RUNTIME_DIR is unset: an explicit root has no legacy counterpart.
+tenant_runtime_legacy_root() {
+    [[ -z ${TENANT_RUNTIME_DIR:-} ]] || return 1
+    printf '%s\n' "${TENANT_RUNTIME_DEFAULT_PREFIX:-/dev/shm/rpg-mmo-tenants}"
+}
+
+# Prints this tenant's legacy subtree <prefix>/<id> when it is ours to handle:
+# TENANT_RUNTIME_DIR is unset, the legacy root is a real directory owned by the
+# effective user (the old scripts refused any other owner, so this account can
+# only have deployed into a root it owns) and the subtree exists. Read-only.
+tenant_runtime_legacy_dir() {
+    local legacy owner
+    legacy=$(tenant_runtime_legacy_root) || return 1
+    [[ $legacy == /* && $legacy != / && -d $legacy && ! -L $legacy ]] || return 1
+    owner=$(stat -c '%u' -- "$legacy" 2>/dev/null) || return 1
+    [[ $owner == "$(id -u)" ]] || return 1
+    [[ -e $legacy/$TENANT_ID || -L $legacy/$TENANT_ID ]] || return 1
+    printf '%s\n' "$legacy/$TENANT_ID"
+}
+
+# Exit 0 when a container of this tenant's Compose project bind-mounts the given
+# directory or anything below it, 1 when none does, 2 when Docker cannot tell.
+tenant_runtime_mounted() {
+    local dir=$1 containers container sources source
+    containers=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.ID}}' 2>/dev/null) || return 2
+    while IFS= read -r container; do
+        [[ -n $container ]] || continue
+        sources=$(docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$container" 2>/dev/null) || return 2
+        while IFS= read -r source; do
+            if [[ $source == "$dir" || $source == "$dir/"* ]]; then return 0; fi
+        done <<< "$sources"
+    done <<< "$containers"
+    return 1
+}
+
+# Verbs that recreate only some services (deploy, rotate, restore) would split a
+# tenant across the legacy and the per-account root. Refuse while a container
+# still mounts the legacy subtree and name the move; an unmounted leftover is
+# removed like a stop would. Call under the lock, only with --apply.
+tenant_runtime_legacy_guard() {
+    local dir status=0
+    dir=$(tenant_runtime_legacy_dir) || return 0
+    tenant_runtime_mounted "$dir" || status=$?
+    case $status in
+        0) printf 'tenant: %s still runs on the legacy shared runtime root: its containers mount %s\n' "$TENANT_ID" "$dir" >&2
+           printf 'Move it first: tenant.sh start %s --apply recreates every container on the per-account root %s and removes %s.\n' "$TENANT_ID" "$(tenant_runtime_root)" "$dir" >&2
+           printf 'To keep the legacy root for this one command instead, set TENANT_RUNTIME_DIR=%s\n' "${dir%/*}" >&2
+           exit 1 ;;
+        2) tenant_fail "Cannot check whether a container mounts the legacy runtime directory $dir: docker ps or docker inspect failed" ;;
+    esac
+    tenant_runtime_legacy_cleanup || tenant_fail "Cannot remove the unmounted legacy runtime directory $dir"
+}
+
+# Removes this tenant's legacy subtree once no container mounts it, with the
+# same unlink proof as the per-account root. Returns 0 when nothing of it is
+# left (or none applies); otherwise prints why and the remediation, returns 1.
+tenant_runtime_legacy_cleanup() {
+    local dir legacy status=0
+    dir=$(tenant_runtime_legacy_dir) || return 0
+    legacy=${dir%/*}
+    tenant_runtime_mounted "$dir" || status=$?
+    if [[ $status == 0 ]]; then
+        printf 'tenant: legacy runtime directory %s is still mounted by a %s container; kept.\n' "$dir" "$PROJECT" >&2
+        printf 'Remediation: tenant.sh start %s --apply (recreates the containers on %s), then stop or start removes it; or stop the containers and run: sudo rm -rf -- %q\n' "$TENANT_ID" "$(tenant_runtime_root)" "$dir" >&2
+        return 1
+    elif [[ $status == 2 ]]; then
+        printf 'tenant: Cannot check whether a container mounts the legacy runtime directory %s: docker ps or docker inspect failed; kept.\n' "$dir" >&2
+        return 1
+    fi
+    if ! tenant_runtime_unlink_check "$legacy" "$dir"; then
+        printf 'Remediation: once no %s container runs, remove it with: sudo rm -rf -- %q\n' "$PROJECT" "$dir" >&2
+        return 1
+    fi
+    rm -rf -- "$dir" || return 1
+    printf 'Removed legacy runtime directory %s; tenant runtime files now live under %s\n' "$dir" "$(tenant_runtime_root)"
+    if rmdir -- "$legacy" 2>/dev/null; then printf 'Removed the empty legacy runtime root %s\n' "$legacy"; fi
+    return 0
+}
+
 tenant_secret_class_keys() {
     case "$1" in
         database) printf '%s\n' POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD GAME_DB_URL ;;
@@ -243,8 +340,18 @@ tenant_tls_key_encrypt() {
 }
 
 tenant_runtime_ownership_refuse() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}
+    local root owner uid
+    root=$(tenant_runtime_root)
+    uid=$(id -u)
+    owner=$(stat -c '%u' -- "$1" 2>/dev/null || printf 'unknown')
     printf 'tenant: TENANT_RUNTIME_DIR contains a path not owned by the effective user: %s\n' "$1" >&2
+    printf 'The tenant runtime root %s, or a path in it, belongs to another account (uid %s); this command runs as uid %s.\n' "$root" "$owner" "$uid" >&2
+    if [[ -n ${TENANT_RUNTIME_DIR:-} ]]; then
+        printf 'TENANT_RUNTIME_DIR is set explicitly. Unset it to use the per-account default %s-%s, which no other account shares, or point it at a tmpfs directory this account owns.\n' \
+            "${TENANT_RUNTIME_DEFAULT_PREFIX:-/dev/shm/rpg-mmo-tenants}" "$uid" >&2
+    else
+        printf 'This is the per-account default, which only this account should create; find out which process created it before removing it, or set TENANT_RUNTIME_DIR to a tmpfs directory this account owns.\n' >&2
+    fi
     printf 'Remediation: docker ps -aq --filter label=com.docker.compose.project=%q | xargs -r docker stop; sudo rm -rf -- %q\n' "$PROJECT" "$root/$TENANT_ID" >&2
     printf 'If the runtime root is empty of other tenants, remove it with: sudo rmdir -- %q\n' "$root" >&2
     exit 1
@@ -254,7 +361,7 @@ tenant_runtime_ownership_refuse() {
 # firewall revocation or retirement. A TLS key owned by its container uid is
 # expected; every directory (including Docker-created leftovers) must be ours.
 tenant_runtime_preflight() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path owner uid mode
+    local root=$(tenant_runtime_root) path owner uid mode
     [[ $root == /* && $root != / && ! -L $root ]] || tenant_fail 'TENANT_RUNTIME_DIR must be an absolute directory without a symlink'
     [[ $(realpath -m -- "$root") == "$root" ]] || tenant_fail 'TENANT_RUNTIME_DIR must be a canonical path without symlinks'
     if [[ -e $root && ! -d $root ]]; then tenant_fail "TENANT_RUNTIME_DIR is not a directory"; fi
@@ -292,7 +399,7 @@ tenant_runtime_preflight() {
 }
 
 tenant_runtime_root_validate() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} fs mode
+    local root=$(tenant_runtime_root) fs mode
     tenant_runtime_preflight
     if [[ ! -e $root ]]; then (umask 077; mkdir -m 700 -- "$root") || tenant_fail 'Cannot create TENANT_RUNTIME_DIR safely'; fi
     mode=$(stat -c '%a' -- "$root" 2>/dev/null || printf '')
@@ -307,7 +414,7 @@ tenant_runtime_root_validate() {
 }
 
 tenant_runtime_tls_prepare() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} tls_dir key_tmp keep=${TENANT_RUNTIME_KEEP:-0}
+    local root=$(tenant_runtime_root) tls_dir key_tmp keep=${TENANT_RUNTIME_KEEP:-0}
     [[ -n $(tenant_env_get "$ENV_FILE" TLS_DIR || true) ]] || return 0
     tenant_secrets_config
     [[ -f $TLS_CERT_DIR/tls.crt && -s $TLS_CERT_DIR/tls.crt ]] || tenant_fail "Tenant TLS certificate is missing"
@@ -346,7 +453,7 @@ tenant_runtime_tls_prepare() {
 }
 
 tenant_runtime_secrets_prepare() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} dir key tmp file value app_user game_db existed=0
+    local root=$(tenant_runtime_root) dir key tmp file value app_user game_db existed=0
     [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]] || tenant_fail 'Tenant secrets must be loaded before runtime preparation'
     tenant_secrets_format_check 'Cannot prepare runtime secrets'
     tenant_runtime_root_validate
@@ -452,7 +559,7 @@ tenant_runtime_unlink_check() {
 }
 
 tenant_runtime_secrets_remove() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path
+    local root=$(tenant_runtime_root) path
     path=${TENANT_RUNTIME_SECRETS_DIR:-$root/$TENANT_ID/secrets}
     [[ $TENANT_ID =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $TENANT_ID != *--* && $root == /* && $root != / && ! -L $root ]] || return 1
     [[ $path == "$root/$TENANT_ID/secrets" && ! -L "$root/$TENANT_ID" && ! -L $path ]] || return 1
@@ -464,7 +571,7 @@ tenant_runtime_secrets_remove() {
 }
 
 tenant_runtime_tls_remove() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path
+    local root=$(tenant_runtime_root) path
     path=${TENANT_RUNTIME_TLS_DIR:-$root/$TENANT_ID/tls}
     [[ $TENANT_ID =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $TENANT_ID != *--* && $root == /* && $root != / && ! -L $root ]] || return 1
     [[ $path == "$root/$TENANT_ID/tls" && ! -L "$root/$TENANT_ID" && ! -L $path ]] || return 1
@@ -553,7 +660,7 @@ tenant_secrets_cleanup() {
     if [[ ${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0} == 1 && ${TENANT_RUNTIME_KEEP:-0} != 1 ]]; then
         # Compose may fail after starting part of the stack. Retain mounted
         # files whenever a project container still references this subtree.
-        local containers container sources root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}
+        local containers container sources root=$(tenant_runtime_root)
         if ! containers=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.ID}}' 2>/dev/null); then
             TENANT_RUNTIME_KEEP=1
         else

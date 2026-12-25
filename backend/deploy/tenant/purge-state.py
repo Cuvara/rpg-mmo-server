@@ -126,6 +126,20 @@ def backup_rows(root, tenant):
     return manifests, off_host
 
 
+def runtime_roots():
+    """(runtime root, legacy root or None); mirrors tenant_runtime_root in secrets.sh.
+
+    An explicit TENANT_RUNTIME_DIR is used as given and has no legacy root. Unset
+    or empty, the root is per account, <prefix>-<euid>, and the bare prefix is the
+    legacy shared root of tenants started before that default.
+    """
+    explicit = os.environ.get('TENANT_RUNTIME_DIR')
+    if explicit:
+        return Path(explicit), None
+    prefix = os.environ.get('TENANT_RUNTIME_DEFAULT_PREFIX') or '/dev/shm/rpg-mmo-tenants'
+    return Path(prefix + '-' + str(os.geteuid())), Path(prefix)
+
+
 def plan(args):
     tenant, state_arg, backup_arg, watch_arg, manifest, waiver, named, anonymous = args
     state, backup, watch = (safe_path(Path(p).absolute()) for p in (state_arg, backup_arg, watch_arg))
@@ -138,13 +152,28 @@ def plan(args):
              state / 'retired' / (tenant + '.secrets.age'),
              state / 'retired' / (tenant + '.env.pruned'),
              state / 'retired' / (tenant + '.env')]
-    runtime_root = safe_path(Path(os.environ.get('TENANT_RUNTIME_DIR', '/dev/shm/rpg-mmo-tenants')).absolute())
+    runtime_root, legacy_root = runtime_roots()
+    runtime_root = safe_path(runtime_root.absolute())
     require(runtime_root.parent != runtime_root, 'Runtime root cannot be a filesystem root')
     if runtime_root.exists():
         info = runtime_root.stat()
         require(runtime_root.is_dir() and info.st_uid == os.geteuid()
                 and info.st_mode & 0o777 == 0o700, 'Unsafe tenant runtime root')
     local.append(runtime_root / tenant)
+    runtime_targets = [runtime_root / tenant]
+    # A tenant started before the per-account default left its decrypted files
+    # in the legacy shared root. Purge them too when that root is ours: the old
+    # scripts refused any other owner, so another account's root holds nothing
+    # this account wrote.
+    if legacy_root is not None:
+        legacy_root = legacy_root.absolute()
+        if (not legacy_root.is_symlink() and legacy_root.is_dir()
+                and legacy_root.stat().st_uid == os.geteuid()):
+            safe_path(legacy_root)
+            require(legacy_root.parent != legacy_root
+                    and legacy_root.stat().st_mode & 0o777 == 0o700, 'Unsafe legacy tenant runtime root')
+            local.append(legacy_root / tenant)
+            runtime_targets.append(legacy_root / tenant)
     for path in local:
         safe_path(path)
     # Prevent configured roots from making the backup subtree include the export
@@ -155,10 +184,10 @@ def plan(args):
         protected.append(Path(proof['export_manifest']))
     require(all(p != target and target not in p.parents for p in protected),
             'Backup subtree overlaps protected state or export')
-    runtime_target = runtime_root / tenant
-    require(all(p != runtime_target and runtime_target not in p.parents
-                for p in protected + [backup]),
-            'Runtime subtree overlaps protected state, backup or export')
+    for runtime_target in runtime_targets:
+        require(all(p != runtime_target and runtime_target not in p.parents
+                    for p in protected + [backup]),
+                'Runtime subtree overlaps protected state, backup or export')
     record_path = safe_path(state / 'purged' / (tenant + '.json'))
     require(not record_path.exists() or record_path.is_file(), 'Invalid purge record path')
     previous = {}

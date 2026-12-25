@@ -544,7 +544,7 @@ tenant_compose_args() {
     if [[ $tls == 1 ]]; then
         COMPOSE_ARGS+=(-f docker-compose.tls.yml -f "$DEPLOY_DIR/tenant/compose.runtime-tls.yml")
     fi
-    export TENANT_RUNTIME_SECRETS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets
+    export TENANT_RUNTIME_SECRETS_DIR=$(tenant_runtime_root)/$TENANT_ID/secrets
     COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.logs.yml")
     COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.runtime-secrets.yml")
     if [[ $TENANT_TIER == standard ]]; then

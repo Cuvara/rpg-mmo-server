@@ -69,7 +69,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/state/retired/<id>.secrets.age` | Secret store of a deprovisioned tenant, mode 600 (gitignored) |
 | `tenant/state/history/<id>.secrets.tsv` | Rotation log, mode 600: `time class keys result reason`, key names only, never values; kept after purge |
 | `tenant/state/tls/<id>/tls.crt`, `tls.key.age` | Tenant certificate (0644) and age ciphertext of its private key (0600); no plaintext `tls.key` on disk, see [TLS](#tls) (gitignored) |
-| `$TENANT_RUNTIME_DIR/<id>/tls/` | Runtime TLS directory in tmpfs (default `/dev/shm/rpg-mmo-tenants`): `tls.crt` and the decrypted `tls.key` (0400, owner 65532) while the tenant runs; mounted into nakama and gateway as `TLS_DIR` |
+| `$TENANT_RUNTIME_DIR/<id>/tls/` | Runtime TLS directory in tmpfs (default root per account, `/dev/shm/rpg-mmo-tenants-<uid>`; see [Operator commands](#operator-commands)): `tls.crt` and the decrypted `tls.key` (0400, owner 65532) while the tenant runs; mounted into nakama and gateway as `TLS_DIR` |
 | `$TENANT_RUNTIME_DIR/<id>/secrets/` | Operator-owned 0700 tmpfs directory; one 0400 file per secret, owned by uid 65532. Each service receives only its required files through read-only binds with `create_host_path: false` |
 | `tenant/compose.runtime-secrets.yml`, `tenant/tenant-secret-entrypoint.sh` | Tenant-only file mounts and startup loaders; Compose >= 2.24.4 is required for `!reset` and `!override` |
 | `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant (`tls.crt`, `tls.key.age`), kept so `--reuse-secrets` restores the same pin (gitignored) |
@@ -449,7 +449,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 | Named volumes | Every volume labelled with project `rpg-t-<id>` (`docker volume rm`) |
 | Anonymous volumes | The ledger's volumes, and the ledger `state/volumes/<id>.anonymous` |
 | Retired state | `state/retired/<id>.env`, its tombstone `state/retired/<id>.env.pruned`, `state/retired/<id>.secrets.age` and `state/retired/<id>.tls/` (with `tls.key.age`) |
-| Runtime directory | `$TENANT_RUNTIME_DIR/<id>` (the tmpfs TLS key), if present |
+| Runtime directory | `$TENANT_RUNTIME_DIR/<id>` (the tmpfs TLS key and secret files), if present; with `TENANT_RUNTIME_DIR` unset also the legacy `/dev/shm/rpg-mmo-tenants/<id>` when that shared root is owned by the caller |
 | Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
 | Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; the header and other tenants' rows stay, including when the tenant id is `tenant` |
 | Watch files | `tenant/watch/<id>.targets` and `tenant/watch/<id>.json` (`TENANT_WATCH_DIR`), if present |
@@ -1789,7 +1789,8 @@ Variables (all optional; `TENANT_AGE_CMD` and `TENANT_AGE_KEYGEN_CMD` are split 
 | `TENANT_SECRETS_IDENTITY` | `$HOME/.config/rpg-mmo/tenant-secrets/identity` |
 | `TENANT_SECRETS_RECIPIENTS_FILE` | unset; file of extra public recipients (recovery keys), `#` comments allowed |
 | `TENANT_AGE_CMD`, `TENANT_AGE_KEYGEN_CMD` | `age`, `age-keygen` |
-| `TENANT_RUNTIME_DIR` | `/dev/shm/rpg-mmo-tenants`; the root must be tmpfs or ramfs, owned by the effective user, mode 0700 (created that way when absent) |
+| `TENANT_RUNTIME_DIR` | unset: per account, `/dev/shm/rpg-mmo-tenants-<uid>`, where `<uid>` is the effective uid (`id -u`), so two accounts on one host never share a root. Set, it is used exactly as given. Either way the root must be tmpfs or ramfs, owned by the effective user, mode 0700 (created that way when absent); a root owned by another account refuses |
+| `TENANT_RUNTIME_DEFAULT_PREFIX` | `/dev/shm/rpg-mmo-tenants`; prefix of the per-account default and the legacy shared root. For offline tests only; leave it unset on a host |
 | `TENANT_RUNTIME_FS_CHECK` | `auto`; `skip` disables the tmpfs check, for offline tests only |
 
 **1. Create the key (once per host).**
@@ -1862,16 +1863,20 @@ with the tenant's project and configured runtime path substituted (example for `
 
 ```bash
 docker ps -aq --filter label=com.docker.compose.project=rpg-t-acme | xargs -r docker stop
-sudo rm -rf -- /dev/shm/rpg-mmo-tenants/acme
+sudo rm -rf -- /dev/shm/rpg-mmo-tenants-<uid>/acme
 # Only if the root is empty of other tenants; rmdir refuses a nonempty root:
-sudo rmdir -- /dev/shm/rpg-mmo-tenants
+sudo rmdir -- /dev/shm/rpg-mmo-tenants-<uid>
 tenant/tenant.sh start acme --apply
 ```
+
+The error also says which uid owns the path and which uid the command runs as. With `TENANT_RUNTIME_DIR`
+set it adds that unsetting it selects the per-account default; with the default it says that only
+this account should ever create that root, so find out what created it before removing it.
 
 Stop only that tenant's containers before removing its subtree. If a root owned by another user still
 contains other tenants, leave it and their files intact: coordinate their stop and recovery before
 removing the now-empty root, then start each tenant as the designated operator. Never recursively
-remove the shared runtime root to repair one tenant. For retirement, retry `stop` or `deprovision`
+remove a runtime root to repair one tenant. For retirement, retry `stop` or `deprovision`
 after the ownership problem is repaired.
 
 **Runtime directory lifetime.** `start`, `deploy` and `rotate` create `$TENANT_RUNTIME_DIR/<id>/tls/`
@@ -1881,6 +1886,31 @@ An existing valid runtime pair is reused without replacing its directory inode. 
 only after image verification, immediately before its first compose call, and preserves it on any
 later failure, including failed rollback, because containers may still mount it. Successful commands
 leave it in place while the tenant runs.
+
+**Upgrading from the shared default (2026-12-25).** Before this change the default root was
+`/dev/shm/rpg-mmo-tenants`, shared by every account on the host. The first account to create it
+owned it, and every other account was then refused with `TENANT_RUNTIME_DIR contains a path not
+owned by the effective user`, although its isolation preflight passed (seen on the test VM; the
+drills worked around it with an explicit `TENANT_RUNTIME_DIR`). The default is now
+`/dev/shm/rpg-mmo-tenants-<uid>`. A tenant started before the change still bind-mounts the legacy
+`/dev/shm/rpg-mmo-tenants/<id>/`; with `TENANT_RUNTIME_DIR` unset the scripts handle that copy only
+when the legacy root is owned by the caller (the old scripts refused any other owner, so nothing
+this account wrote can be in another account's root):
+
+| Verb | Legacy subtree `/dev/shm/rpg-mmo-tenants/<id>` |
+|------|---------------------------------------------|
+| `start` | Prepares the files at the per-account root; `up -d` recreates every container whose mount moved; then removes the legacy subtree (and the legacy root once empty). If a container still mounts it, it is kept with a `WARNING` |
+| `deploy`, `rotate`, `restore` | They recreate only some services, which would split the tenant across two roots: they refuse while a container mounts the legacy subtree and name the move. An unmounted leftover is removed |
+| `stop`, `deprovision` | Remove the legacy subtree after the per-account one; `deprovision` does it before retiring anything and refuses while a container still mounts it (`--force` warns and continues) |
+| `purge` | Removes `<id>` from both roots and records both paths |
+
+To move a running tenant: run `tenant/tenant.sh start <id> --apply` once per tenant (a short restart
+of the recreated containers), check that the output says `Removed legacy runtime directory`, and
+remove the empty legacy root if another account's process does not still use it
+(`rmdir -- /dev/shm/rpg-mmo-tenants`; `rmdir` refuses a nonempty root). To keep the old layout for
+one command instead, set `TENANT_RUNTIME_DIR=/dev/shm/rpg-mmo-tenants`; an explicit root has no
+legacy handling. A legacy root owned by another account is never touched; remove it as that
+account, or with `sudo` once no tenant of that account runs.
 
 The 2026-12-20 live drill ([the tenant secrets drill](drills/2026-12-20-tenant-secrets.md)) covered
 migration and all seven rotation classes on the pre-file-delivery implementation, where secrets
@@ -2082,7 +2112,7 @@ these; `start --apply` and `stop --apply` run the `up -d` and `down` forms. The
 
 ```bash
 # File paths only; start prepares these files. Prefer tenant.sh for lifecycle actions.
-export TENANT_RUNTIME_SECRETS_DIR=/dev/shm/rpg-mmo-tenants/\<id\>/secrets
+export TENANT_RUNTIME_SECRETS_DIR=/dev/shm/rpg-mmo-tenants-\<uid\>/\<id\>/secrets
 
 # up
 docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
@@ -2169,7 +2199,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of `<id>.targets` and `<id>.json`. `tenant.sh` writes it; the platform tenant-watch probe and tenant Prometheus scraper must use the same path |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 | `TENANT_OFFSITE_S3_BASE` | required for backup/restore; `s3://bucket/prefix`; restore appends `/<id>` and replaces ambient `OFFSITE_S3_URI` |
-| `TENANT_SECRETS_IDENTITY`, `TENANT_SECRETS_RECIPIENTS_FILE`, `TENANT_AGE_CMD`, `TENANT_AGE_KEYGEN_CMD`, `TENANT_RUNTIME_DIR`, `TENANT_RUNTIME_FS_CHECK` | age identity and recovery recipients, age commands and the tmpfs runtime root; defaults and rules in [Operator commands](#operator-commands) |
+| `TENANT_SECRETS_IDENTITY`, `TENANT_SECRETS_RECIPIENTS_FILE`, `TENANT_AGE_CMD`, `TENANT_AGE_KEYGEN_CMD`, `TENANT_RUNTIME_DIR`, `TENANT_RUNTIME_DEFAULT_PREFIX`, `TENANT_RUNTIME_FS_CHECK` | age identity and recovery recipients, age commands and the tmpfs runtime root (per account by default); defaults and rules in [Operator commands](#operator-commands) |
 
 The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
 

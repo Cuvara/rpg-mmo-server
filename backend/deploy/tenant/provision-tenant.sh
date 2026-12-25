@@ -345,7 +345,7 @@ tenant_preflight
 if [[ $APPLY == 1 ]]; then
     if [[ $TENANT_TLS == 1 && $REUSE_SECRETS == 0 ]]; then
         tenant_runtime_root_validate
-        TEMP_TLS_DIR=$(mktemp -d "${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/.tenant-tls.XXXXXX")
+        TEMP_TLS_DIR=$(mktemp -d "$(tenant_runtime_root)/.tenant-tls.XXXXXX")
         TLS_OUT_DIR=$TEMP_TLS_DIR TLS_OWNER="$(id -u):$(id -g)" TLS_FORCE=0 TLS_REQUIRE_OWNER=0 \
             bash "$DEPLOY_DIR/tls/make-self-signed.sh" localhost "${TLS_HOSTS[@]}" >/dev/null ||
             tenant_fail 'Cannot prepare tenant TLS; nothing published'
