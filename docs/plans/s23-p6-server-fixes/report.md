@@ -4,7 +4,7 @@ PASS: https://github.com/Cuvara/rpg-mmo-server/pull/668, CI green (15 of 15 chec
 
 Candidate SHA: 5a16d4186020a63d433f1c9e15970f5d94637cca   (`git rev-parse HEAD` in the QA tree: 5a16d4186020a63d433f1c9e15970f5d94637cca - equal)
 QA agent: claude (claude-opus-5-5)   Implementers: tenant-tree-unify: claude claude-opus-5-5, host-disk-retention: claude claude-sonnet-5-5
-Tree: C:/Workspaces/UnityIndie/fix-deploy-s23-p6-server-fixes (integration checkout, branch fix/deploy/s23-p6-server-fixes)
+Tree: ../fix-deploy-s23-p6-server-fixes (integration checkout, branch fix/deploy/s23-p6-server-fixes)
 
 ## Acceptance criteria
 | Task | Criterion | State | Evidence |
