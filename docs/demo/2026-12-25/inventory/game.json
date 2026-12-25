@@ -2145,7 +2145,7 @@
       "checked": "git ls-remote origin refs/heads/main refs/heads/sync-main/v0.57.1; gh pr list --repo Cuvara/Netcode --base main --state all; gh run view 51739932448 --log",
       "changed_since_2026_12_23": "new",
       "prev_status": null,
-      "gap": "The default branch of Netcode The default branch of Netcode shows the v0.48.0 tree; a customer who opens the repository on GitHub sees a version nine minor releases old, although tags and releases are current.",
+      "gap": "The default branch of Netcode shows the v0.48.0 tree; a customer who opens the repository on GitHub sees a version nine minor releases old, although tags and releases are current.",
       "suggested_fix": "Open and merge the sync PR from sync-main/v0.57.1 (it is a real merge, the workflow warns), and make the workflow create the PR itself.",
       "est_size": "S"
     },
