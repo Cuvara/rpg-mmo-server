@@ -1,7 +1,11 @@
 #!/bin/sh
 set -eu
 
-in_dir=${TENANT_WATCH_IN:-/watch}
+# Space-separated registry dirs. /watch is the operator tree, /watch-platform the
+# control plane runner tree (compose mounts both; on a host without
+# TENANT_PLATFORM_DIR they are the same dir). A missing dir is skipped, the first
+# dir wins when two dirs hold the same tenant id.
+in_dirs=${TENANT_WATCH_IN:-/watch /watch-platform}
 out_dir=${TENANT_WATCH_OUT:-/textfile}
 host=${TENANT_WATCH_HOST:-127.0.0.1}
 interval=${TENANT_WATCH_INTERVAL:-15}
@@ -17,7 +21,9 @@ run_once() {
     mkdir -p "$out_dir" || return 1
     count=0
     body=''
+    seen=''
     now=$(date +%s)
+    for in_dir in $in_dirs; do
     for file in "$in_dir"/*.targets; do
         [ -f "$file" ] || continue
         tenant=${file##*/}; tenant=${tenant%.targets}
@@ -25,6 +31,17 @@ run_once() {
             echo "tenant-watch: malformed tenant id in $file" >&2
             continue
         fi
+        # Probe each tenant id once. A later dir with the same id is skipped;
+        # identical content (the same dir mounted twice) is skipped silently.
+        first=$(printf '%s\n' "$seen" | while IFS=' ' read -r seen_id seen_file; do
+            if [ "$seen_id" = "$tenant" ]; then printf '%s\n' "$seen_file"; break; fi
+        done)
+        if [ -n "$first" ]; then
+            cmp -s "$first" "$file" 2>/dev/null || echo "tenant-watch: duplicate tenant id $tenant in $file ignored, using $first" >&2
+            continue
+        fi
+        seen="$seen
+$tenant $file"
         # The contract permits one line per service; malformed lines are ignored.
         while IFS=' ' read -r service port path extra || [ -n "${service:-}" ]; do
             [ -n "${service:-}" ] || continue
@@ -40,6 +57,7 @@ run_once() {
             body="$body
 rpg_tenant_probe_up{tenant=\"$tenant\",service=\"$service\"} $up"
         done < "$file"
+    done
     done
     content=$(
         echo '# HELP rpg_tenant_probe_up Whether the tenant service probe succeeded.'

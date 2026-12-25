@@ -207,6 +207,28 @@ class MonitoringConfigTests(unittest.TestCase):
         for line in exits:
             self.assertIn("TENANT_WATCH_ONCE", line, line)
 
+    def test_tenant_watch_mounts_both_trees_read_only(self):
+        # The operator tree (/watch) and the control plane runner tree
+        # (/watch-platform): the runner writes <id>.targets and <id>.json into
+        # its own tenant/watch, which a mount of the operator tree alone misses.
+        services = load(DEPLOY / "docker-compose.yml")["services"]
+        for name in ("tenant-watch", "tenant-scrape"):
+            volumes = [str(v) for v in services[name]["volumes"]]
+            self.assertIn("${TENANT_WATCH_DIR:-./tenant/watch}:/watch:ro", volumes, name)
+            # The relative default keeps a host without the variable on its own tree.
+            self.assertIn("${TENANT_PLATFORM_DIR:-.}/tenant/watch:/watch-platform:ro", volumes, name)
+            self.assertEqual([v for v in volumes if "/watch-platform" in v and not v.endswith(":ro")], [], name)
+
+    def test_tenant_scrape_file_sd_lists_both_trees(self):
+        config = load(DEPLOY / "monitoring/prometheus-tenant.yaml")
+        job = next(j for j in config["scrape_configs"] if j["job_name"] == "tenant")
+        files = [f for sd in job["file_sd_configs"] for f in sd["files"]]
+        self.assertEqual(files, ["/watch/*.json", "/watch-platform/*.json"])
+
+    def test_tenant_platform_dir_documented(self):
+        env = (DEPLOY / ".env.example").read_text(encoding="utf-8")
+        self.assertRegex(env, r"(?m)^# TENANT_PLATFORM_DIR=$")
+
 
 if __name__ == "__main__":
     unittest.main()
