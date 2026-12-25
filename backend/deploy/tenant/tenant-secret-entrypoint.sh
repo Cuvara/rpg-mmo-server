@@ -55,7 +55,8 @@ warn_old_mount() {
 
 case ${TENANT_SECRET_WRAPPER:-} in
 nakama)
-    # Binary override so the wrapper is testable offline; compose never sets it.
+    # Offline-test seam only: lets the wrapper run against a fake binary. Compose
+    # never sets it, and the container environment is trusted (no behaviour change).
     nakama_bin=${TENANT_NAKAMA_BIN:-/nakama/nakama}
     db_password=$(secret POSTGRES_PASSWORD)
     jwt_secret=$(secret JWT_SECRET)
