@@ -1,4 +1,4 @@
-PASS: <PR URL pending>, CI <pending>
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/666, CI green (15 of 15 checks pass on a5c4612c)
 
 # Run report - s21-mvp-final-inventory / server (integration)
 
@@ -54,7 +54,7 @@ Command: `factory-pipeline.py gate s21-mvp-final-inventory.plan.json`   Result: 
 - Commands the gate printed: `git push -u origin docs/demo/s21-mvp-final-inventory`; `gh pr create --base develop --head docs/demo/s21-mvp-final-inventory --title 'MVP final inventory and owner demo (2026-12-25)' --body-file <report>`; `gh pr checks <pr> --watch`
 
 ## PR
-- URL: <pending>
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/666
 - Title: MVP final inventory and owner demo (2026-12-25)
 - Base: develop   Head: docs/demo/s21-mvp-final-inventory
 - Merge: not merged. The parent must be asked before merging, because cd.yml deploys on a develop merge.
@@ -63,9 +63,23 @@ Command: `factory-pipeline.py gate s21-mvp-final-inventory.plan.json`   Result: 
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| <pending> | | |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160012174943 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160012174926 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160010261449 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823484/job/160008935630 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160008936481 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823430/job/160012782278 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823430/job/160008935834 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160008936023 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160008936475 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160009542566 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160009542637 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160009542635 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160008936569 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160009542563 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51758823416/job/160009542631 |
 
-Final state: <pending>
+Final state: green - 15 of 15 checks pass on a5c4612c (the report commit). The follow-up commit that records this PR and CI result changes only this report.
 
 ## Cost
 - Sessions: per task (inv-game-final, inv-platform-final, demo-page-final): one task lead, one implement session, one review session and one QA session as routed by the plan, plus this integrator session; exact session count not recorded
