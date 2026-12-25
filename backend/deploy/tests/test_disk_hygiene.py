@@ -1915,5 +1915,443 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertNotIn("images_removed", kv)
 
 
+# ======================================================================================
+# probe_: host/disk-hygiene-probe.sh (read-only probe). One contiguous block; own helpers.
+# ======================================================================================
+PROBE_SCRIPT = DEPLOY / "host" / "disk-hygiene-probe.sh"
+PROBE_INSTALLER = DEPLOY / "host" / "install-disk-hygiene.sh"
+
+PROBE_FAKES = {
+    "systemctl": r'''#!/usr/bin/env bash
+echo "systemctl|$*" >> "$FAKE_LOG"
+[[ $1 == show ]] || exit 1
+f="$FAKE_DIR/systemctl_$2.txt"
+[[ -e $f ]] || { echo "LoadState=not-found"; exit 0; }
+cat "$f"
+''',
+    "journalctl": r'''#!/usr/bin/env bash
+echo "journalctl|$*" >> "$FAKE_LOG"
+cat "$FAKE_DIR/journal.txt" 2>/dev/null
+exit 0
+''',
+    "df": r'''#!/usr/bin/env bash
+echo "df|$*" >> "$FAKE_LOG"
+cat "$FAKE_DIR/df.txt" 2>/dev/null
+''',
+    # du: answers from <FAKE_DIR>/du_<home basename>.txt; "@L@" stands for the .local argument.
+    "du": r'''#!/usr/bin/env bash
+echo "du|$*" >> "$FAKE_LOG"
+arg="${@: -1}"
+home="$(basename "$(dirname "$arg")")"
+f="$FAKE_DIR/du_$home.txt"
+[[ -e $f ]] || exit 1
+sed "s#@L@#$arg#g" "$f"
+''',
+}
+
+PROBE_DF = ("Filesystem 1-blocks Used Available Capacity Mounted on\n"
+            "/dev/fake 50888671232 47174000000 3714671232 93% /\n")
+PROBE_TIMER = ("LoadState=loaded\nUnitFileState=enabled\nActiveState=active\n"
+               "LastTriggerUSec=Thu 2026-12-25 03:00:00 UTC\n"
+               "NextElapseUSecRealtime=Fri 2026-12-26 03:00:00 UTC\n")
+PROBE_SERVICE = ("Result=success\nExecMainStatus=0\n"
+                 "ExecMainExitTimestamp=Thu 2026-12-25 03:01:10 UTC\nActiveState=inactive\n")
+PROBE_SUMMARY = ("disk-hygiene: mode=apply held=0 use_before=93 use_after=88 "
+                 "avail_before=3714671232 avail_after=6100000000 step_failures=0")
+# size, path relative to .local ("" = the root itself)
+PROBE_LOCAL_ROWS = [
+    (9000, ""),
+    (5000, "share"),
+    (4000, "share/pnpm"),
+    (3600, "share/containers"),
+    (3500, "share/containers/storage"),
+    (3000, "share/pnpm/store"),
+    (2500, "state/app/logs"),
+    (2100, "lib/python3.12"),
+    (2000, "lib/python3.12/site-packages"),
+    (1200, "share/other"),
+    (900, "bin"),
+    (600, "share/Trash"),
+    (300, "share/docker"),
+    (100, "state"),
+]
+
+
+@unittest.skipUnless(BASH, "bash is not available")
+class DiskHygieneProbeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = pathlib.Path(self.tmp.name)
+        # Everything the probe may look at lives under self.tree; the call log lives outside it
+        # so a tree snapshot proves the probe wrote nothing.
+        self.tree = base / "tree"
+        self.bin = self.tree / "bin"
+        self.fake = self.tree / "fake"
+        self.units = self.tree / "etc-systemd-system"
+        self.sbin = self.tree / "usr-local-sbin"
+        self.home_root = self.tree / "home"
+        self.root_home = self.tree / "root-home"
+        for d in (self.bin, self.fake, self.units, self.sbin, self.home_root, self.root_home):
+            d.mkdir(parents=True)
+        self.log = base / "calls.log"
+        for name, body in PROBE_FAKES.items():
+            path = self.bin / name
+            path.write_text(body, encoding="utf-8", newline="\n")
+            path.chmod(path.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+        self.probe_write(self.fake / "df.txt", PROBE_DF)
+
+    # ---- helpers --------------------------------------------------------------------
+    @staticmethod
+    def probe_write(path, text):
+        path = pathlib.Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        return path
+
+    def probe_install_units(self, script_text="#!/usr/bin/env bash\necho installed\n"):
+        self.probe_write(self.units / "rpg-disk-hygiene.service", "[Service]\n")
+        self.probe_write(self.units / "rpg-disk-hygiene.timer", "[Timer]\n")
+        self.probe_write(self.sbin / "rpg-disk-hygiene", script_text)
+        self.probe_write(self.fake / "systemctl_rpg-disk-hygiene.timer.txt", PROBE_TIMER)
+        self.probe_write(self.fake / "systemctl_rpg-disk-hygiene.service.txt", PROBE_SERVICE)
+
+    def probe_make_home(self, name, rows=None, base=None):
+        """A home with a .local; the fake du answers with rows (default PROBE_LOCAL_ROWS)."""
+        home = (base or self.home_root) / name
+        (home / ".local" / "share").mkdir(parents=True)
+        self.probe_write(home / ".local" / "share" / "secret.txt", "SENTINEL-FILE-CONTENT")
+        rows = PROBE_LOCAL_ROWS if rows is None else rows
+        self.probe_write(self.fake / f"du_{name}.txt", "".join(
+            f"{size}\t@L@{'/' + rel if rel else ''}\n" for size, rel in rows))
+        return home
+
+    def probe_run(self, *args, env=None, systemctl=True, journalctl=True, du=True):
+        environ = {k: v for k, v in os.environ.items() if not k.startswith("DISK_HYGIENE_")}
+        environ.update(
+            FAKE_LOG=posix(self.log), FAKE_DIR=posix(self.fake),
+            DISK_HYGIENE_PROBE_SYSTEMCTL=posix(self.bin / "systemctl") if systemctl else "no-such-systemctl",
+            DISK_HYGIENE_PROBE_JOURNALCTL=posix(self.bin / "journalctl") if journalctl else "no-such-journalctl",
+            DISK_HYGIENE_PROBE_DU=posix(self.bin / "du") if du else "no-such-du",
+            DISK_HYGIENE_PROBE_DF=posix(self.bin / "df"),
+            DISK_HYGIENE_PROBE_UNIT_DIR=posix(self.units),
+            DISK_HYGIENE_PROBE_SBIN_DIR=posix(self.sbin),
+            DISK_HYGIENE_PROBE_HOME_ROOT=posix(self.home_root),
+            DISK_HYGIENE_PROBE_ROOT_HOME=posix(self.root_home),
+        )
+        environ.update(env or {})
+        return subprocess.run([BASH, posix(PROBE_SCRIPT), *args], cwd=self.tree, env=environ,
+                              capture_output=True, text=True)
+
+    @staticmethod
+    def probe_kv(proc):
+        """key=value lines (first occurrence wins) of a probe run."""
+        out = {}
+        for line in proc.stdout.splitlines():
+            if "=" in line and not line.startswith(("row ", "home=", "[")):
+                key, _, value = line.partition("=")
+                out.setdefault(key, value)
+        return out
+
+    @staticmethod
+    def probe_rows(proc, home="~1"):
+        rows = []
+        for line in proc.stdout.splitlines():
+            m = re.fullmatch(r"row home=(\S+) size_bytes=(\d+) depth=(\d+) regenerable=(\w+) path=(.*)", line)
+            if m and m.group(1) == home:
+                rows.append((int(m.group(2)), int(m.group(3)), m.group(4), m.group(5)))
+        return rows
+
+    def probe_snapshot(self):
+        snap = {}
+        for p in sorted(self.tree.rglob("*")):
+            rel = p.relative_to(self.tree).as_posix()
+            if p.is_dir():
+                snap[rel] = ("dir",)
+            else:
+                st = p.stat()
+                snap[rel] = ("file", st.st_size, st.st_mtime_ns, p.read_bytes())
+        return snap
+
+    def probe_calls(self):
+        if not self.log.exists():
+            return []
+        return [line.split("|", 1) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    # ---- install state ----------------------------------------------------------------
+    def test_probe_installed_timer_reports_files_and_systemctl_values(self):
+        self.probe_install_units()
+        proc = self.probe_run()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        kv = self.probe_kv(proc)
+        self.assertEqual(kv["unit_service_file"], "present")
+        self.assertEqual(kv["unit_timer_file"], "present")
+        self.assertEqual(kv["script_file"], "present")
+        self.assertEqual(kv["probe_script_file"], "absent")
+        self.assertEqual(kv["timer.LoadState"], "loaded")
+        self.assertEqual(kv["timer.UnitFileState"], "enabled")
+        self.assertEqual(kv["timer.ActiveState"], "active")
+        self.assertEqual(kv["timer.LastTriggerUSec"], "Thu 2026-12-25 03:00:00 UTC")
+        self.assertEqual(kv["timer.NextElapseUSecRealtime"], "Fri 2026-12-26 03:00:00 UTC")
+        self.assertEqual(kv["service.Result"], "success")
+        self.assertEqual(kv["service.ExecMainStatus"], "0")
+        self.assertEqual(kv["service.ExecMainExitTimestamp"], "Thu 2026-12-25 03:01:10 UTC")
+        self.assertEqual(kv["service.ActiveState"], "inactive")
+        shows = [c[1] for c in self.probe_calls() if c[0] == "systemctl"]
+        self.assertEqual(shows, [
+            "show rpg-disk-hygiene.timer -p LoadState,UnitFileState,ActiveState,LastTriggerUSec,NextElapseUSecRealtime",
+            "show rpg-disk-hygiene.service -p Result,ExecMainStatus,ExecMainExitTimestamp,ActiveState"])
+
+    def test_probe_absent_timer_reports_absent_files_and_not_found(self):
+        proc = self.probe_run()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        kv = self.probe_kv(proc)
+        for key in ("unit_service_file", "unit_timer_file", "script_file", "probe_script_file"):
+            self.assertEqual(kv[key], "absent", key)
+        self.assertEqual(kv["timer.LoadState"], "not-found")
+        self.assertEqual(kv["timer.ActiveState"], "unknown")
+        self.assertEqual(kv["service.Result"], "unknown")
+
+    def test_probe_without_systemctl_and_journalctl_prints_unknown_and_exits_0(self):
+        self.probe_install_units()
+        proc = self.probe_run(systemctl=False, journalctl=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        kv = self.probe_kv(proc)
+        for key in ("timer.LoadState", "timer.UnitFileState", "timer.ActiveState", "timer.LastTriggerUSec",
+                    "timer.NextElapseUSecRealtime", "service.Result", "service.ExecMainStatus",
+                    "service.ExecMainExitTimestamp", "service.ActiveState", "last_summary",
+                    "last_exit_status", "last_result"):
+            self.assertEqual(kv[key], "unknown", key)
+        self.assertEqual(kv["unit_timer_file"], "present")
+
+    # ---- sha256 -----------------------------------------------------------------------
+    def probe_sha_case(self, installed, source):
+        if installed is not None:
+            self.probe_write(self.sbin / "rpg-disk-hygiene", installed)
+        env = {}
+        if source is not None:
+            env["DISK_HYGIENE_PROBE_SOURCE"] = posix(self.probe_write(self.tree / "src.sh", source))
+        proc = self.probe_run(env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return self.probe_kv(proc)["script_sha256_vs_source"]
+
+    def test_probe_sha_match_differ_and_unknown(self):
+        self.assertEqual(self.probe_sha_case("same\n", "same\n"), "match")
+        self.assertEqual(self.probe_sha_case("same\n", "other\n"), "differ")
+
+    def test_probe_sha_unknown_without_source_or_installed_script_or_tool(self):
+        self.assertEqual(self.probe_sha_case("same\n", None), "unknown")
+        # source given, installed script absent
+        (self.sbin / "rpg-disk-hygiene").unlink()
+        self.assertEqual(self.probe_sha_case(None, "same\n"), "unknown")
+        # sha256sum missing
+        self.probe_write(self.sbin / "rpg-disk-hygiene", "same\n")
+        src = self.probe_write(self.tree / "src2.sh", "same\n")
+        proc = self.probe_run(env={"DISK_HYGIENE_PROBE_SOURCE": posix(src),
+                                   "DISK_HYGIENE_PROBE_SHA256SUM": "no-such-sha256sum"})
+        self.assertEqual(self.probe_kv(proc)["script_sha256_vs_source"], "unknown")
+        self.assertEqual(proc.returncode, 0)
+
+    # ---- last result ------------------------------------------------------------------
+    def test_probe_last_summary_is_only_the_newest_summary_line(self):
+        self.probe_install_units()
+        older = PROBE_SUMMARY.replace("use_after=88", "use_after=77")
+        self.probe_write(self.fake / "journal.txt",
+                         "Starting rpg-disk-hygiene\nimage /var/lib/docker/overlay2/SECRETPATH removed\n"
+                         f"{older}\nFinished\n{PROBE_SUMMARY}\nDeactivated successfully\n")
+        proc = self.probe_run()
+        kv = self.probe_kv(proc)
+        self.assertEqual(kv["last_summary"], PROBE_SUMMARY)
+        self.assertEqual(kv["last_exit_status"], "0")
+        self.assertEqual(kv["last_result"], "success")
+        self.assertNotIn("SECRETPATH", proc.stdout)
+        self.assertNotIn("Starting", proc.stdout)
+        self.assertEqual([c[1] for c in self.probe_calls() if c[0] == "journalctl"],
+                         ["-u rpg-disk-hygiene.service --no-pager -o cat"])
+
+    def test_probe_last_summary_unknown_when_the_journal_has_no_summary(self):
+        self.probe_write(self.fake / "journal.txt", "Starting\nFinished\n")
+        kv = self.probe_kv(self.probe_run())
+        self.assertEqual(kv["last_summary"], "unknown")
+
+    # ---- df ---------------------------------------------------------------------------
+    def test_probe_df_reports_avail_bytes_and_use_percent(self):
+        proc = self.probe_run()
+        kv = self.probe_kv(proc)
+        self.assertEqual(kv["df_avail_bytes"], "3714671232")
+        self.assertEqual(kv["df_use_pct"], "93")
+        self.assertIn(["df", "-P -B1 /"], self.probe_calls())
+
+    def test_probe_df_unreadable_output_is_unknown(self):
+        self.probe_write(self.fake / "df.txt", "garbage\n")
+        kv = self.probe_kv(self.probe_run())
+        self.assertEqual((kv["df_avail_bytes"], kv["df_use_pct"]), ("unknown", "unknown"))
+
+    # ---- .local breakdown ---------------------------------------------------------------
+    def test_probe_local_rows_are_sorted_by_size_with_depth_and_regenerable_marks(self):
+        self.probe_make_home("alice")
+        proc = self.probe_run()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("home=~1 state=ok total_bytes=9000", proc.stdout)
+        rows = self.probe_rows(proc)
+        expected = [
+            (5000, 2, "no", "share"),
+            (4000, 2, "yes", "share/pnpm"),
+            (3600, 2, "no", "share/containers"),
+            (3500, 3, "docker", "share/containers/storage"),
+            (3000, 3, "yes", "share/pnpm/store"),
+            (2500, 3, "yes", "state/app/logs"),
+            (2100, 2, "no", "lib/python3.12"),
+            (2000, 3, "yes", "lib/python3.12/site-packages"),
+            (1200, 3, "no", "share/other"),
+            (900, 1, "no", "bin"),
+            (600, 3, "yes", "share/Trash"),
+            (300, 3, "docker", "share/docker"),
+            (100, 1, "no", "state"),
+        ]
+        # depth is the number of path components under .local
+        expected = [(s, p.count("/") + 1, r, p) for s, _, r, p in expected]
+        self.assertEqual(rows, expected)
+        self.assertEqual([r[0] for r in rows], sorted((r[0] for r in rows), reverse=True))
+        self.assertIn(["du", f"-x -B1 --max-depth=3 {posix(self.home_root / 'alice' / '.local')}"],
+                      self.probe_calls())
+
+    def test_probe_top_limits_the_rows_per_home(self):
+        self.probe_make_home("alice")
+        self.probe_make_home("bob")
+        proc = self.probe_run(env={"DISK_HYGIENE_PROBE_TOP": "3"})
+        self.assertEqual([r[3] for r in self.probe_rows(proc, "~1")],
+                         ["share", "share/pnpm", "share/containers"])
+        self.assertEqual(len(self.probe_rows(proc, "~2")), 3)
+        self.assertEqual(self.probe_kv(proc)["top"], "3")
+
+    def test_probe_homes_are_labels_never_paths_or_names(self):
+        self.probe_make_home("alice")
+        self.probe_make_home("bob")
+        self.probe_make_home("rootuser", base=self.tree)
+        proc = self.probe_run(env={"DISK_HYGIENE_PROBE_ROOT_HOME": posix(self.tree / "rootuser")})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for label in ("~1", "~2", "~3"):
+            self.assertIn(f"home={label} state=ok", proc.stdout)
+        for secret in ("alice", "bob", "rootuser", self.tmp.name, posix(self.tree), "tree"):
+            self.assertNotIn(secret, proc.stdout + proc.stderr)
+        # default order: /home entries sorted by name, then the root user's home
+        calls = [c[1] for c in self.probe_calls() if c[0] == "du"]
+        self.assertEqual([pathlib.PurePosixPath(c.split()[-1]).parent.name for c in calls],
+                         ["alice", "bob", "rootuser"])
+
+    def test_probe_explicit_homes_override_the_default_list(self):
+        self.probe_make_home("alice")
+        self.probe_make_home("bob")
+        proc = self.probe_run(env={"DISK_HYGIENE_PROBE_HOMES": posix(self.home_root / "bob")})
+        self.assertIn("home=~1 state=ok", proc.stdout)
+        self.assertNotIn("home=~2", proc.stdout)
+        self.assertEqual([c for c in self.probe_calls() if c[0] == "du"][0][1].split()[-1],
+                         posix(self.home_root / "bob" / ".local"))
+
+    def test_probe_absent_and_unreadable_local_print_state_not_failure(self):
+        (self.home_root / "nolocal").mkdir()
+        self.probe_make_home("nodu")
+        (self.fake / "du_nodu.txt").unlink()            # du prints nothing and fails
+        (self.home_root / "filelocal").mkdir()
+        self.probe_write(self.home_root / "filelocal" / ".local", "not a directory")
+        proc = self.probe_run()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        # sorted: filelocal ~1, nodu ~2, nolocal ~3, root home (no .local) ~4
+        self.assertIn("home=~1 state=unknown", proc.stdout)
+        self.assertIn("home=~2 state=unknown", proc.stdout)
+        self.assertIn("home=~3 state=absent", proc.stdout)
+        self.assertIn("home=~4 state=absent", proc.stdout)
+        self.assertEqual(self.probe_rows(proc, "~2"), [])
+
+    def test_probe_missing_du_command_prints_unknown(self):
+        self.probe_make_home("alice")
+        proc = self.probe_run(du=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("home=~1 state=unknown", proc.stdout)
+
+    def test_probe_control_characters_in_names_cannot_forge_lines(self):
+        self.probe_make_home("alice", rows=[(10, ""), (5, "share/evil\rrow home=~9 size_bytes=1")])
+        proc = self.probe_run()
+        self.assertIn("share/evil?row home=~9 size_bytes=1", proc.stdout)
+        self.assertEqual(len(self.probe_rows(proc, "~9")), 0)
+
+    # ---- read-only guarantees -----------------------------------------------------------
+    def test_probe_changes_nothing_and_only_du_reads_the_local_tree(self):
+        self.probe_install_units()
+        self.probe_make_home("alice")
+        self.probe_write(self.fake / "journal.txt", PROBE_SUMMARY + "\n")
+        src = self.probe_write(self.tree / "src.sh", "x\n")
+        before = self.probe_snapshot()
+        proc = self.probe_run(env={"DISK_HYGIENE_PROBE_SOURCE": posix(src)})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.probe_snapshot(), before)
+        # no file contents in the output
+        self.assertNotIn("SENTINEL-FILE-CONTENT", proc.stdout + proc.stderr)
+        kinds = {c[0] for c in self.probe_calls()}
+        self.assertLessEqual(kinds, {"systemctl", "journalctl", "df", "du"})
+        # the .local tree is only ever handed to du
+        for kind, args in self.probe_calls():
+            if kind != "du":
+                self.assertNotIn(".local", args)
+        # no lock, no hold file, no docker
+        self.assertNotIn("flock", proc.stdout)
+        self.assertEqual([c for c in self.probe_calls() if c[0] in ("docker", "flock")], [])
+
+    def test_probe_source_has_no_write_or_delete_commands(self):
+        text = PROBE_SCRIPT.read_text(encoding="utf-8")
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        for forbidden in (r"\brm\b", r"\bmv\b", r"\btruncate\b", r"\btee\b", r"\bmkdir\b", r"\btouch\b",
+                          r"\bflock\b", r"\bsudo\b", r"\bdocker\s+(rm|system|image|builder|volume|container)\b", r"\bsystemctl\s+(start|stop|restart|enable|disable)"):
+            self.assertIsNone(re.search(forbidden, code), forbidden)
+        # no redirection into a file (only /dev/null and fd duplication)
+        for m in re.finditer(r">>?\s*([^\s&|;)]+)", code):
+            self.assertIn(m.group(1), ("/dev/null", "&2"), m.group(0))
+
+    # ---- usage ------------------------------------------------------------------------
+    def test_probe_usage_errors_exit_2_and_help_exits_0(self):
+        self.assertEqual(self.probe_run("--bogus").returncode, 2)
+        self.assertEqual(self.probe_run(env={"DISK_HYGIENE_PROBE_TOP": "many"}).returncode, 2)
+        proc = self.probe_run("--help")
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("Usage: rpg-disk-hygiene-probe", proc.stdout)
+
+    # ---- installer ----------------------------------------------------------------------
+    def probe_installer_run(self, *args):
+        tree = pathlib.Path(self.tmp.name) / "deploy"
+        (tree / "host").mkdir(parents=True, exist_ok=True)
+        (tree / "systemd").mkdir(exist_ok=True)
+        for src, dst in ((PROBE_INSTALLER, tree / "host" / "install-disk-hygiene.sh"),
+                         (PROBE_SCRIPT, tree / "host" / "disk-hygiene-probe.sh"),
+                         (DEPLOY / "host" / "disk-hygiene.sh", tree / "host" / "disk-hygiene.sh"),
+                         (DEPLOY / "host" / "disk-hygiene.env.example", tree / "host" / "disk-hygiene.env.example"),
+                         (DEPLOY / "systemd" / "rpg-disk-hygiene.service", tree / "systemd" / "rpg-disk-hygiene.service"),
+                         (DEPLOY / "systemd" / "rpg-disk-hygiene.timer", tree / "systemd" / "rpg-disk-hygiene.timer")):
+            shutil.copy(src, dst)
+        root = pathlib.Path(self.tmp.name) / "inst-root"
+        root.mkdir(exist_ok=True)
+        proc = subprocess.run(
+            [BASH, posix(tree / "host" / "install-disk-hygiene.sh"), "--root", posix(root),
+             "--no-docker-log-caps", *args], capture_output=True, text=True, timeout=60)
+        return proc, root
+
+    def test_probe_installer_installs_the_probe_next_to_the_script(self):
+        proc, root = self.probe_installer_run()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("probe: installed", proc.stdout)
+        dst = root / "usr" / "local" / "sbin" / "rpg-disk-hygiene-probe"
+        self.assertEqual(dst.read_bytes(), PROBE_SCRIPT.read_bytes())
+        if os.name == "posix":
+            self.assertEqual(dst.stat().st_mode & 0o777, 0o755)
+        again, _ = self.probe_installer_run()
+        self.assertIn("probe: unchanged", again.stdout)
+
+    def test_probe_installer_dry_run_writes_nothing(self):
+        proc, root = self.probe_installer_run("--dry-run")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("probe: would be installed (dry run)", proc.stdout)
+        self.assertEqual(list(root.rglob("*")), [])
+
+
 if __name__ == "__main__":
     unittest.main()

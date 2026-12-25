@@ -15,6 +15,9 @@ Usage: install-disk-hygiene.sh [--dry-run] [--root <dir>] [--no-docker-log-caps]
 
 Installs (run as root on the VM):
   /usr/local/sbin/rpg-disk-hygiene              from host/disk-hygiene.sh (0755)
+  /usr/local/sbin/rpg-disk-hygiene-probe        from host/disk-hygiene-probe.sh (0755):
+                                                read-only report of timer state, last run,
+                                                df and the home .local breakdown
   /etc/systemd/system/rpg-disk-hygiene.service  from systemd/
   /etc/systemd/system/rpg-disk-hygiene.timer    from systemd/
   /etc/rpg-mmo/disk-hygiene.env                 from host/disk-hygiene.env.example,
@@ -60,18 +63,20 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 unit_src="$(cd -- "$here/../systemd" && pwd)"
 
 script_src="$here/disk-hygiene.sh"
+probe_src="$here/disk-hygiene-probe.sh"
 env_src="$here/disk-hygiene.env.example"
 service_src="$unit_src/rpg-disk-hygiene.service"
 timer_src="$unit_src/rpg-disk-hygiene.timer"
 
 script_dst="$root/usr/local/sbin/rpg-disk-hygiene"
+probe_dst="$root/usr/local/sbin/rpg-disk-hygiene-probe"
 service_dst="$root/etc/systemd/system/rpg-disk-hygiene.service"
 timer_dst="$root/etc/systemd/system/rpg-disk-hygiene.timer"
 env_dst="$root/etc/rpg-mmo/disk-hygiene.env"
 journald_dst="$root/etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf"
 daemon_dst="$root/etc/docker/daemon.json"
 
-for f in "$script_src" "$env_src" "$service_src" "$timer_src"; do
+for f in "$script_src" "$probe_src" "$env_src" "$service_src" "$timer_src"; do
   [ -f "$f" ] || { echo "install-disk-hygiene: missing source file: $f" >&2; exit 1; }
 done
 
@@ -179,6 +184,7 @@ put() {
 }
 
 put "$script_src"  "$script_dst"  0755 "script"
+put "$probe_src"   "$probe_dst"   0755 "probe"
 put "$service_src" "$service_dst" 0644 "service"
 put "$timer_src"   "$timer_dst"   0644 "timer"
 put "$env_src"     "$env_dst"     0644 "env" keep
