@@ -5,6 +5,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Disk hygiene gaps (s31, test VM at 3.45 GiB free of 47.39 with a 2.9 GB build cache and 3.8 GB of unused tagged
+  images). `rpg-disk-hygiene` builds one keep set before any image step: every image a container uses, each tenant's
+  current and previous release (`DISK_HYGIENE_TENANT_STATE_DIRS`, read as data) and, per
+  `DISK_HYGIENE_CONTROL_PLANE_REPOS` repository (empty by default; set it on a host running `hp-control-plane`), the
+  image in use and its rollback image. The CD-image, unused-image and dangling steps skip that set, an unreadable
+  tenant state fails closed (`tenant_state_failed=1`), and the dangling step removes by ID instead of the bulk prune
+  when the set holds an untagged ID. The summary reports `disk_alert=ok|low|unknown` against `DISK_HYGIENE_ALERT_MIN_FREE`
+  (5G) and `DISK_HYGIENE_ALERT_MAX_USE_PCT` (90); an `--apply` run that leaves the disk low exits 4, the unit gains
+  `OnFailure=rpg-notify-failure@%n.service`, and `DISK_HYGIENE_TEXTFILE` writes optional node-exporter textfile
+  metrics. `DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS` defaults to 7. New read-only `rpg-disk-hygiene-probe` reports the
+  timer install state, the last result, `df` and a depth-3 `du` breakdown of each home's `.local` (names and sizes
+  only, regenerable caches marked). Tests: `tests/test_disk_hygiene.py` (Linux-only, run in WSL on Windows). Docs:
+  `RUNBOOK-CLOUD-VM.md` "Disk hygiene (timer)", including the operator procedure and the limitation that
+  `aws/bootstrap/templates/disk-hygiene.env.example` is a second env copy without the new keys (follow-up).
+  Installing or applying on the VM stays a human-gated step.
+
 ### Fixed
 - Host disk retention (s23 p6, dry-run item 1.4, `HostRootFilesystemUsageHigh`). `rpg-disk-hygiene` gains an
   unused-image step for repositories outside `DISK_HYGIENE_IMAGE_REPOS`: keyed on image ID, it never removes an

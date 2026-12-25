@@ -15,9 +15,18 @@ Usage: install-disk-hygiene.sh [--dry-run] [--root <dir>] [--no-docker-log-caps]
 
 Installs (run as root on the VM):
   /usr/local/sbin/rpg-disk-hygiene              from host/disk-hygiene.sh (0755)
+  /usr/local/sbin/rpg-disk-hygiene-probe        from host/disk-hygiene-probe.sh (0755):
+                                                read-only report of timer state, last run,
+                                                df and the home .local breakdown
   /etc/systemd/system/rpg-disk-hygiene.service  from systemd/
   /etc/systemd/system/rpg-disk-hygiene.timer    from systemd/
-  /etc/rpg-mmo/disk-hygiene.env                 from host/disk-hygiene.env.example,
+  /etc/systemd/system/rpg-notify-failure@.service
+                                                from systemd/, only when absent: the
+                                                service has OnFailure= pointing at it, and
+                                                other units on the VM may already use a
+                                                host-edited copy (RPG_DEPLOY_DIR), which is
+                                                never overwritten
+  /etc/rpg-mmo/disk-hygiene.env                from host/disk-hygiene.env.example,
                                                 only when absent
   /etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf
                                                 journald SystemMaxUse=200M (0644);
@@ -60,18 +69,22 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 unit_src="$(cd -- "$here/../systemd" && pwd)"
 
 script_src="$here/disk-hygiene.sh"
+probe_src="$here/disk-hygiene-probe.sh"
 env_src="$here/disk-hygiene.env.example"
 service_src="$unit_src/rpg-disk-hygiene.service"
 timer_src="$unit_src/rpg-disk-hygiene.timer"
+notifier_src="$unit_src/rpg-notify-failure@.service"
 
 script_dst="$root/usr/local/sbin/rpg-disk-hygiene"
+probe_dst="$root/usr/local/sbin/rpg-disk-hygiene-probe"
 service_dst="$root/etc/systemd/system/rpg-disk-hygiene.service"
 timer_dst="$root/etc/systemd/system/rpg-disk-hygiene.timer"
+notifier_dst="$root/etc/systemd/system/rpg-notify-failure@.service"
 env_dst="$root/etc/rpg-mmo/disk-hygiene.env"
 journald_dst="$root/etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf"
 daemon_dst="$root/etc/docker/daemon.json"
 
-for f in "$script_src" "$env_src" "$service_src" "$timer_src"; do
+for f in "$script_src" "$probe_src" "$env_src" "$service_src" "$timer_src" "$notifier_src"; do
   [ -f "$f" ] || { echo "install-disk-hygiene: missing source file: $f" >&2; exit 1; }
 done
 
@@ -179,8 +192,10 @@ put() {
 }
 
 put "$script_src"  "$script_dst"  0755 "script"
+put "$probe_src"   "$probe_dst"   0755 "probe"
 put "$service_src" "$service_dst" 0644 "service"
 put "$timer_src"   "$timer_dst"   0644 "timer"
+put "$notifier_src" "$notifier_dst" 0644 "notifier" keep
 put "$env_src"     "$env_dst"     0644 "env" keep
 put "$journald_src" "$journald_dst" 0644 "journald"
 

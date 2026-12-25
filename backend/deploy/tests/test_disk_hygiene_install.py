@@ -15,6 +15,8 @@ from test_cd_deploy import BASH, DEPLOY, posix
 INSTALLER = DEPLOY / "host" / "install-disk-hygiene.sh"
 SERVICE = DEPLOY / "systemd" / "rpg-disk-hygiene.service"
 TIMER = DEPLOY / "systemd" / "rpg-disk-hygiene.timer"
+NOTIFIER = DEPLOY / "systemd" / "rpg-notify-failure@.service"
+PROBE = DEPLOY / "host" / "disk-hygiene-probe.sh"
 
 
 def read_unit(path):
@@ -36,10 +38,13 @@ class UnitFileTests(unittest.TestCase):
         self.assertEqual(service["IOSchedulingClass"], "idle")
         self.assertIn("docker.service", unit["Unit"]["After"])
 
-    def test_service_has_no_on_failure(self):
-        # rpg-notify-failure@.service is not installed on the VM.
-        self.assertNotIn("OnFailure", SERVICE.read_text(encoding="utf-8"))
+    def test_service_notifies_on_failure_and_the_installer_provides_the_notifier(self):
+        unit = read_unit(SERVICE)
+        self.assertEqual(unit["Unit"]["OnFailure"], "rpg-notify-failure@%n.service")
         self.assertNotIn("OnFailure", TIMER.read_text(encoding="utf-8"))
+        self.assertTrue(NOTIFIER.is_file())
+        installer = INSTALLER.read_text(encoding="utf-8")
+        self.assertIn("rpg-notify-failure@.service", installer)
 
     def test_timer_keys(self):
         unit = read_unit(TIMER)
@@ -65,6 +70,8 @@ class InstallerTests(unittest.TestCase):
         shutil.copy(INSTALLER, self.tree / "host" / "install-disk-hygiene.sh")
         shutil.copy(SERVICE, self.tree / "systemd" / SERVICE.name)
         shutil.copy(TIMER, self.tree / "systemd" / TIMER.name)
+        shutil.copy(NOTIFIER, self.tree / "systemd" / NOTIFIER.name)
+        shutil.copy(PROBE, self.tree / "host" / PROBE.name)
         self.script_src = self.tree / "host" / "disk-hygiene.sh"
         self.env_src = self.tree / "host" / "disk-hygiene.env.example"
         self.write(self.script_src, "#!/usr/bin/env bash\necho v1\n")
@@ -122,15 +129,19 @@ class InstallerTests(unittest.TestCase):
             "etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf",
             "etc/systemd/system/rpg-disk-hygiene.service",
             "etc/systemd/system/rpg-disk-hygiene.timer",
+            "etc/systemd/system/rpg-notify-failure@.service",
             "usr/local/sbin/rpg-disk-hygiene",
+            "usr/local/sbin/rpg-disk-hygiene-probe",
         ])
+        self.assertEqual(self.dest("etc/systemd/system/rpg-notify-failure@.service").read_bytes(),
+                         NOTIFIER.read_bytes())
         self.assertEqual(self.dest("usr/local/sbin/rpg-disk-hygiene").read_text(),
                          self.script_src.read_text())
         self.assertEqual(self.dest("etc/systemd/system/rpg-disk-hygiene.timer").read_bytes(),
                          TIMER.read_bytes())
         self.assertEqual(self.dest("etc/rpg-mmo/disk-hygiene.env").read_text(),
                          self.env_src.read_text())
-        for label in ("script", "service", "timer", "env"):
+        for label in ("script", "probe", "service", "timer", "notifier", "env"):
             self.assertIn(label + ": installed", result.stdout)
         if os.name == "posix":
             mode = self.dest("usr/local/sbin/rpg-disk-hygiene").stat().st_mode & 0o777
@@ -163,6 +174,31 @@ class InstallerTests(unittest.TestCase):
         self.write(self.env_src, "DISK_HYGIENE_JOURNAL_MAX=999M\n")
         self.assertEqual(self.run_install().returncode, 0)
         self.assertEqual(env_dst.read_text(), "DISK_HYGIENE_JOURNAL_MAX=50M\n")
+
+    NOTIFIER_DST = "etc/systemd/system/rpg-notify-failure@.service"
+
+    def test_existing_notifier_unit_is_left_untouched(self):
+        # Other units on the VM use it, and it carries a host-specific RPG_DEPLOY_DIR line.
+        dst = self.dest(self.NOTIFIER_DST)
+        dst.parent.mkdir(parents=True)
+        host_copy = NOTIFIER.read_text(encoding="utf-8").replace(
+            "/opt/rpg-mmo/deploy", "/home/ubuntu/rpg/deploy")
+        self.write(dst, host_copy)
+        for _ in range(2):
+            result = self.run_install()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("notifier: kept", result.stdout)
+            self.assertEqual(dst.read_text(encoding="utf-8"), host_copy)
+        # A changed source does not replace the host copy either.
+        self.write(self.tree / "systemd" / NOTIFIER.name, "[Unit]\nDescription=changed\n")
+        self.assertEqual(self.run_install().returncode, 0)
+        self.assertEqual(dst.read_text(encoding="utf-8"), host_copy)
+
+    def test_dry_run_announces_the_notifier_and_writes_nothing(self):
+        result = self.run_install("--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("notifier: would be installed (dry run)", result.stdout)
+        self.assertFalse(self.dest(self.NOTIFIER_DST).exists())
 
     def test_changed_script_is_updated(self):
         self.assertEqual(self.run_install().returncode, 0)

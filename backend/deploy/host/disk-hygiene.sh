@@ -30,6 +30,16 @@
 #     holds it until exit, so a timer run and a manual run never overlap; a dry run takes none;
 #   - estimates the bytes it frees (images, build cache, journal, container logs, runner dirs)
 #     before it deletes anything, in both modes; an estimate is never fatal ('?' = unknown);
+#   - builds one keep set before any image step and never removes an ID in it: every image a
+#     container uses, each tenant's current and previous release (tenant state dirs in
+#     DISK_HYGIENE_TENANT_STATE_DIRS, read as data, never sourced) and, per
+#     DISK_HYGIENE_CONTROL_PLANE_REPOS repository, the image in use and its rollback image. A
+#     tenant state file that exists but cannot be read fails closed: no tagged or dangling image
+#     is removed in that run. When the keep set holds an untagged ID, dangling images are removed
+#     one by one by ID (never forced) instead of the bulk dangling prune;
+#   - reports a disk alert (disk_alert, disk_alert_reason) against DISK_HYGIENE_ALERT_MIN_FREE
+#     and DISK_HYGIENE_ALERT_MAX_USE_PCT; an --apply run that leaves the disk low exits 4, and can
+#     write node-exporter textfile metrics to DISK_HYGIENE_TEXTFILE (temp file + rename);
 #   - prints counts and sizes only (no image names, paths, hostnames or addresses).
 set -euo pipefail
 
@@ -47,10 +57,19 @@ DISK_HYGIENE_CONTAINER_LOG_MAX, cleans idle runner _work and _diag and vacuums t
 Both modes estimate the bytes freed; a dry run prints one "would free about" line with the total.
 Configuration is read from DISK_HYGIENE_* environment
 variables (systemd EnvironmentFile /etc/rpg-mmo/disk-hygiene.env); see
-disk-hygiene.env.example. Exit codes: 0 done, or skipped under a deploy hold or because
+disk-hygiene.env.example. Image keep rules: an image a container uses, each tenant's current
+and previous release (DISK_HYGIENE_TENANT_STATE_DIRS) and the control-plane image in use plus
+its rollback image (DISK_HYGIENE_CONTROL_PLANE_REPOS) are never removed. The summary reports
+disk_alert=ok|low|unknown against DISK_HYGIENE_ALERT_MIN_FREE and
+DISK_HYGIENE_ALERT_MAX_USE_PCT (after cleanup; a dry run reads the disk before).
+Exit codes: 0 done, or skipped under a deploy hold or because
 another run holds the lock; 1 the system Docker daemon is unreachable or a stopped runner unit
 failed to restart; 2 usage or configuration error (also: no flock, lock file not openable in
---apply mode); 3 the run finished but at least one cleanup step failed (see step_failures).
+--apply mode); 3 the run finished but at least one cleanup step failed (see step_failures);
+4 (--apply only) every step succeeded but the disk is still low (disk_alert=low).
+When several apply, the order is 2, 1, 3, 4: a configuration error stops the run before
+anything else, a runner restart failure wins over failed steps, failed steps win over a low
+disk. A dry run never exits 3 or 4.
 EOF
 }
 
@@ -73,9 +92,17 @@ BUILD_CACHE_MAX=${DISK_HYGIENE_BUILD_CACHE_MAX:-1gb}
 IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-1}
 IMAGE_KEEP=${DISK_HYGIENE_IMAGE_KEEP:-3}
 IMAGE_REPOS=${DISK_HYGIENE_IMAGE_REPOS-rpg-mmo/gameserver-dotnet rpg-mmo/gateway}
-UNUSED_IMAGE_AGE_DAYS=${DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-14}
+UNUSED_IMAGE_AGE_DAYS=${DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-7}
 UNUSED_IMAGE_KEEP=${DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}
 UNUSED_IMAGE_EXCLUDE_REPOS=${DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}
+TENANT_STATE_DIRS=${DISK_HYGIENE_TENANT_STATE_DIRS-/opt/rpg-mmo/deploy/tenant/state}
+# The control-plane image repository is supplied by the owner at run time
+# (HP_CONTROL_PLANE_IMAGE in the hp-control-plane compose file); its name is not recorded in
+# this repository, so there is no built-in default.
+CONTROL_PLANE_REPOS=${DISK_HYGIENE_CONTROL_PLANE_REPOS-}
+ALERT_MIN_FREE=${DISK_HYGIENE_ALERT_MIN_FREE:-5G}
+ALERT_MAX_USE_PCT=${DISK_HYGIENE_ALERT_MAX_USE_PCT:-90}
+TEXTFILE=${DISK_HYGIENE_TEXTFILE:-}
 ROOTLESS_USERS=${DISK_HYGIENE_ROOTLESS_USERS-ghrunner}
 RUNNER_DIRS=${DISK_HYGIENE_RUNNER_DIRS-/home/gha-runner/actions-runner /home/ghrunner/actions-runner-1 /home/ghrunner/actions-runner-2}
 WORKSPACE_AGE_DAYS=${DISK_HYGIENE_WORKSPACE_AGE_DAYS:-7}
@@ -112,6 +139,34 @@ need_match DISK_HYGIENE_DIAG_AGE_DAYS "$DIAG_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_JOURNAL_MAX "$JOURNAL_MAX" '^[0-9]+[KMGT]?$'
 need_match DISK_HYGIENE_CONTAINER_LOG_MAX "$CONTAINER_LOG_MAX" '^[0-9]+[KMG]?$'
 need_match DISK_HYGIENE_DOCKER_ROOT "$DOCKER_ROOT" '^/[A-Za-z0-9._/-]*$'
+need_match DISK_HYGIENE_CONTROL_PLANE_REPOS "$CONTROL_PLANE_REPOS" '^[A-Za-z0-9._/:@ -]*$'
+need_match DISK_HYGIENE_ALERT_MIN_FREE "$ALERT_MIN_FREE" '^[0-9]+[KMG]?$'
+need_match DISK_HYGIENE_ALERT_MAX_USE_PCT "$ALERT_MAX_USE_PCT" '^[0-9]+$'
+if ((10#$ALERT_MAX_USE_PCT > 100)); then
+  echo "disk-hygiene: invalid value for DISK_HYGIENE_ALERT_MAX_USE_PCT" >&2
+  exit 2
+fi
+if [[ -n $TEXTFILE ]]; then
+  # node-exporter's textfile collector reads *.prom files only.
+  need_match DISK_HYGIENE_TEXTFILE "$TEXTFILE" '^/[A-Za-z0-9._/-]*[A-Za-z0-9_-]\.prom$'
+fi
+read -r -a tenant_dir_arr <<<"$TENANT_STATE_DIRS"
+for tenant_dir in ${tenant_dir_arr[@]+"${tenant_dir_arr[@]}"}; do
+  need_match DISK_HYGIENE_TENANT_STATE_DIRS "$tenant_dir" '^/[A-Za-z0-9._/-]*$'
+done
+read -r -a cp_repo_arr <<<"$CONTROL_PLANE_REPOS"
+
+# Alert thresholds: free space in bytes (0 = off) and used percent (0 = off).
+ALERT_MIN_FREE_BYTES=0
+if [[ $ALERT_MIN_FREE =~ ^([0-9]+)([KMG]?)$ ]]; then
+  ALERT_MIN_FREE_BYTES=$((10#${BASH_REMATCH[1]}))
+  case ${BASH_REMATCH[2]} in
+    K) ALERT_MIN_FREE_BYTES=$((ALERT_MIN_FREE_BYTES * 1024)) ;;
+    M) ALERT_MIN_FREE_BYTES=$((ALERT_MIN_FREE_BYTES * 1048576)) ;;
+    G) ALERT_MIN_FREE_BYTES=$((ALERT_MIN_FREE_BYTES * 1073741824)) ;;
+  esac
+fi
+ALERT_PCT=$((10#$ALERT_MAX_USE_PCT))
 
 # Container log cap in bytes (0 = the log step is disabled).
 LOG_CAP_BYTES=0
@@ -167,6 +222,25 @@ use_before='?'
 use_after='?'
 avail_before='?'
 avail_after='?'
+# Keep set (tenant and control-plane rules) and the dangling step.
+images_kept_tenant=0
+images_kept_control_plane=0
+tenant_refs_unresolved=0
+tenant_state_dirs_read=0
+tenant_state_failed=0
+images_kept_by_rule=0
+dangling_mode=none  # bulk, per-id or skipped once step 4 ran (none: it did not run)
+dangling_removed=0
+dangling_kept=0
+dangling_rm_failed=0
+# Disk alert, computed after the run (dry run: from the before values).
+disk_alert=unknown
+disk_alert_reason=unknown
+# Raw df values: bytes available and used percent, '' while unknown.
+avail_before_bytes=''
+avail_after_bytes=''
+use_before_pct=''
+use_after_pct=''
 
 # Byte estimates: a plain integer once known, '?' while unknown. They are filled in before the
 # step that deletes the matching data, in both modes, and never make the run fail.
@@ -186,6 +260,10 @@ declare -A est_seen=()
 declare -A protected=()
 IMAGE_ROWS=''
 IMAGE_STATE_OK=0
+# Image IDs the tenant and control-plane keep rules add (see build_keep_set). KEEP_OK=0 when a
+# tenant state dir could not be read: the tagged-image and dangling steps are skipped then.
+declare -A keep_tenant=() keep_cp=()
+KEEP_OK=1
 
 # --- helpers ----------------------------------------------------------------------------
 human_bytes() {
@@ -216,25 +294,64 @@ scale_bytes() {
   }'
 }
 
-read_df() { # sets DF_USE and DF_AVAIL
+read_df() { # sets DF_USE and DF_AVAIL (text), DF_AVAIL_BYTES and DF_USE_PCT (numbers or '')
   local line used_pct avail_bytes
   line=$(df -P -B1 "$DF_PATH" 2>/dev/null | awk 'NR == 2 { print $4, $5 }') || line=''
   read -r avail_bytes used_pct <<<"$line"
+  DF_AVAIL_BYTES=''
+  DF_USE_PCT=''
   if [[ -n ${avail_bytes:-} && ${avail_bytes:-} =~ ^[0-9]+$ ]]; then
     DF_AVAIL=$(human_bytes "$avail_bytes")
     DF_USE=${used_pct:-?}
+    DF_AVAIL_BYTES=$avail_bytes
+    if [[ ${used_pct:-} =~ ^([0-9]+)%$ ]]; then
+      DF_USE_PCT=$((10#${BASH_REMATCH[1]}))
+    fi
   else
     DF_AVAIL='?'
     DF_USE='?'
   fi
 }
 
+# disk_alert=ok|low|unknown and disk_alert_reason=none|free|pct|both|unknown from one df
+# reading (bytes available, used percent). Free is low below ALERT_MIN_FREE_BYTES, used percent
+# is high above ALERT_PCT; a threshold of 0 is off. A low result wins over an unknown one.
+compute_alert() { # avail_bytes use_pct
+  local avail=$1 pct=$2 free_low=0 pct_low=0 unknown=0
+  if ((ALERT_MIN_FREE_BYTES > 0)); then
+    if [[ $avail =~ ^[0-9]+$ ]]; then
+      ((avail < ALERT_MIN_FREE_BYTES)) && free_low=1
+    else
+      unknown=1
+    fi
+  fi
+  if ((ALERT_PCT > 0)); then
+    if [[ $pct =~ ^[0-9]+$ ]]; then
+      ((pct > ALERT_PCT)) && pct_low=1
+    else
+      unknown=1
+    fi
+  fi
+  if ((free_low && pct_low)); then
+    disk_alert=low disk_alert_reason=both
+  elif ((free_low)); then
+    disk_alert=low disk_alert_reason=free
+  elif ((pct_low)); then
+    disk_alert=low disk_alert_reason=pct
+  elif ((unknown)); then
+    disk_alert=unknown disk_alert_reason=unknown
+  else
+    disk_alert=ok disk_alert_reason=none
+  fi
+}
+
 print_summary() {
   local removed_key=images_removed entries_key=runner_entries_removed truncated_key=container_logs_truncated
-  local unused_key=unused_images_removed
+  local unused_key=unused_images_removed dangling_key=dangling_removed
   if ! is_apply; then
     removed_key=images_would_remove
     unused_key=unused_images_would_remove
+    dangling_key=dangling_would_remove
     entries_key=runner_entries_would_remove
     truncated_key=container_logs_would_truncate
   fi
@@ -260,8 +377,54 @@ print_summary() {
   printf ' est_free_total=%s est_images=%s est_build_cache=%s est_journal=%s' \
     "$(est_str "$est_free_total")" "$(est_str "$est_images")" "$(est_str "$est_build_cache")" \
     "$(est_str "$est_journal")"
-  printf ' est_container_logs=%s est_runner=%s\n' \
+  printf ' est_container_logs=%s est_runner=%s' \
     "$(est_str "$est_container_logs")" "$(est_str "$est_runner")"
+  printf ' images_kept_tenant=%s images_kept_control_plane=%s tenant_refs_unresolved=%s' \
+    "$images_kept_tenant" "$images_kept_control_plane" "$tenant_refs_unresolved"
+  printf ' tenant_state_dirs_read=%s tenant_state_failed=%s images_kept_by_rule=%s' \
+    "$tenant_state_dirs_read" "$tenant_state_failed" "$images_kept_by_rule"
+  printf ' dangling_mode=%s %s=%s dangling_kept=%s dangling_rm_failed=%s' \
+    "$dangling_mode" "$dangling_key" "$dangling_removed" "$dangling_kept" "$dangling_rm_failed"
+  printf ' disk_alert=%s disk_alert_reason=%s\n' "$disk_alert" "$disk_alert_reason"
+}
+
+# node-exporter textfile metrics (--apply only, DISK_HYGIENE_TEXTFILE set). Written to a temp
+# file in the same directory, then renamed over the target, so the collector never reads a
+# partial file. A value that is unknown is left out. A write failure is a warning, never fatal.
+write_textfile() {
+  [[ -n $TEXTFILE ]] && is_apply || return 0
+  local dir tmp alert_val=0
+  [[ $disk_alert == low ]] && alert_val=1
+  dir=$(dirname -- "$TEXTFILE")
+  if ! tmp=$(mktemp "$dir/.rpg_disk_hygiene.XXXXXX" 2>/dev/null); then
+    echo "disk-hygiene: warning: cannot write the textfile metrics" >&2
+    return 0
+  fi
+  if ! {
+    printf '# HELP rpg_disk_hygiene_last_run_timestamp_seconds Unix time the last disk hygiene run finished.\n'
+    printf '# TYPE rpg_disk_hygiene_last_run_timestamp_seconds gauge\n'
+    printf 'rpg_disk_hygiene_last_run_timestamp_seconds %s\n' "$(date -u +%s)"
+    if [[ $avail_after_bytes =~ ^[0-9]+$ ]]; then
+      printf '# HELP rpg_disk_hygiene_avail_bytes Bytes available on the checked file system after the run.\n'
+      printf '# TYPE rpg_disk_hygiene_avail_bytes gauge\n'
+      printf 'rpg_disk_hygiene_avail_bytes %s\n' "$avail_after_bytes"
+    fi
+    printf '# HELP rpg_disk_hygiene_alert 1 when the disk is low after the run (disk_alert=low), else 0.\n'
+    printf '# TYPE rpg_disk_hygiene_alert gauge\n'
+    printf 'rpg_disk_hygiene_alert %s\n' "$alert_val"
+    printf '# HELP rpg_disk_hygiene_step_failures Cleanup steps that failed in the last run.\n'
+    printf '# TYPE rpg_disk_hygiene_step_failures gauge\n'
+    printf 'rpg_disk_hygiene_step_failures %s\n' "$step_failures"
+    if [[ $est_free_total =~ ^[0-9]+$ ]]; then
+      printf '# HELP rpg_disk_hygiene_est_free_bytes Estimated bytes the last run freed (upper bound).\n'
+      printf '# TYPE rpg_disk_hygiene_est_free_bytes gauge\n'
+      printf 'rpg_disk_hygiene_est_free_bytes %s\n' "$est_free_total"
+    fi
+  } >"$tmp" 2>/dev/null || ! chmod 0644 -- "$tmp" 2>/dev/null || ! mv -f -- "$tmp" "$TEXTFILE" 2>/dev/null; then
+    rm -f -- "$tmp" 2>/dev/null || true
+    echo "disk-hygiene: warning: cannot write the textfile metrics" >&2
+  fi
+  return 0
 }
 
 # Sum the known estimate parts. The image and runner sums are unknown when any single size was.
@@ -350,6 +513,8 @@ fi
 read_df
 use_before=$DF_USE
 avail_before=$DF_AVAIL
+avail_before_bytes=$DF_AVAIL_BYTES
+use_before_pct=$DF_USE_PCT
 
 if ! "$DOCKER" info >/dev/null 2>&1; then
   echo "disk-hygiene: system Docker daemon is unreachable" >&2
@@ -484,14 +649,169 @@ load_image_state() {
   return 0
 }
 
+# --- keep set for the image steps 3, 3b and 4: tenant and control-plane images ----------
+# One keep set is built before any image step; steps 3, 3b and 4 never remove an ID in it:
+#   (1) every image any container references, in any state (`protected`);
+#   (2) per tenant of each DISK_HYGIENE_TENANT_STATE_DIRS dir (tenant-<id> rows of tenants.tsv):
+#       GAMESERVER_IMAGE of env/<id>.env (KEY=value data, never sourced, the last active line
+#       wins, as tenant/lib.sh tenant_env_get) and the last 2 distinct live images of
+#       history/<id>.tsv (column 5 == live, column 4 the image, as tenant/lib.sh
+#       tenant_history_live_images): the current and the previous release. Each reference (tag
+#       or sha256 ID) is resolved with `docker image inspect`; one that does not resolve is
+#       skipped and counted (tenant_refs_unresolved). A missing dir, registry, env or history
+#       file is nothing to keep. A dir, registry, env or history file that exists but cannot be
+#       read, or a malformed tenant id, fails closed: the tagged-image and dangling steps are
+#       skipped for the run (tenant_state_failed=1, images_step_skipped=1, a failed step in
+#       --apply). Nothing is guessed;
+#   (3) per DISK_HYGIENE_CONTROL_PLANE_REPOS repository: every ID a container uses plus the next
+#       older ID of that repository by CreatedAt (its rollback image); when no ID of the
+#       repository is in use, the newest one.
+TENANT_ID_RE='^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$'
+TENANT_REF_RE='^[A-Za-z0-9][A-Za-z0-9._/:@-]*$'
+IMAGE_ID_RE='^sha256:[0-9a-f]{64}$'
+declare -A ref_cache=()
+
+# Value of the last active KEY=value line of env file content $1 (tenant_env_get rules).
+env_value() { # content key ; prints the value, returns 1 when the key has no active line
+  local line found=1 value=''
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    if [[ $line =~ ^[[:space:]]*([A-Z0-9_]+)=(.*)$ && ${BASH_REMATCH[1]} == "$2" ]]; then
+      value=${BASH_REMATCH[2]}
+      found=0
+    fi
+  done <<<"$1"
+  printf '%s' "$value"
+  return "$found"
+}
+
+# Resolves an image reference to its image ID into RESOLVED_ID ('' when it does not resolve).
+# Each distinct reference is looked up and counted once.
+resolve_ref() { # ref
+  local ref=$1 out
+  if [[ -n ${ref_cache[$ref]+x} ]]; then
+    RESOLVED_ID=${ref_cache[$ref]}
+    return 0
+  fi
+  RESOLVED_ID=''
+  if [[ $ref =~ $TENANT_REF_RE ]] &&
+    out=$("$DOCKER" image inspect --format '{{.Id}}' "$ref" 2>/dev/null) && [[ $out =~ $IMAGE_ID_RE ]]; then
+    RESOLVED_ID=$out
+  else
+    tenant_refs_unresolved=$((tenant_refs_unresolved + 1))
+  fi
+  ref_cache[$ref]=$RESOLVED_ID
+}
+
+# Reads one tenant state dir. Returns 1 (fail closed) when something that exists cannot be read.
+read_tenant_dir() { # dir
+  local dir=$1 reg content line environment id file data value hist ref
+  local -a refs=()
+  [[ -e $dir || -L $dir ]] || return 0
+  [[ -d $dir && -r $dir && -x $dir ]] || return 1
+  reg=$dir/tenants.tsv
+  if [[ -e $reg || -L $reg ]]; then
+    [[ -f $reg && -r $reg ]] || return 1
+    content=$(cat -- "$reg" 2>/dev/null) || return 1
+    while IFS= read -r line || [[ -n $line ]]; do
+      line=${line%$'\r'}
+      IFS=$'\t' read -r environment _ <<<"$line"
+      [[ ${environment:-} == tenant-* ]] || continue
+      id=${environment#tenant-}
+      [[ $id =~ $TENANT_ID_RE && $id != *--* ]] || return 1
+      file=$dir/env/$id.env
+      if [[ -e $file || -L $file ]]; then
+        [[ -f $file && -r $file ]] || return 1
+        data=$(cat -- "$file" 2>/dev/null) || return 1
+        if value=$(env_value "$data" GAMESERVER_IMAGE) && [[ -n $value ]]; then
+          refs+=("$value")
+        fi
+      fi
+      file=$dir/history/$id.tsv
+      if [[ -e $file || -L $file ]]; then
+        [[ -f $file && -r $file ]] || return 1
+        hist=$(awk -F '\t' -v n=2 'NR > 1 { sub(/\r$/, ""); if ($5 == "live" && $4 != "") rows[++c] = $4 }
+          END { for (i = c; i >= 1 && k < n; i--) if (!(rows[i] in seen)) { seen[rows[i]] = 1; print rows[i]; k++ } }' \
+          "$file" 2>/dev/null) || return 1
+        while IFS= read -r ref; do
+          [[ -n $ref ]] && refs+=("$ref")
+        done <<<"$hist"
+      fi
+    done <<<"$content"
+  fi
+  tenant_state_dirs_read=$((tenant_state_dirs_read + 1))
+  for ref in ${refs[@]+"${refs[@]}"}; do
+    resolve_ref "$ref"
+    [[ -z $RESOLVED_ID ]] || keep_tenant[$RESOLVED_ID]=1
+  done
+  return 0
+}
+
+control_plane_keep() {
+  local repo tag id created d t z epoch sorted epoch2 id2 i any_used
+  local -A seen=()
+  local -a ids=()
+  for repo in ${cp_repo_arr[@]+"${cp_repo_arr[@]}"}; do
+    seen=()
+    sorted=$(
+      while IFS=$'\t' read -r r tag id created; do
+        [[ $r == "$repo" && -n $id && -z ${seen[$id]+x} ]] || continue
+        seen[$id]=1
+        read -r d t z _ <<<"$created"
+        epoch=$(date -u -d "${d:-} ${t:-} ${z:-}" +%s 2>/dev/null) || epoch=-1
+        printf '%s\t%s\n' "$epoch" "$id"
+      done <<<"$IMAGE_ROWS" | sort -t$'\t' -k1,1nr -k2,2
+    )
+    ids=()
+    while IFS=$'\t' read -r epoch2 id2; do
+      [[ -n ${id2:-} ]] && ids+=("$id2")
+    done <<<"$sorted"
+    ((${#ids[@]})) || continue
+    any_used=0
+    for ((i = 0; i < ${#ids[@]}; i++)); do
+      if [[ -n ${protected[${ids[i]}]:-} ]]; then
+        any_used=1
+        keep_cp[${ids[i]}]=1
+        ((i + 1 < ${#ids[@]})) && keep_cp[${ids[i + 1]}]=1
+      fi
+    done
+    ((any_used)) || keep_cp[${ids[0]}]=1
+  done
+  return 0
+}
+
+build_keep_set() {
+  local dir
+  for dir in ${tenant_dir_arr[@]+"${tenant_dir_arr[@]}"}; do
+    read_tenant_dir "$dir" || KEEP_OK=0
+  done
+  control_plane_keep
+  images_kept_tenant=${#keep_tenant[@]}
+  images_kept_control_plane=${#keep_cp[@]}
+}
+
+# True (0) when a tenant or control-plane rule keeps image ID $1.
+kept_by_rule() { [[ -n ${keep_tenant[$1]:-} || -n ${keep_cp[$1]:-} ]]; }
+
+# Container and image lookups, then the keep set; a failed lookup or keep set skips the image
+# steps (3, 3b, 4).
+if ! load_image_state; then
+  images_step_skipped=1
+  dangling_mode=skipped
+else
+  build_keep_set
+  if ((!KEEP_OK)); then
+    tenant_state_failed=1
+    images_step_skipped=1
+    dangling_mode=skipped
+  fi
+fi
+
 image_step() {
   local rows repo tag id created d t z epoch now age_limit
   local -A cands=()
 
-  if ! load_image_state; then
-    images_step_skipped=1
-    return 0
-  fi
+  ((IMAGE_STATE_OK && KEEP_OK)) || return 0
   rows=$IMAGE_ROWS
 
   # Group every tag of a configured repository by image ID. An ID with any non-CD tag
@@ -558,6 +878,8 @@ image_step() {
         images_kept_in_use=$((images_kept_in_use + 1))
       elif [[ -n ${rollback[$id2]:-} ]]; then
         images_kept_rollback=$((images_kept_rollback + 1))
+      elif kept_by_rule "$id2"; then
+        images_kept_by_rule=$((images_kept_by_rule + 1))
       else
         estimate_image "$id2"
         if is_apply; then
@@ -580,8 +902,9 @@ image_step() {
   done
 }
 image_step
-# A skipped image step (container or image lookup failed) is a failed cleanup step in --apply.
-# The unused-image step shares that lookup: it is skipped then, and the failure is counted once.
+# A skipped image step (container or image lookup failed, or the keep set could not be built) is
+# a failed cleanup step in --apply. The unused-image and dangling steps share that state: they
+# are skipped then, and the failure is counted once.
 if ((images_step_skipped)) && is_apply; then
   fail_step
 fi
@@ -589,8 +912,9 @@ fi
 # --- 3b. unused images of every other repository (never an all-images prune) --------------
 # Step 3 only knows the CD repositories; third-party pulls and other stacks' images pile up
 # otherwise. Keyed on image ID, with a (repository, ID) pair as the unit:
-#   - an ID any container uses (any state) is kept; so is an ID that carries a tag in an
-#     IMAGE_REPOS or excluded repository (kept whole, reported as kept_excluded);
+#   - an ID any container uses (any state) is kept; so is an ID a tenant or control-plane keep
+#     rule names (images_kept_by_rule) and an ID that carries a tag in an IMAGE_REPOS or
+#     excluded repository (kept whole, reported as kept_excluded);
 #   - per repository the newest UNUSED_KEEP candidate IDs (by CreatedAt) are kept, and so is
 #     every ID younger than the age or with an unparsable date;
 #   - the rest goes by `docker image rm <repo>:<tag>` per tag of that ID in that repository:
@@ -605,8 +929,8 @@ UNUSED_REPO_RE='^[a-z0-9][A-Za-z0-9._/:@-]*$'
 UNUSED_TAG_RE='^[A-Za-z0-9_][A-Za-z0-9._-]*$'
 unused_image_step() {
   ((UNUSED_AGE_DAYS > 0)) || return 0
-  # A failed container or image lookup already skipped step 3 and counted the failure.
-  ((IMAGE_STATE_OK)) || return 0
+  # A failed container or image lookup or keep set already skipped step 3 and counted the failure.
+  ((IMAGE_STATE_OK && KEEP_OK)) || return 0
   local repo tag id created key d t z epoch now age_limit idx sorted epoch2 id2 tag2 all_removed
   local -A whole=() excl_ids=() pair_seen=() pair_state=() pair_tags=() repo_cands=()
   local -a tags=()
@@ -637,6 +961,9 @@ unused_image_step() {
       pair_seen[$key]=1
       if [[ -n ${protected[$id]:-} ]]; then
         unused_images_kept_in_use=$((unused_images_kept_in_use + 1))
+        pair_state[$key]=skip
+      elif kept_by_rule "$id"; then
+        images_kept_by_rule=$((images_kept_by_rule + 1))
         pair_state[$key]=skip
       elif [[ -n ${whole[$id]:-} ]]; then
         excl_ids[$id]=1
@@ -694,9 +1021,74 @@ unused_image_step() {
 unused_image_step
 
 # --- 4. system dangling images (never an all-images prune) -------------------------------
-if is_apply; then
-  "$DOCKER" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
-fi
+# Dangling = an image ID none of whose `docker image ls` rows carries a tag. A tenant can run an
+# untagged image ID, and its previous release can be one too, so when the keep set holds a
+# dangling ID (in use, or named by a tenant or control-plane rule) the bulk
+# `image prune --filter until=` is replaced by `docker image rm <id>` (never forced) of each
+# dangling ID older than IMAGE_AGE_DAYS that is not in the keep set (dangling_mode=per-id; an
+# unparsable date keeps the ID). Otherwise the bulk prune runs (dangling_mode=bulk; its
+# counters stay 0). Skipped with the other image steps (dangling_mode=skipped).
+dangling_step() {
+  ((IMAGE_STATE_OK && KEEP_OK)) || return 0
+  local repo tag id created d t z epoch now age_limit per_id=0 sorted epoch2 id2
+  local -A tagged=() untagged=()
+  while IFS=$'\t' read -r repo tag id created; do
+    [[ -n $id ]] || continue
+    if [[ $tag != '<none>' ]]; then
+      tagged[$id]=1
+    elif [[ -z ${untagged[$id]+x} ]]; then
+      read -r d t z _ <<<"$created"
+      epoch=$(date -u -d "${d:-} ${t:-} ${z:-}" +%s 2>/dev/null) || epoch=-1
+      untagged[$id]=$epoch
+    fi
+  done <<<"$IMAGE_ROWS"
+  for id in ${untagged[@]+"${!untagged[@]}"}; do
+    if [[ -n ${tagged[$id]:-} ]]; then
+      unset 'untagged[$id]'
+    elif [[ -n ${protected[$id]:-} ]] || kept_by_rule "$id"; then
+      per_id=1
+    fi
+  done
+  if ((per_id == 0)); then
+    dangling_mode=bulk
+    if is_apply; then
+      "$DOCKER" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
+    fi
+    return 0
+  fi
+  dangling_mode=per-id
+  now=$(date -u +%s)
+  age_limit=$((IMAGE_AGE_DAYS * 86400))
+  sorted=$(for id in "${!untagged[@]}"; do printf '%s\t%s\n' "${untagged[$id]}" "$id"; done |
+    sort -t$'\t' -k1,1nr -k2,2)
+  while IFS=$'\t' read -r epoch2 id2; do
+    [[ -n ${id2:-} ]] || continue
+    if [[ -n ${protected[$id2]:-} ]] || kept_by_rule "$id2"; then
+      dangling_kept=$((dangling_kept + 1))
+      kept_by_rule "$id2" && [[ -z ${protected[$id2]:-} ]] && images_kept_by_rule=$((images_kept_by_rule + 1))
+    elif ((epoch2 < 0 || now - epoch2 < age_limit)); then
+      dangling_kept=$((dangling_kept + 1))
+    elif [[ ! $id2 =~ $IMAGE_ID_RE ]]; then
+      dangling_kept=$((dangling_kept + 1))
+    else
+      estimate_image "$id2"
+      if is_apply; then
+        if "$DOCKER" image rm "$id2" >/dev/null 2>&1; then
+          dangling_removed=$((dangling_removed + 1))
+        else
+          # Docker refuses a plain `image rm <id>` for an ID with child images or
+          # several digests. That recurs on every run, so it is counted in the
+          # summary but is not a step failure (OnFailure= would fire every run).
+          dangling_rm_failed=$((dangling_rm_failed + 1))
+        fi
+      else
+        dangling_removed=$((dangling_removed + 1))
+      fi
+    fi
+  done <<<"$sorted"
+  return 0
+}
+dangling_step
 
 # --- 5. system build cache --------------------------------------------------------------
 if is_apply; then
@@ -883,8 +1275,8 @@ on_exit() {
   local rc=$?
   trap - EXIT INT TERM
   restart_stopped
-  # A failed runner restart wins over "finished with failed steps" (3).
-  if ((runner_restart_failed > 0 && (rc == 0 || rc == 3))); then
+  # A failed runner restart wins over "finished with failed steps" (3) and "disk low" (4).
+  if ((runner_restart_failed > 0 && (rc == 0 || rc == 3 || rc == 4))); then
     rc=1
   fi
   exit "$rc"
@@ -1128,19 +1520,34 @@ fi
 read_df
 use_after=$DF_USE
 avail_after=$DF_AVAIL
+avail_after_bytes=$DF_AVAIL_BYTES
+use_after_pct=$DF_USE_PCT
 finalize_estimates
+# The alert reads the disk after cleanup; a dry run deleted nothing, so it reads the before
+# values (what the disk is now, before a real run).
+if is_apply; then
+  compute_alert "$avail_after_bytes" "$use_after_pct"
+else
+  compute_alert "$avail_before_bytes" "$use_before_pct"
+fi
 if ! is_apply; then
   printf 'disk-hygiene: dry run would free about %s (images %s, build cache %s, journal %s, container logs %s, runner dirs %s; images is an upper bound, shared layers)\n' \
     "$(est_str "$est_free_total")" "$(est_str "$est_images")" "$(est_str "$est_build_cache")" \
     "$(est_str "$est_journal")" "$(est_str "$est_container_logs")" "$(est_str "$est_runner")"
 fi
 print_summary
+write_textfile
 
 # Best-effort steps all ran and the summary is printed; now report how it went. A runner unit
-# that did not restart (1) wins over other failed steps (3) because it blocks CI.
+# that did not restart (1) wins over other failed steps (3) because it blocks CI; failed steps
+# (3) win over a low disk (4). A dry run never exits 4.
 if ((runner_restart_failed > 0)); then
   exit 1
 fi
 if ((step_failures > 0)); then
   exit 3
+fi
+if is_apply && [[ $disk_alert == low ]]; then
+  echo "disk-hygiene: disk is low after cleanup (disk_alert_reason=$disk_alert_reason)" >&2
+  exit 4
 fi
