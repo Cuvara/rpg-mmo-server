@@ -1154,8 +1154,17 @@ compose profile `tenant-watch`. It is opt-in per tenant host
 - **What it is.** `monitoring/tenant-watch.sh` run by the pinned `node-exporter` image
   (`network_mode: host`, read-only root filesystem, all capabilities dropped, `no-new-privileges`,
   `NODE_EXPORTER_*` limits). Every 15 s (`TENANT_WATCH_INTERVAL`) it reads
-  `${TENANT_WATCH_DIR:-./tenant/watch}/<tenant>.targets` and sends one `wget` to each target on
+  `${TENANT_WATCH_DIR:-./tenant/watch}/<tenant>.targets` (and the runner tree's `<tenant>.targets` mounted at
+  `/watch-platform`, see below) and sends one `wget` to each target on
   `127.0.0.1` with a 5 s timeout. It publishes no port and holds no secret.
+- **Two trees.** Tenants the control plane provisions are registered in the runner tree, not the operator tree. The
+  host variable `TENANT_PLATFORM_DIR` (operator deploy `.env`, absolute path of the runner tree's `backend/deploy`)
+  makes compose mount `<runner-tree>/backend/deploy/tenant/watch` at `/watch-platform` in `tenant-watch` and
+  `tenant-scrape`. The probe reads `/watch` then `/watch-platform` (`TENANT_WATCH_IN`, space-separated, a missing
+  directory is skipped) and probes each tenant id once: the first directory wins, a differing duplicate logs
+  `tenant-watch: duplicate tenant id ... ignored`. `prometheus-tenant.yaml` lists both globs for its `file_sd`.
+  Unset, `/watch-platform` is the operator `tenant/watch` again and nothing changes. Setting it and recreating the
+  profile (`docker compose --profile monitoring --profile tenant-watch up -d`) is a human-gated operator step.
 - **What Prometheus sees.** The probe writes `tenant_watch.prom` into the `tenant-watch-textfile`
   volume, which `node-exporter` reads through `--collector.textfile.directory=/textfile`. The
   existing `node` scrape (job `node`) carries it, so Prometheus needs no new job and no tenant
@@ -1181,7 +1190,11 @@ compose profile `tenant-watch`. It is opt-in per tenant host
     running on a host with N registered tenant(s). Start it: docker compose --profile monitoring --profile
     tenant-watch up -d (PILOT-ONBOARDING.md step 3.8)` on stderr, exit 1.
 
-  `--json` prints `{"ready", "registered_tenants", "tenant_watch_running", "reason"}`. After a successful
+  With `TENANT_PLATFORM_DIR` set, `check` also counts the runner registry and requires the running watch to mount
+  its `tenant/watch` at `/watch-platform`; otherwise `Host: NOT READY: tenant watch is running but does not mount
+  ...` (exit 1, recreate the profile). An unreadable runner registry is NOT READY, not zero tenants.
+
+  `--json` prints `{"ready", "registered_tenants", "tenant_watch_running", "reason", "platform_tenants"}`. After a successful
   `provision --apply` and `start --apply`, `tenant.sh` runs the same check and prints a loud `WARNING`
   block on stderr when the host is not ready. The warning does not change the exit status of the verb,
   because the mutating action already succeeded. A host is not ready for a customer until `check` exits 0

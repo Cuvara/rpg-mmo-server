@@ -1510,6 +1510,21 @@ deploy tree) because `backup-tenants.sh` decrypts the Redis password with it, so
 `TENANT_SECRETS_IDENTITY` (and `TENANT_SECRETS_RECIPIENTS_FILE`) in this file too. See
 [Tenant secrets in backups](#tenant-secrets-in-backups).
 
+**Which registries the run reads.** The run always reads the registry of the checkout named by `RPG_DEPLOY_DIR`
+(`tenant/state/tenants.tsv`, or `TENANT_STATE_DIR`). Tenants the hosting-platform control plane provisions are in the
+**runner** tree's registry. Set `TENANT_PLATFORM_DIR=<runner-tree>/backend/deploy` (absolute path) in this file and
+the same run also backs them up, each with the runner tree's state dir and its own age identity. The identity is
+`.config/rpg-mmo/tenant-secrets/identity` under the home of the uid that owns
+`<runner-tree>/backend/deploy/tenant/state`; `TENANT_PLATFORM_SECRETS_IDENTITY` in this file names another path.
+The identity is read in place, never copied, and the backup root, run lock, manifest and failure alerts are shared.
+A tenant id registered in both trees is refused for that id only (manifest `registry` / `failed`, `TenantBackupFailed`);
+the other tenants still run. If the platform identity cannot be resolved, platform tenants fail and operator tenants do
+not. Editing this file and starting the unit are human-gated operator steps. Verify without writing anything:
+`TENANT_PLATFORM_DIR=<runner-tree>/backend/deploy bash tenant/backup-tenants.sh --tenant <runner-tenant-id>` prints a
+`DRY RUN ... tree platform` line; the real proof is a `success` manifest row after
+`sudo systemctl start rpg-tenant-backup.service`. Both keys are on the loader allowlist; an unknown key still refuses the
+run. Do not put `RPG_DEPLOY_DIR` here.
+
 **Units** (shipped in `backend/deploy/systemd/`; the **operator installs** them,
 nothing installs them automatically):
 
