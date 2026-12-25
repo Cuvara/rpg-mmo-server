@@ -88,6 +88,14 @@ class InstallerTests(unittest.TestCase):
         fake.chmod(0o755)
         # python3 shim: the host python3 may be a broken Store alias.
         self.write_shim("python3", 'exec "%s" "$@"' % posix(pathlib.Path(sys.executable)))
+        # Fake docker: no test ever reaches a real daemon. It logs its arguments, prints
+        # docker.out (default: nothing) and exits 1 when docker.fail exists, else 0.
+        self.docker_log = base / "docker.log"
+        self.docker_out = base / "docker.out"
+        self.docker_fail = base / "docker.fail"
+        self.write_shim("docker", 'echo "$@" >> "%s"\n[ -f "%s" ] && exit 1\n[ -f "%s" ] && cat "%s"\nexit 0'
+                        % (posix(self.docker_log), posix(self.docker_fail),
+                           posix(self.docker_out), posix(self.docker_out)))
 
     def write_shim(self, name, body):
         shim = self.bin / name
@@ -102,6 +110,7 @@ class InstallerTests(unittest.TestCase):
         env = dict(os.environ)
         env["PATH"] = posix(self.bin) + os.pathsep + env.get("PATH", "")
         env["DISK_HYGIENE_PYTHON"] = posix(self.bin / "python3")
+        env["DISK_HYGIENE_DOCKER"] = posix(self.bin / "docker")
         cmd = [BASH, posix(self.tree / "host" / "install-disk-hygiene.sh")]
         if use_root:
             cmd += ["--root", posix(self.root)]
@@ -389,6 +398,296 @@ class InstallerTests(unittest.TestCase):
             if code.strip().startswith("systemctl "):
                 self.assertRegex(code, r"systemctl (restart systemd-journald|daemon-reload|"
                                        r"enable --now rpg-disk-hygiene\.timer)\s*$")
+
+    # --- env keys: tenant state dirs and control-plane repositories ----------
+
+    ENV = "etc/rpg-mmo/disk-hygiene.env"
+    TENANTS = "DISK_HYGIENE_TENANT_STATE_DIRS"
+    CPREPOS = "DISK_HYGIENE_CONTROL_PLANE_REPOS"
+
+    def tenant_dir(self, path):
+        """Create <path>/tenants.tsv and return the real path of <path>."""
+        path = pathlib.Path(path)
+        path.mkdir(parents=True, exist_ok=True)
+        self.write(path / "tenants.tsv", "tenant-a\n")
+        return posix(pathlib.Path(os.path.realpath(path)))
+
+    def own_state_dir(self):
+        return self.tenant_dir(self.tree / "tenant" / "state")
+
+    def reset_root(self):
+        """Empty the install root so a subtest cannot inherit files from the one before."""
+        shutil.rmtree(self.root)
+        self.root.mkdir()
+
+    def env_text(self):
+        return self.dest(self.ENV).read_text(encoding="utf-8")
+
+    def active(self, text=None):
+        """Active KEY=value lines of the installed env file."""
+        text = self.env_text() if text is None else text
+        return [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+
+    def set_docker(self, out=None, fail=False):
+        if out is not None:
+            self.write(self.docker_out, out)
+        if fail:
+            self.write(self.docker_fail, "")
+
+    def put_env(self, text):
+        env_dst = self.dest(self.ENV)
+        env_dst.parent.mkdir(parents=True, exist_ok=True)
+        env_dst.write_bytes(text.encode("utf-8"))
+        return env_dst
+
+    def test_fresh_install_detects_tenant_state_in_the_private_tree(self):
+        state = self.own_state_dir()
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.active(), ["DISK_HYGIENE_JOURNAL_MAX=200M", "%s=%s" % (self.TENANTS, state)])
+        self.assertIn("# Set by install-disk-hygiene.sh (detected).", self.env_text())
+        self.assertIn("env: %s=%s (detected)" % (self.TENANTS, state), result.stdout)
+        self.assertIn("env: installed", result.stdout)
+        if os.name == "posix":
+            self.assertEqual(self.dest(self.ENV).stat().st_mode & 0o777, 0o644)
+        self.assertEqual([p for p in self.files() if "rpg-tmp" in p], [])
+
+    def test_detects_tenant_state_from_tenant_backup_env_under_root(self):
+        marker = pathlib.Path(self.tmp.name) / "pwned"
+        plat = "/srv/platform/backend/deploy"
+        self.tenant_dir(self.root / "srv" / "platform" / "backend" / "deploy" / "tenant" / "state")
+        self.tenant_dir(self.root / "srv" / "primary")
+        bk = self.dest("etc/rpg-mmo/tenant-backup.env")
+        bk.parent.mkdir(parents=True)
+        self.write(bk, "# TENANT_STATE_DIR=/nope\nTENANT_STATE_DIR='/srv/primary'\n"
+                       "TENANT_PLATFORM_DIR=\"%s/\"\nTENANT_OTHER=$(touch %s)\n" % (plat, posix(marker)))
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Written without the --root prefix, primary state dir first; the file is data, never sourced.
+        self.assertIn("%s=/srv/primary %s/tenant/state" % (self.TENANTS, plat), self.active())
+        self.assertFalse(marker.exists())
+
+    def test_tenant_backup_env_values_that_are_not_absolute_are_ignored(self):
+        self.tenant_dir(self.root / "rel" / "state")
+        bk = self.dest("etc/rpg-mmo/tenant-backup.env")
+        bk.parent.mkdir(parents=True)
+        self.write(bk, "TENANT_STATE_DIR=rel/state\nTENANT_PLATFORM_DIR=rel\n")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.active(), ["DISK_HYGIENE_JOURNAL_MAX=200M"])
+
+    def test_detects_documented_install_path_and_runner_checkouts_in_order_without_duplicates(self):
+        own = self.own_state_dir()
+        self.tenant_dir(self.root / "opt" / "rpg-mmo" / "deploy" / "tenant" / "state")
+        runner = "home/ubuntu/actions-runner-1/_work/rpg/rpg/backend/deploy/tenant/state"
+        self.tenant_dir(self.root / runner)
+        # A dir without tenants.tsv, and one whose tenants.tsv is a directory, are not selected.
+        (self.root / "home/ubuntu/actions-runner-2/_work/rpg/rpg/backend/deploy/tenant/state").mkdir(parents=True)
+        bad = self.root / "home/ubuntu/actions-runner-3/_work/rpg/rpg/backend/deploy/tenant/state"
+        (bad / "tenants.tsv").mkdir(parents=True)
+        # The documented path named again by tenant-backup.env is selected once.
+        bk = self.dest("etc/rpg-mmo/tenant-backup.env")
+        bk.parent.mkdir(parents=True)
+        self.write(bk, "TENANT_STATE_DIR=/opt/rpg-mmo/deploy/tenant/state\n")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("%s=%s /opt/rpg-mmo/deploy/tenant/state /%s" % (self.TENANTS, own, runner),
+                      self.active())
+
+    def test_nothing_detected_writes_no_key_and_names_the_default(self):
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.env_text(), self.env_src.read_text())
+        self.assertIn("env: %s not detected" % self.TENANTS, result.stdout)
+        self.assertIn("built-in default /opt/rpg-mmo/deploy/tenant/state applies", result.stdout)
+        self.assertIn("--tenant-state-dirs", result.stdout)
+        self.assertIn("env: %s not detected" % self.CPREPOS, result.stdout)
+        self.assertIn("--control-plane-repos", result.stdout)
+        self.assertIn("env: installed", result.stdout)
+
+    def test_control_plane_repos_are_detected_from_docker_output(self):
+        self.set_docker(
+            "registry.example.com:5000/team/control-plane:v1.2\n"
+            "ghcr.io/acme/cp-api@sha256:" + "a" * 64 + "\n"
+            "ghcr.io/acme/cp-api:1.0@sha256:" + "b" * 64 + "\n"
+            "sha256:" + "c" * 64 + "\n"
+            "0123456789ab\n"
+            + "d" * 64 + "\n"
+            "registry.example.com:5000/team/control-plane\n")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        want = "ghcr.io/acme/cp-api registry.example.com:5000/team/control-plane"
+        self.assertIn("%s=%s" % (self.CPREPOS, want), self.active())
+        self.assertIn("env: %s=%s (detected)" % (self.CPREPOS, want), result.stdout)
+        self.assertIn("# Set by install-disk-hygiene.sh (detected).", self.env_text())
+        # One read-only listing, limited to the control-plane service of the hp-control-plane
+        # compose project (its db service runs a third-party image that must not be listed).
+        self.assertEqual(self.docker_log.read_text(encoding="utf-8").splitlines(),
+                         ["ps -a --filter label=com.docker.compose.project=hp-control-plane"
+                          " --filter label=com.docker.compose.service=control-plane"
+                          " --format {{.Image}}"])
+
+    def test_docker_output_with_only_bare_ids_detects_nothing(self):
+        self.set_docker("sha256:" + "c" * 64 + "\n0123456789ab\n")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.env_text(), self.env_src.read_text())
+        self.assertIn("env: %s not detected" % self.CPREPOS, result.stdout)
+
+    def test_docker_failing_or_missing_is_not_fatal(self):
+        self.set_docker(out="ghcr.io/acme/cp-api:1\n", fail=True)
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.env_text(), self.env_src.read_text())
+        self.assertIn("env: %s not detected (docker unavailable)" % self.CPREPOS, result.stdout)
+        # A command that does not exist at all.
+        self.dest(self.ENV).unlink()
+        env = dict(os.environ, PATH=posix(self.bin) + os.pathsep + os.environ.get("PATH", ""),
+                   DISK_HYGIENE_PYTHON=posix(self.bin / "python3"),
+                   DISK_HYGIENE_DOCKER=posix(self.bin / "no-such-docker"))
+        missing = subprocess.run([BASH, posix(self.tree / "host" / "install-disk-hygiene.sh"),
+                                  "--root", posix(self.root)],
+                                 env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(missing.returncode, 0, missing.stderr)
+        self.assertIn("not detected (docker unavailable)", missing.stdout)
+
+    def test_options_override_detection_and_allow_empty(self):
+        self.own_state_dir()
+        self.set_docker("ghcr.io/acme/cp-api:1\n")
+        result = self.run_install("--tenant-state-dirs", "/srv/a  /srv/b",
+                                  "--control-plane-repos", "reg.io/x/y z")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.active(), ["DISK_HYGIENE_JOURNAL_MAX=200M",
+                                         "%s=/srv/a /srv/b" % self.TENANTS,
+                                         "%s=reg.io/x/y z" % self.CPREPOS])
+        self.assertIn("# Set by install-disk-hygiene.sh (option).", self.env_text())
+        self.assertIn("env: %s=/srv/a /srv/b (option)" % self.TENANTS, result.stdout)
+        self.assertFalse(self.docker_log.exists(), "an option skips detection")
+        # An empty argument is 'explicitly none': the key is written empty.
+        self.dest(self.ENV).unlink()
+        empty = self.run_install("--tenant-state-dirs", "", "--control-plane-repos", "")
+        self.assertEqual(empty.returncode, 0, empty.stderr)
+        self.assertEqual(self.active(), ["DISK_HYGIENE_JOURNAL_MAX=200M",
+                                         "%s=" % self.TENANTS, "%s=" % self.CPREPOS])
+
+    def test_existing_operator_values_are_never_overwritten(self):
+        self.own_state_dir()
+        self.set_docker("ghcr.io/acme/cp-api:1\n")
+        original = ("DISK_HYGIENE_JOURNAL_MAX=50M\n  %s=/srv/mine\n%s=\n" % (self.TENANTS, self.CPREPOS))
+        env_dst = self.put_env(original)
+        before = env_dst.read_bytes()
+        # Detection finds values, but the active lines (an empty value counts) win.
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(env_dst.read_bytes(), before)
+        self.assertIn("env: %s=/srv/mine (operator value kept)" % self.TENANTS, result.stdout)
+        self.assertIn("env: %s= (operator value kept)" % self.CPREPOS, result.stdout)
+        self.assertIn("env: kept (exists, never overwritten)", result.stdout)
+        self.assertFalse(self.docker_log.exists(), "no detection for a key with an operator value")
+        # Options do not override them either; each one is reported on stderr.
+        again = self.run_install("--tenant-state-dirs", "/srv/other", "--control-plane-repos", "reg.io/x")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(env_dst.read_bytes(), before)
+        self.assertIn("--tenant-state-dirs ignored", again.stderr)
+        self.assertIn("--control-plane-repos ignored", again.stderr)
+        self.assertIn("env: kept (exists, never overwritten)", again.stdout)
+
+    def test_only_the_missing_key_is_appended_to_an_existing_file(self):
+        self.set_docker("ghcr.io/acme/cp-api:1\n")
+        # No trailing newline: the append starts on its own line.
+        env_dst = self.put_env("DISK_HYGIENE_JOURNAL_MAX=50M\n%s=/srv/mine" % self.TENANTS)
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(env_dst.read_text(encoding="utf-8"),
+                         "DISK_HYGIENE_JOURNAL_MAX=50M\n%s=/srv/mine\n"
+                         "# Set by install-disk-hygiene.sh (detected).\n%s=ghcr.io/acme/cp-api\n"
+                         % (self.TENANTS, self.CPREPOS))
+        self.assertIn("env: updated", result.stdout)
+        self.assertNotIn("nothing changed", result.stdout)
+
+    def test_a_commented_line_does_not_block_detection(self):
+        state = self.own_state_dir()
+        self.put_env("DISK_HYGIENE_JOURNAL_MAX=50M\n# %s=/opt/rpg-mmo/deploy/tenant/state\n#%s=\n"
+                     % (self.TENANTS, self.CPREPOS))
+        self.set_docker("ghcr.io/acme/cp-api:1\n")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.active(), ["DISK_HYGIENE_JOURNAL_MAX=50M", "%s=%s" % (self.TENANTS, state),
+                                         "%s=ghcr.io/acme/cp-api" % self.CPREPOS])
+        self.assertIn("# %s=/opt/rpg-mmo/deploy/tenant/state" % self.TENANTS, self.env_text())
+
+    def test_second_run_after_detection_changes_nothing(self):
+        state = self.own_state_dir()
+        self.set_docker("ghcr.io/acme/cp-api:1\n")
+        self.assertEqual(self.run_install().returncode, 0)
+        once = self.dest(self.ENV).read_bytes()
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.dest(self.ENV).read_bytes(), once)
+        self.assertIn("env: kept (exists, never overwritten)", result.stdout)
+        self.assertIn("env: %s=%s (operator value kept)" % (self.TENANTS, state), result.stdout)
+        self.assertEqual(result.stderr, "")
+        self.assertNotIn("installed", result.stdout)
+        self.assertNotIn("updated", result.stdout)
+        self.assertIn("nothing changed", result.stdout)
+
+    def test_dry_run_prints_the_choice_and_writes_nothing(self):
+        state = self.own_state_dir()
+        self.set_docker("ghcr.io/acme/cp-api:1\n")
+        result = self.run_install("--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.files(), [])
+        self.assertIn("env: %s=%s (detected)" % (self.TENANTS, state), result.stdout)
+        self.assertIn("env: %s=ghcr.io/acme/cp-api (detected)" % self.CPREPOS, result.stdout)
+        self.assertIn("env: would be installed (dry run)", result.stdout)
+        # An existing file is announced as updated and left alone.
+        env_dst = self.put_env("DISK_HYGIENE_JOURNAL_MAX=50M\n")
+        again = self.run_install("--dry-run")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("env: would be updated (dry run)", again.stdout)
+        self.assertEqual(env_dst.read_text(encoding="utf-8"), "DISK_HYGIENE_JOURNAL_MAX=50M\n")
+
+    def test_bad_option_values_exit_2_and_write_nothing(self):
+        cases = [
+            ("--tenant-state-dirs", "relative/dir"),
+            ("--tenant-state-dirs", "/ok relative"),
+            ("--tenant-state-dirs", "/srv/a'b"),
+            ("--tenant-state-dirs", '/srv/a"b'),
+            ("--tenant-state-dirs", "/srv/a\\b"),
+            ("--tenant-state-dirs", "/srv/$HOME"),
+            ("--tenant-state-dirs", "/srv/`id`"),
+            ("--tenant-state-dirs", "/srv/a\tb"),
+            ("--tenant-state-dirs", "/srv/a\n/srv/b"),
+            ("--control-plane-repos", "repo:tag"),
+            ("--control-plane-repos", "reg.io:5000/team/app:v1"),
+            ("--control-plane-repos", "reg.io/app@sha256:" + "a" * 64),
+            ("--control-plane-repos", "/abs/repo"),
+            ("--control-plane-repos", "good bad$"),
+            ("--control-plane-repos", "a\tb"),
+            ("--control-plane-repos", "a\nb"),
+        ]
+        for opt, value in cases:
+            with self.subTest(opt=opt, value=value):
+                self.reset_root()
+                result = self.run_install(opt, value)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("Usage:", result.stderr)
+                self.assertEqual(self.files(), [])
+        for opt in ("--tenant-state-dirs", "--control-plane-repos"):
+            with self.subTest(opt=opt, value="<missing>"):
+                self.reset_root()
+                # The option is last on the command line, so its argument is missing.
+                result = self.run_install(opt)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("needs one argument", result.stderr)
+                self.assertEqual(self.files(), [])
+
+    def test_valid_option_forms_are_accepted(self):
+        result = self.run_install("--tenant-state-dirs", "/srv/a.b/c-d_e",
+                                  "--control-plane-repos", "localhost:5000/a/b ghcr.io/o/r-1.x")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("%s=/srv/a.b/c-d_e" % self.TENANTS, self.active())
+        self.assertIn("%s=localhost:5000/a/b ghcr.io/o/r-1.x" % self.CPREPOS, self.active())
 
 
 if __name__ == "__main__":
