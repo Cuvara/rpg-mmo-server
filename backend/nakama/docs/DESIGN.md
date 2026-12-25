@@ -716,3 +716,9 @@ Hosting-platform ADR 0004 exports tenant analytics events through the Redis stre
 - **Limitations.** No persistence of the queue; no per-event retry beyond the drain bound;
   counters are in memory (read through `Emitter.Dropped` and `Published`), not exposed as a
   metric endpoint.
+
+## 2026-12-25 — Admin console player search is exact-match only
+
+`admin_player_search` (F5 admin console) matches the user id and the exact username only, and returns at most 2 players. The reason is the runtime: Nakama's Go runtime has no user search API. `UsersGetId` and `UsersGetUsername` resolve ids and usernames exactly, and there is no listing, prefix or display-name query. A prefix or display-name search would need either a direct SQL query against the Nakama `users` table, which this plugin does not do (storage and runtime APIs only), or a separate index.
+
+Character names live in per-user `characters` storage objects, so finding a player by character name needs an index written at character creation. That index is future work. Until then the console finds a player by user id or exact username, and shows the roster of the resolved game only. The 128-byte query bound and the 2-result cap keep one call cheap.

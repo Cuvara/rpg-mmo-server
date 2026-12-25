@@ -421,6 +421,7 @@ player's joins throttle the whole cluster's dungeon allocations.
 | `delivery_ack` | server only | — | Game server marks a delivery applied |
 | `admin_ledger_list` | server only | — | Page a user's wallet ledger for one game |
 | `admin_purchase_list` | server only | — | Page the purchase records of one game |
+| `admin_player_search` | server only | — | Exact-match player lookup (user id or username) for the admin console, with the roster of one game |
 | `purchase_validate` | client session **only** | 1/s, burst 5 per user | Validate a store receipt and grant its bundle exactly once |
 | `reward_kills` (v2) | server only | — | Kill rewards by mob type through the catalog; v1 still accepted |
 
@@ -892,6 +893,33 @@ Pages `StorageList` of the system-owned `purchases` collection of the game;
 Errors: `7 server-only rpc`, `3 invalid_payload | invalid_field: limit`,
 `3 game not allowed`, `13 internal error`.
 
+### `admin_player_search`
+
+- **Caller**: server only (the hub, `runtime.http_key`). A client session gets
+  `7 server-only rpc` before the payload is parsed. **Go**: `admin`
+  (`admin.PlayerSearchRPC`, name `econ.RPCPlayerSearch`).
+
+Request: `{ "game_id": "foo", "query": "3f9c…" }`
+
+`query` is trimmed and must be 1..128 bytes. Matching is **exact only**: the query
+is matched against the user id (when it is a UUID) and against the exact
+username. Results are deduplicated, the id match comes first, and there are at
+most 2. There is no prefix, display-name or character-name search: the Nakama
+runtime has no user search API, and a character-name index is future work (see
+`DESIGN.md`, 2026-12-25). Response:
+
+```json
+{ "players": [{ "user_id": "3f9c…", "username": "hero", "display_name": "Hero",
+                "create_time": 1795000000, "online": false,
+                "characters": [{ "character_id": "c1", "name": "Aria", "slot": 0 }] }] }
+```
+
+`players` is empty when nothing matches. `characters` is the roster of the
+resolved game only.
+
+Errors: `7 server-only rpc`, `3 invalid_payload | invalid_field: query`,
+`3 game not allowed`, `13 internal error` (a Nakama call failed).
+
 ### `purchase_validate`
 
 - **Caller**: client session **only**; the beneficiary is the session user, never
@@ -1054,7 +1082,7 @@ per-process caveat as the other limiters (`shared/ratelimit`, ADR-8).
 | `internal/nkfake.Fake` | In-memory `econ.NK` for tests: versioned storage, all-or-nothing `MultiUpdate`, wallet ledger, cursors, `FailOn`, `Calls`, `OnCall` |
 | `catalog.PublishRPC`, `GetRPC`, `Load` | `admin_catalog_publish`, `catalog_get`; `Load(ctx, nk, game)` returns the current document or the built-in default at version 0 |
 | `ledger.ApplyRPC`, `Apply`, `CatalogSource`, `NewDeliveryWrite`, `BeforeWriteStorageObjects`, `BeforeDeleteStorageObjects` | `economy_apply`, the shared apply path, its catalog source (default: built-in catalog; `InitModule` sets it to `catalog.Load`), the delivery write helper and the storage before-hooks |
-| `admin.WalletAdjustRPC`, `DeliverRPC`, `DeliveryListPendingRPC`, `DeliveryAckRPC`, `LedgerListRPC`, `PurchaseListRPC` | The operator and delivery RPCs |
+| `admin.WalletAdjustRPC`, `DeliverRPC`, `DeliveryListPendingRPC`, `DeliveryAckRPC`, `LedgerListRPC`, `PurchaseListRPC`, `PlayerSearchRPC` | The operator and delivery RPCs |
 | `purchase.ValidateRPC`, `NewValidateRPC(Validator)` | `purchase_validate` with the Apple/Google validators (no Steam client), or with an injected validator |
 
 ## Social, moderation and matchmaking (ADR-37)
@@ -1442,7 +1470,7 @@ Which game each RPC uses:
 | `gateway_token`, `character_list`, `character_create`, `character_delete`, `party_create`, `party_leave`, `get_leaderboard` | Session var `game` (absent = `cuvara`). `gateway_token` also accepts a matching `game_id`; the others take none, so `get_leaderboard` over `http_key` reads `cuvara`'s board |
 | `party_join`, `party_get` | Session var with a session (payload `game_id` must match); payload `game_id` without one (absent = `cuvara`) |
 | `reward_kill`, `reward_kills`, `submit_kill` | Payload `game_id` (absent = `cuvara`). Server-only, so there is never a session |
-| `admin_catalog_publish`, `economy_apply`, `admin_wallet_adjust`, `admin_deliver`, `delivery_list_pending`, `delivery_ack`, `admin_ledger_list`, `admin_purchase_list` | Payload `game_id` (absent = `cuvara`). Server-only (ADR-34) |
+| `admin_catalog_publish`, `economy_apply`, `admin_wallet_adjust`, `admin_deliver`, `delivery_list_pending`, `delivery_ack`, `admin_ledger_list`, `admin_purchase_list`, `admin_player_search` | Payload `game_id` (absent = `cuvara`). Server-only (ADR-34) |
 | `catalog_get` | Session var with a session (payload `game_id` must match); payload `game_id` without one |
 | `purchase_validate` | Session var (payload `game_id` must match); a call without a session is refused |
 
