@@ -606,17 +606,119 @@
       "note": ""
     },
     {
+      "id": "hub-console-repository",
+      "area": "StudioHub",
+      "repo": "StudioHub",
+      "feature": "Customer repository connection: start the GitHub App install, setup callback with `setup_state`, connect, disconnect (owner role)",
+      "state": "VERIFIED",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @22dfa99: `apps/console/src/pages/customer/CustomerRepositoryPage.tsx`, `apps/console/src/pages/customer/CustomerRepositoryCallbackPage.tsx`, tests `apps/console/src/pages/customer/CustomerRepositoryPage.test.tsx`, `apps/console/src/pages/customer/CustomerRepositoryCallbackPage.test.tsx`, journey `e2e/journeys/y-repo-connect.spec.ts`, guide `docs/guides/connect-repository.md`; the console nginx access log excludes /github/setup and /login so setup_state is not logged",
+        "StudioHub PR #50 (merge 47ca5a7) added the pages; PR #52 (merge 22dfa99) added the installation-ownership proof and fixes",
+        "StudioHub CI run 51729685512 success on ac7d79f (PR #52 head). Its git tree is identical to origin/main 22dfa99 (`git rev-parse ac7d79f^{tree} 22dfa99^{tree}` both 35fe2ded...), so the run covers main. All 6 jobs success: Typecheck and unit tests, Playwright journeys, llms.txt drift check, Build site/api/console image. The push run 51739549193 on 22dfa99 itself is red for an infrastructure reason (runner shutdown signal in the Playwright job), see ci_runs",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "",
+      "owner_action": "",
+      "suggested_fix": "",
+      "est_size": "",
+      "note": "Console shows a generic message for installation_not_fresh (no specific fix hint): s13 follow-up."
+    },
+    {
+      "id": "hub-repo-installation-proof",
+      "area": "StudioHub",
+      "repo": "StudioHub",
+      "feature": "Optional GitHub installation ownership proof (OAuth code exchange, GET /user/installations), off by default",
+      "state": "OWNER_GATE",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @22dfa99: `modules/integration-hosting/src/github-installation-proof.ts`, `modules/integration-hosting/src/github-installation-proof.test.ts`, `modules/integration-hosting/src/repository-connect.ts`, `modules/integration-hosting/src/repository-connect.test.ts` (errors installation_proof_missing, installation_proof_invalid, installation_not_owned); guides `docs/guides/connect-repository.md`, `docs/guides/github-app-setup.md`",
+        "StudioHub PR #52 (merge 22dfa99, commit 9baaf03); tests run in CI run 51729685512 success on ac7d79f (tree = main)",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "The proof is built and tested but ships off (`githubInstallationProof` false) and needs the GitHub App setting \"Request user authorization (OAuth) during installation\". Without it, setup_state alone is not proof that the caller controls the installation.",
+      "owner_action": "In the GitHub App turn on \"Request user authorization (OAuth) during installation\", set githubAppClientId and githubAppClientSecret on the hub, turn on githubInstallationProof, and run the connect journey once live.",
+      "suggested_fix": "After the owner switch, run one real connect with the flag on and record it under docs/acceptance/.",
+      "est_size": "S",
+      "note": ""
+    },
+    {
+      "id": "hub-console-analytics",
+      "area": "StudioHub",
+      "repo": "StudioHub",
+      "feature": "Customer analytics export page: signed webhook sink settings, test, dead letters, replay, secret rotation (one-time reveal)",
+      "state": "VERIFIED",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @22dfa99: `apps/console/src/pages/customer/CustomerStackAnalyticsPage.tsx`, test `apps/console/src/pages/customer/customer-stack-analytics.test.tsx`, `modules/integration-hosting/src/analytics-sink.ts` with `modules/integration-hosting/src/analytics-sink.test.ts`, journey `e2e/journeys/x-analytics-sink.spec.ts` (Journey X, tenant-scoped platform fake), guide `docs/guides/analytics-sink.md`; secret never returned by a GET route (secrets.test.ts scan, s10 report)",
+        "StudioHub PR #49 (merge 4760cbc); CI run 51651646251 success on 4760cbc",
+        "StudioHub CI run 51729685512 success on ac7d79f (PR #52 head). Its git tree is identical to origin/main 22dfa99 (`git rev-parse ac7d79f^{tree} 22dfa99^{tree}` both 35fe2ded...), so the run covers main. All 6 jobs success: Typecheck and unit tests, Playwright journeys, llms.txt drift check, Build site/api/console image. The push run 51739549193 on 22dfa99 itself is red for an infrastructure reason (runner shutdown signal in the Playwright job), see ci_runs",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "",
+      "owner_action": "",
+      "suggested_fix": "",
+      "est_size": "",
+      "note": "Runs against a fake platform in CI. No live sink delivery from a real host was run (see row hp-analytics-export). The customer guide for analytics is excluded from /docs."
+    },
+    {
+      "id": "hub-billing-plan-gate",
+      "area": "StudioHub",
+      "repo": "StudioHub",
+      "feature": "Plan catalogue gate: Standard plan not offered by default (`offered` flag, STUDIO_BILLING_OFFER_STANDARD), checkout refuses it",
+      "state": "VERIFIED",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @22dfa99: `modules/billing/config/plans.json` (starter offered, standard offered false, plus offered), `modules/billing/src/catalogue.test.ts`, `apps/api/src/billing-checkout-routes.test.ts`, `apps/api/src/customer-stack-create.test.ts`, guide `docs/guides/billing-reconciliation.md` (Standard gate section)",
+        "StudioHub PR #46 (merge 2b84dd0, commit 3150a86); the CI run on 2b84dd0 was cancelled, later main runs 51651646251, 51685430172, 51713763719 success",
+        "StudioHub CI run 51729685512 success on ac7d79f (PR #52 head). Its git tree is identical to origin/main 22dfa99 (`git rev-parse ac7d79f^{tree} 22dfa99^{tree}` both 35fe2ded...), so the run covers main. All 6 jobs success: Typecheck and unit tests, Playwright journeys, llms.txt drift check, Build site/api/console image. The push run 51739549193 on 22dfa99 itself is red for an infrastructure reason (runner shutdown signal in the Playwright job), see ci_runs",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "",
+      "owner_action": "",
+      "suggested_fix": "",
+      "est_size": "",
+      "note": "Removed in the same release line: the players-per-container label and the STUDIO_BILLING_SHOW_PLAYERS_PER_CONTAINER variable (customer plan text names resources only). That is an intentional removal, not a gap."
+    },
+    {
+      "id": "hub-billing-live-paddle",
+      "area": "StudioHub",
+      "repo": "StudioHub",
+      "feature": "Live (production) Paddle payment path",
+      "state": "OWNER_GATE",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @22dfa99: `modules/billing/config/plans.json` provider price ids are the placeholders `paddle-price-starter-unset`, `paddle-price-standard-unset`, `paddle-price-plus-unset`; only the sandbox record exists (`docs/acceptance/2026-12-20-paddle-sandbox-run.md`, run 50612042405)",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "No live Paddle configuration and no live payment run is named anywhere; provider price ids are unset placeholders.",
+      "owner_action": "Create the live Paddle products and prices, put the live price ids and webhook endpoint into the hub configuration, and run one live payment and one refund.",
+      "suggested_fix": "Record the live run next to the sandbox record and keep the Standard plan gate off until its own condition passes.",
+      "est_size": "M",
+      "note": ""
+    },
+    {
       "id": "hp-contract",
       "area": "hosting-platform",
       "repo": "hosting-platform",
-      "feature": "API contract `api/openapi.yaml` 0.20.0, every operation with a scenario test",
+      "feature": "API contract `api/openapi.yaml` 0.26.0 on hosting-platform origin/main (the public package `com.cuvara.hosting` is version 0.1.0 and targets contract 0.20.0), every operation with a scenario test",
       "state": "VERIFIED",
       "prior_status": "verified",
       "change_vs_2026_12_23": "updated",
       "evidence": [
         "Where @fedf3f8: `api/openapi.yaml` (info.version 0.26.0), `server/test/contract/openapi-contract.test.ts` (no exclusion list: every operation of the YAML has a scenario, per the CHANGELOG since contract 0.17.0)",
         "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
-        "Contract now 0.26.0: `git show origin/main:api/openapi.yaml | grep -c operationId:` prints 53 (was 42); `x-destructive: true` count 9; package.json version = contract version (PR #44 merge f5e0aea, PR #46 merge fedf3f8)",
+        "Contract now 0.26.0: run `git show origin/main:api/openapi.yaml`, then count the lines that match `operationId:`; the count is 53 (was 42); `x-destructive: true` count 9; the root package.json version (0.26.0) equals the contract version (PR #44 merge f5e0aea, PR #46 merge fedf3f8). The staged SDK `sdk/com.cuvara.hosting` at fedf3f8 has `ContractVersion` 0.26.0 and `OperationCount` 53 in `Runtime/Generated/ContractInfo.cs`, and its package.json version is 0.1.0. The public package `Cuvara/com.cuvara.hosting` origin/main 7fb8e88 has package.json version 0.1.0 and targets contract 0.20.0 (42 operations; `Runtime/Generated/ContractInfo.cs` and CHANGELOG), see row `hp-sdk-public-package`",
         "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
       ],
       "checked_at": "2026-12-25",
@@ -1019,7 +1121,7 @@
       "id": "hp-sdk",
       "area": "hosting-platform",
       "repo": "hosting-platform",
-      "feature": "Unity SDK `com.cuvara.hosting` 0.1.0: generated `HostingClient` for all 42 operations, retry, idempotency keys, problem mapping, operation poller",
+      "feature": "Unity SDK `com.cuvara.hosting` 0.1.0: generated `HostingClient` for all 53 operations of contract 0.26.0, retry, idempotency keys, problem mapping, operation poller",
       "state": "VERIFIED",
       "prior_status": "verified",
       "change_vs_2026_12_23": "updated",
@@ -1097,6 +1199,90 @@
       "owner_action": "",
       "suggested_fix": "",
       "est_size": "",
+      "note": ""
+    },
+    {
+      "id": "hp-repo-setup-state",
+      "area": "hosting-platform",
+      "repo": "hosting-platform",
+      "feature": "Repository setup state (1 operation): `createRepositorySetupState` (contract 0.23.0), single-use signed state, hashed at rest",
+      "state": "VERIFIED",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @fedf3f8: `server/src/http/repository-setup.ts`, `server/src/stores/repository-setup-states.ts`, migrations `server/migrations/0038_repository_setup_states.sql` and `server/migrations/0039_repository_setup_state_attempts.sql`; tests `server/test/http/repository-setup.test.ts`, `server/test/stores/repository-setup-states.test.ts`, `server/test/runner/github.test.ts`",
+        "PR #44 (merge f5e0aea, commit cab162f)",
+        "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "",
+      "owner_action": "",
+      "suggested_fix": "",
+      "est_size": "",
+      "note": "Excluded from agent tools with a reason (operate scope, not in an agent preset)."
+    },
+    {
+      "id": "hp-stack-retry",
+      "area": "hosting-platform",
+      "repo": "hosting-platform",
+      "feature": "Stack provision retry (1 operation): `retryStackProvision` (contract 0.24.0, scope operate, Idempotency-Key required)",
+      "state": "VERIFIED",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @fedf3f8: test `server/test/http/stack-retry.test.ts`; runbook `docs/operations/incident-runbook.md` section 5.5; the retry is audited",
+        "PR #44 (merge f5e0aea)",
+        "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "",
+      "owner_action": "",
+      "suggested_fix": "",
+      "est_size": "",
+      "note": ""
+    },
+    {
+      "id": "hp-first-release-backup",
+      "area": "hosting-platform",
+      "repo": "hosting-platform",
+      "feature": "First release skips the pre-release backup with a recorded reason; later releases back up through a root-owned sudo wrapper and fail closed (contract 0.25.1)",
+      "state": "PARTIAL",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @fedf3f8: `server/src/runner/release/executor.ts`, `server/src/runner/tenant/release-guard.ts`, tests `server/test/runner/release.test.ts`, `server/test/runner/tenant/release-guard.test.ts`",
+        "PR #44 (merge f5e0aea, task hp-first-release-backup)",
+        "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
+        "Cause record: docs/acceptance/2026-12-23-release-rollback.md @fedf3f8 (the live release aborted at the backup phase; release and rollback \"NOT proven\" in that run)",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "The fix is code and tests only. No live release with the fix is recorded on the platform side, and the 2026-12-23 record names release and rollback live as a tracked follow-up.",
+      "owner_action": "",
+      "suggested_fix": "Run one live release and one explicit rollback on a fresh tenant stack through the control plane and record it.",
+      "est_size": "S",
+      "note": ""
+    },
+    {
+      "id": "hp-scale-10k",
+      "area": "hosting-platform",
+      "repo": "hosting-platform",
+      "feature": "Scale to 1,000-10,000 tenants: ADR 0005 and S9a building blocks (pending indexes, rate limiter, GitHub token cache, control-plane bench)",
+      "state": "PARTIAL",
+      "prior_status": null,
+      "change_vs_2026_12_23": "new",
+      "evidence": [
+        "Where @fedf3f8: ADR `docs/decisions/0005-scale-build-deploy-10k-tenants.md` (Accepted 2026-12-24), `docs/plans/scale-10k-s9a/report.md`, `server/migrations/pending/0039_scale_indexes.sql` (becomes 0040 when it moves), `server/src/ratelimit/README.md`, `server/src/github-token-cache/README.md`, tests `server/test/ratelimit/limiter.test.ts`, `server/test/github-token-cache/github-token-cache.test.ts`, `server/test/stores/scale-indexes.test.ts`",
+        "PR #40 (merge 14b1eb7, ADR) and PR #43 (merge cf774e1, S9a); run 51629492931 on cf774e1 failed only on a runner port bind in the server job; the later main run 51705475647 (API contract on f4862f7, which contains cf774e1) is success; the API contract run 51715149365 above covers fedf3f8",
+        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
+      ],
+      "checked_at": "2026-12-25",
+      "gap": "Nothing is wired: the files are new building blocks, the index migration sits in `pending/`, and the wiring list is for after s13. The N=200 bench is a smoke result and the N=10,000 run is NOT_RUN. No capacity claim exists.",
+      "owner_action": "",
+      "suggested_fix": "Wire the building blocks, move the migration, run the 10,000-tenant bench in a measurement window.",
+      "est_size": "L",
       "note": ""
     },
     {
@@ -1413,192 +1599,6 @@
       "suggested_fix": "Set the default api_url in the plugin and the MCP server once the URL exists.",
       "est_size": "S",
       "note": "The owner parked this on 2026-12-23; it stays an owner gate in the parent record."
-    },
-    {
-      "id": "hub-console-repository",
-      "area": "StudioHub",
-      "repo": "StudioHub",
-      "feature": "Customer repository connection: start the GitHub App install, setup callback with `setup_state`, connect, disconnect (owner role)",
-      "state": "VERIFIED",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @22dfa99: `apps/console/src/pages/customer/CustomerRepositoryPage.tsx`, `apps/console/src/pages/customer/CustomerRepositoryCallbackPage.tsx`, tests `apps/console/src/pages/customer/CustomerRepositoryPage.test.tsx`, `apps/console/src/pages/customer/CustomerRepositoryCallbackPage.test.tsx`, journey `e2e/journeys/y-repo-connect.spec.ts`, guide `docs/guides/connect-repository.md`; the console nginx access log excludes /github/setup and /login so setup_state is not logged",
-        "StudioHub PR #50 (merge 47ca5a7) added the pages; PR #52 (merge 22dfa99) added the installation-ownership proof and fixes",
-        "StudioHub CI run 51729685512 success on ac7d79f (PR #52 head). Its git tree is identical to origin/main 22dfa99 (`git rev-parse ac7d79f^{tree} 22dfa99^{tree}` both 35fe2ded...), so the run covers main. All 6 jobs success: Typecheck and unit tests, Playwright journeys, llms.txt drift check, Build site/api/console image. The push run 51739549193 on 22dfa99 itself is red for an infrastructure reason (runner shutdown signal in the Playwright job), see ci_runs",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "",
-      "owner_action": "",
-      "suggested_fix": "",
-      "est_size": "",
-      "note": "Console shows a generic message for installation_not_fresh (no specific fix hint): s13 follow-up."
-    },
-    {
-      "id": "hub-repo-installation-proof",
-      "area": "StudioHub",
-      "repo": "StudioHub",
-      "feature": "Optional GitHub installation ownership proof (OAuth code exchange, GET /user/installations), off by default",
-      "state": "OWNER_GATE",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @22dfa99: `modules/integration-hosting/src/github-installation-proof.ts`, `modules/integration-hosting/src/github-installation-proof.test.ts`, `modules/integration-hosting/src/repository-connect.ts`, `modules/integration-hosting/src/repository-connect.test.ts` (errors installation_proof_missing, installation_proof_invalid, installation_not_owned); guides `docs/guides/connect-repository.md`, `docs/guides/github-app-setup.md`",
-        "StudioHub PR #52 (merge 22dfa99, commit 9baaf03); tests run in CI run 51729685512 success on ac7d79f (tree = main)",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "The proof is built and tested but ships off (`githubInstallationProof` false) and needs the GitHub App setting \"Request user authorization (OAuth) during installation\". Without it, setup_state alone is not proof that the caller controls the installation.",
-      "owner_action": "In the GitHub App turn on \"Request user authorization (OAuth) during installation\", set githubAppClientId and githubAppClientSecret on the hub, turn on githubInstallationProof, and run the connect journey once live.",
-      "suggested_fix": "After the owner switch, run one real connect with the flag on and record it under docs/acceptance/.",
-      "est_size": "S",
-      "note": ""
-    },
-    {
-      "id": "hub-console-analytics",
-      "area": "StudioHub",
-      "repo": "StudioHub",
-      "feature": "Customer analytics export page: signed webhook sink settings, test, dead letters, replay, secret rotation (one-time reveal)",
-      "state": "VERIFIED",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @22dfa99: `apps/console/src/pages/customer/CustomerStackAnalyticsPage.tsx`, test `apps/console/src/pages/customer/customer-stack-analytics.test.tsx`, `modules/integration-hosting/src/analytics-sink.ts` with `modules/integration-hosting/src/analytics-sink.test.ts`, journey `e2e/journeys/x-analytics-sink.spec.ts` (Journey X, tenant-scoped platform fake), guide `docs/guides/analytics-sink.md`; secret never returned by a GET route (secrets.test.ts scan, s10 report)",
-        "StudioHub PR #49 (merge 4760cbc); CI run 51651646251 success on 4760cbc",
-        "StudioHub CI run 51729685512 success on ac7d79f (PR #52 head). Its git tree is identical to origin/main 22dfa99 (`git rev-parse ac7d79f^{tree} 22dfa99^{tree}` both 35fe2ded...), so the run covers main. All 6 jobs success: Typecheck and unit tests, Playwright journeys, llms.txt drift check, Build site/api/console image. The push run 51739549193 on 22dfa99 itself is red for an infrastructure reason (runner shutdown signal in the Playwright job), see ci_runs",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "",
-      "owner_action": "",
-      "suggested_fix": "",
-      "est_size": "",
-      "note": "Runs against a fake platform in CI. No live sink delivery from a real host was run (see row hp-analytics-export). The customer guide for analytics is excluded from /docs."
-    },
-    {
-      "id": "hub-billing-plan-gate",
-      "area": "StudioHub",
-      "repo": "StudioHub",
-      "feature": "Plan catalogue gate: Standard plan not offered by default (`offered` flag, STUDIO_BILLING_OFFER_STANDARD), checkout refuses it",
-      "state": "VERIFIED",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @22dfa99: `modules/billing/config/plans.json` (starter offered, standard offered false, plus offered), `modules/billing/src/catalogue.test.ts`, `apps/api/src/billing-checkout-routes.test.ts`, `apps/api/src/customer-stack-create.test.ts`, guide `docs/guides/billing-reconciliation.md` (Standard gate section)",
-        "StudioHub PR #46 (merge 2b84dd0, commit 3150a86); the CI run on 2b84dd0 was cancelled, later main runs 51651646251, 51685430172, 51713763719 success",
-        "StudioHub CI run 51729685512 success on ac7d79f (PR #52 head). Its git tree is identical to origin/main 22dfa99 (`git rev-parse ac7d79f^{tree} 22dfa99^{tree}` both 35fe2ded...), so the run covers main. All 6 jobs success: Typecheck and unit tests, Playwright journeys, llms.txt drift check, Build site/api/console image. The push run 51739549193 on 22dfa99 itself is red for an infrastructure reason (runner shutdown signal in the Playwright job), see ci_runs",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "",
-      "owner_action": "",
-      "suggested_fix": "",
-      "est_size": "",
-      "note": "Removed in the same release line: the players-per-container label and the STUDIO_BILLING_SHOW_PLAYERS_PER_CONTAINER variable (customer plan text names resources only). That is an intentional removal, not a gap."
-    },
-    {
-      "id": "hub-billing-live-paddle",
-      "area": "StudioHub",
-      "repo": "StudioHub",
-      "feature": "Live (production) Paddle payment path",
-      "state": "OWNER_GATE",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @22dfa99: `modules/billing/config/plans.json` provider price ids are the placeholders `paddle-price-starter-unset`, `paddle-price-standard-unset`, `paddle-price-plus-unset`; only the sandbox record exists (`docs/acceptance/2026-12-20-paddle-sandbox-run.md`, run 50612042405)",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at StudioHub origin/main 22dfa99"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "No live Paddle configuration and no live payment run is named anywhere; provider price ids are unset placeholders.",
-      "owner_action": "Create the live Paddle products and prices, put the live price ids and webhook endpoint into the hub configuration, and run one live payment and one refund.",
-      "suggested_fix": "Record the live run next to the sandbox record and keep the Standard plan gate off until its own condition passes.",
-      "est_size": "M",
-      "note": ""
-    },
-    {
-      "id": "hp-repo-setup-state",
-      "area": "hosting-platform",
-      "repo": "hosting-platform",
-      "feature": "Repository setup state (1 operation): `createRepositorySetupState` (contract 0.23.0), single-use signed state, hashed at rest",
-      "state": "VERIFIED",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @fedf3f8: `server/src/http/repository-setup.ts`, `server/src/stores/repository-setup-states.ts`, migrations `server/migrations/0038_repository_setup_states.sql` and `server/migrations/0039_repository_setup_state_attempts.sql`; tests `server/test/http/repository-setup.test.ts`, `server/test/stores/repository-setup-states.test.ts`, `server/test/runner/github.test.ts`",
-        "PR #44 (merge f5e0aea, commit cab162f)",
-        "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "",
-      "owner_action": "",
-      "suggested_fix": "",
-      "est_size": "",
-      "note": "Excluded from agent tools with a reason (operate scope, not in an agent preset)."
-    },
-    {
-      "id": "hp-stack-retry",
-      "area": "hosting-platform",
-      "repo": "hosting-platform",
-      "feature": "Stack provision retry (1 operation): `retryStackProvision` (contract 0.24.0, scope operate, Idempotency-Key required)",
-      "state": "VERIFIED",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @fedf3f8: test `server/test/http/stack-retry.test.ts`; runbook `docs/operations/incident-runbook.md` section 5.5; the retry is audited",
-        "PR #44 (merge f5e0aea)",
-        "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "",
-      "owner_action": "",
-      "suggested_fix": "",
-      "est_size": "",
-      "note": ""
-    },
-    {
-      "id": "hp-first-release-backup",
-      "area": "hosting-platform",
-      "repo": "hosting-platform",
-      "feature": "First release skips the pre-release backup with a recorded reason; later releases back up through a root-owned sudo wrapper and fail closed (contract 0.25.1)",
-      "state": "PARTIAL",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @fedf3f8: `server/src/runner/release/executor.ts`, `server/src/runner/tenant/release-guard.ts`, tests `server/test/runner/release.test.ts`, `server/test/runner/tenant/release-guard.test.ts`",
-        "PR #44 (merge f5e0aea, task hp-first-release-backup)",
-        "hosting-platform API contract run 51715149365 success on 60274d1 (PR #46 head). Its tree is identical to origin/main fedf3f8 (`git diff 60274d1 fedf3f8` empty). Jobs server (typecheck, build, npm test with the container suites), lint, sgl-scan, runbooks all success. The push run 51726993012 on fedf3f8 itself is red for an infrastructure reason (runner port bind), see ci_runs",
-        "Cause record: docs/acceptance/2026-12-23-release-rollback.md @fedf3f8 (the live release aborted at the backup phase; release and rollback \"NOT proven\" in that run)",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "The fix is code and tests only. No live release with the fix is recorded on the platform side, and the 2026-12-23 record names release and rollback live as a tracked follow-up.",
-      "owner_action": "",
-      "suggested_fix": "Run one live release and one explicit rollback on a fresh tenant stack through the control plane and record it.",
-      "est_size": "S",
-      "note": ""
-    },
-    {
-      "id": "hp-scale-10k",
-      "area": "hosting-platform",
-      "repo": "hosting-platform",
-      "feature": "Scale to 1,000-10,000 tenants: ADR 0005 and S9a building blocks (pending indexes, rate limiter, GitHub token cache, control-plane bench)",
-      "state": "PARTIAL",
-      "prior_status": null,
-      "change_vs_2026_12_23": "new",
-      "evidence": [
-        "Where @fedf3f8: ADR `docs/decisions/0005-scale-build-deploy-10k-tenants.md` (Accepted 2026-12-24), `docs/plans/scale-10k-s9a/report.md`, `server/migrations/pending/0039_scale_indexes.sql` (becomes 0040 when it moves), `server/src/ratelimit/README.md`, `server/src/github-token-cache/README.md`, tests `server/test/ratelimit/limiter.test.ts`, `server/test/github-token-cache/github-token-cache.test.ts`, `server/test/stores/scale-indexes.test.ts`",
-        "PR #40 (merge 14b1eb7, ADR) and PR #43 (merge cf774e1, S9a); run 51629492931 on cf774e1 failed only on a runner port bind in the server job; the later main run 51705475647 (API contract on f4862f7, which contains cf774e1) is success; the API contract run 51715149365 above covers fedf3f8",
-        "git ls-tree check 2026-12-25: every path and test file named in this row exists at hosting-platform origin/main fedf3f8"
-      ],
-      "checked_at": "2026-12-25",
-      "gap": "Nothing is wired: the files are new building blocks, the index migration sits in `pending/`, and the wiring list is for after s13. The N=200 bench is a smoke result and the N=10,000 run is NOT_RUN. No capacity claim exists.",
-      "owner_action": "",
-      "suggested_fix": "Wire the building blocks, move the migration, run the 10,000-tenant bench in a measurement window.",
-      "est_size": "L",
-      "note": ""
     },
     {
       "id": "s11-publication-mcp-npm",
