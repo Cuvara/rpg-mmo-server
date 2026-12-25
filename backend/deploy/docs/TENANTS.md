@@ -618,7 +618,8 @@ Nakama plugin, `age` 1.3+, AWS CLI v2 and `sha256sum`. Configure get/list access
 the backup bucket through an instance role, AWS profile or child environment.
 Provision **the same tenant id** as the source: the id selects its offsite prefix;
 the receiving registry's `name_prefix` selects its three containers. Ports and
-compose project names may differ between hosts.
+compose project names may differ between hosts. To restore into a different tenant
+id, see [Restore into a different tenant id](#restore-into-a-different-tenant-id).
 
 The tenant compose files have no `build:` section. On a fresh host `tenant.sh start`
 fails with `pull access denied for rpg-mmo/gateway` until the gateway and game server
@@ -714,7 +715,18 @@ verify each live `servers:id:*` key has TTL 1..15 seconds (map indexes have no T
 as in [DISASTER-RECOVERY.md, After any Redis restore](DISASTER-RECOVERY.md#after-any-redis-restore--the-step-people-forget).
 Clients re-authenticate. Then run the smoke test with this tenant's secrets,
 allocated ports, TLS pins and loopback database connection; the following uses the
-generated URI-safe app password and current schema version 4:
+generated URI-safe app password and current schema version 4. The four secrets
+(`JWT_SECRET`, `NAKAMA_SERVER_KEY`, `TRANSPORT_KEY`, `POSTGRES_GAME_APP_PASSWORD`)
+come from the age-encrypted store through `tenant_secrets_load` and
+`tenant_secret_get`; `tenant_env_get` reads only non-secret keys from the env file.
+`tenant_secrets_load` decrypts with the deploy account's age identity
+(`$TENANT_SECRETS_IDENTITY`, default `~/.config/rpg-mmo/tenant-secrets/identity`):
+it must be a regular file (not a symlink) owned by the caller, with no group or
+other permissions (for example mode 0600), outside `DEPLOY_DIR` and the tenant state
+directory, with `age` and `age-keygen` on `PATH`. `tenant_setup` installs the EXIT
+trap that removes the temporary recipient file. Run the snippet as the
+account that provisioned the tenant. Do not add `set -x` and do not pass a secret in
+argv:
 
 ```bash
 (
@@ -722,11 +734,13 @@ generated URI-safe app password and current schema version 4:
     source tenant/lib.sh
     tenant_setup "$id"
     require_row
+    # Secrets live only in the age-encrypted store, not in the env file.
+    tenant_secrets_load
     for key in JWT_SECRET NAKAMA_SERVER_KEY TRANSPORT_KEY; do
-        value=$(tenant_env_get "$ENV_FILE" "$key") || value=''
+        value=$(tenant_secret_get "$key") || value=''
         export "$key=$value"
     done
-    export GAME_DB_URL="postgres://$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_APP_USER):$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_APP_PASSWORD)@127.0.0.1:${ROW_PORTS[5]}/$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_DB)?sslmode=disable"
+    export GAME_DB_URL="postgres://$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_APP_USER):$(tenant_secret_get POSTGRES_GAME_APP_PASSWORD)@127.0.0.1:${ROW_PORTS[5]}/$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_DB)?sslmode=disable"
     scheme=http; pins=()
     tls_dir=$(tenant_env_get "$ENV_FILE" TLS_DIR) || tls_dir=''
     if [[ -n $tls_dir ]]; then
@@ -762,6 +776,49 @@ recovered with the env file (a retired pair belongs at
 `tenant/state/retired/<id>.tls/` before `provision --reuse-secrets`). An env file
 alone is insufficient for reuse when it references a missing TLS pair. Distribute
 the new public pin and endpoint to clients when retaining the old pair is impossible.
+
+### Restore into a different tenant id
+
+**Not drilled.** The procedure below follows the code paths of `restore-tenant.sh`,
+`db/offsite-restore.sh` and `tenant/backup-tenants.sh`; no run has exercised it.
+
+`restore-tenant.sh` derives `OFFSITE_S3_URI=${TENANT_OFFSITE_S3_BASE%/}/<target id>`,
+so it reads the target id's prefix, not the source's. A backup set holds
+`manifest.txt` and `*.age` objects and no tenant id, so a set can be restored under
+another id once it sits under the target id's prefix. Never copy it into the
+target's live backup prefix: it would mix with the target's own sets and with
+`--latest`. Use a separate staging base instead:
+
+1. Provision the target id **fresh**: `tenant.sh provision <target> --apply`, not
+   `--reuse-secrets` of the source. Start it and wait for healthy data services, as
+   above.
+2. Copy the chosen complete set to a staging base, excluding the source's encrypted
+   secrets, which must not be reused for another tenant. The operator needs write
+   access to the staging prefix (the backup role may have none):
+
+   ```bash
+   src='s3://<bucket>/<tenant-backup-prefix>/<source-id>/<set>/'
+   stage='s3://<bucket>/<staging-prefix>/<target-id>/<set>/'
+   aws s3 cp --recursive --exclude 'secrets/*' "$src" "$stage"
+   ```
+
+3. Point the restore at the staging base and run it with the target id:
+
+   ```bash
+   export TENANT_OFFSITE_S3_BASE='s3://<bucket>/<staging-prefix>'
+   bash tenant/restore-tenant.sh <target> --set "$set_id" --identity "$identity" --dir "$restore_dir"
+   bash tenant/restore-tenant.sh <target> --set "$set_id" --identity "$identity" --dir "$restore_dir" --apply
+   ```
+
+4. After the smoke test passes, delete the staging copy:
+   `aws s3 rm --recursive "$stage"`.
+
+Consequences:
+
+- The target keeps its own secrets. Source sessions do not carry over, and clients
+  need the target's endpoint, TLS pin and Nakama server key.
+- The wrapper reapplies `postgres-game-roles` with the **target's** app password.
+- The same guards apply: the target must be empty unless `--force` is given.
 
 ## Customer data export
 
