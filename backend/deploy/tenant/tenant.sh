@@ -140,13 +140,24 @@ WATCH_START_COMMAND='docker compose --profile monitoring --profile tenant-watch 
 # Host readiness: a host with at least one registered tenant must run the
 # platform tenant-watch container, or a tenant outage pages nobody (drill
 # 2026-12-15-alert-webhook-coverage.md, gap 2). Read only. Needs tenant_setup.
-# Sets CHECK_TENANTS, CHECK_WATCH_RUNNING (true|false), CHECK_READY (true|false),
-# CHECK_REASON and CHECK_DOCKER_OK (true|false).
+# Sets CHECK_TENANTS, CHECK_PLATFORM_TENANTS, CHECK_HOST_TENANTS (their sum),
+# CHECK_WATCH_RUNNING (true|false), CHECK_READY (true|false), CHECK_REASON,
+# CHECK_KIND (ok|not-running|platform-registry|platform-mount) and
+# CHECK_DOCKER_OK (true|false).
 # The registry holds live tenants only: deprovision moves a tenant out of it
 # (retired) and purge removes its state, so every tenant-* row counts.
+#
+# Platform tenants: tenants provisioned by the runner live in another tree's
+# registry, $TENANT_PLATFORM_DIR/tenant/state/tenants.tsv. TENANT_PLATFORM_DIR
+# comes from the environment, else from this tree's deploy .env (parsed with
+# tenant_env_get, never sourced; TENANT_DEPLOY_ENV_FILE overrides the file for
+# tests). Unset: nothing changes. Set and the registry exists: its tenant-*
+# rows are counted, and the running tenant-watch must mount that tree's
+# tenant/watch at /watch-platform, or the platform tenants are never scraped.
 tenant_watch_ready_eval() {
-    local row env name out='' state
-    CHECK_TENANTS=0 CHECK_WATCH_RUNNING=false CHECK_READY=false CHECK_REASON='' CHECK_DOCKER_OK=true
+    local row env name out='' state plat='' plat_env plat_registry plat_content='' mounts='' line src dst want want_real found
+    CHECK_TENANTS=0 CHECK_PLATFORM_TENANTS=0 CHECK_HOST_TENANTS=0 CHECK_WATCH_RUNNING=false CHECK_READY=false
+    CHECK_REASON='' CHECK_KIND=ok CHECK_DOCKER_OK=true
     if [[ -f $REGISTRY ]]; then
         while IFS= read -r row || [[ -n $row ]]; do
             row=${row%$'\r'}
@@ -155,6 +166,31 @@ tenant_watch_ready_eval() {
             CHECK_TENANTS=$((CHECK_TENANTS+1))
         done < "$REGISTRY"
     fi
+    plat=${TENANT_PLATFORM_DIR:-}
+    if [[ -z $plat ]]; then
+        plat_env=${TENANT_DEPLOY_ENV_FILE:-$DEPLOY_DIR/.env}
+        if [[ -f $plat_env && -r $plat_env ]]; then plat=$(tenant_env_get "$plat_env" TENANT_PLATFORM_DIR) || plat=''; fi
+        # Compose accepts quoted values in .env.
+        if [[ ${#plat} -ge 2 && ( $plat == \"*\" || $plat == \'*\' ) ]]; then plat=${plat:1:${#plat}-2}; fi
+    fi
+    if [[ -n $plat ]]; then
+        plat=$(realpath -m -- "$plat")
+        plat_registry=$plat/tenant/state/tenants.tsv
+        # The same registry as this tree's own is not a second tree: count it once.
+        if [[ -e $plat_registry && $(realpath -m -- "$plat_registry") != "$(realpath -m -- "$REGISTRY")" ]]; then
+            if [[ -f $plat_registry && -r $plat_registry ]] && plat_content=$(cat -- "$plat_registry" 2>/dev/null); then
+                while IFS= read -r row || [[ -n $row ]]; do
+                    row=${row%$'\r'}
+                    env=${row%%$'\t'*}
+                    [[ $env == tenant-* ]] || continue
+                    CHECK_PLATFORM_TENANTS=$((CHECK_PLATFORM_TENANTS+1))
+                done <<< "$plat_content"
+            else
+                CHECK_KIND=platform-registry
+            fi
+        fi
+    fi
+    CHECK_HOST_TENANTS=$((CHECK_TENANTS+CHECK_PLATFORM_TENANTS))
     name=${COMPOSE_NAME_PREFIX:-rpg}-tenant-watch
     if ! command -v docker >/dev/null 2>&1; then
         CHECK_DOCKER_OK=false
@@ -170,16 +206,51 @@ tenant_watch_ready_eval() {
         # Exit 1 is "no such container"; anything else means Docker itself failed.
         [[ $state == 0 || $state == 1 ]] || CHECK_DOCKER_OK=false
     fi
-    if ((CHECK_TENANTS == 0)); then
+    if [[ $CHECK_KIND == platform-registry ]]; then
+        # Never read an unreadable registry as zero tenants (drill finding F10).
+        CHECK_REASON="platform tenant registry $plat_registry exists but cannot be read, so its tenants cannot be counted; fix its permissions or unset TENANT_PLATFORM_DIR"
+        return 0
+    fi
+    CHECK_KIND=not-running
+    if ((CHECK_HOST_TENANTS == 0)); then
+        CHECK_KIND=ok
         CHECK_READY=true
         CHECK_REASON='no registered tenants; tenant watch not required'
     elif [[ $CHECK_WATCH_RUNNING == true ]]; then
+        CHECK_KIND=ok
         CHECK_READY=true
         CHECK_REASON="tenant watch running, $CHECK_TENANTS registered tenant(s)"
+        if ((CHECK_PLATFORM_TENANTS > 0)); then
+            # Read only, same timeout pattern: does the watch mount the platform tree?
+            found=false
+            want=$plat/tenant/watch
+            want_real=$(realpath -m -- "$want")
+            state=0
+            if command -v timeout >/dev/null 2>&1; then
+                mounts=$(timeout 15 docker inspect -f '{{range .Mounts}}{{.Source}}{{"\t"}}{{.Destination}}{{"\n"}}{{end}}' "$name" 2>/dev/null) || state=$?
+            else
+                mounts=$(docker inspect -f '{{range .Mounts}}{{.Source}}{{"\t"}}{{.Destination}}{{"\n"}}{{end}}' "$name" 2>/dev/null) || state=$?
+            fi
+            if [[ $state == 0 ]]; then
+                while IFS= read -r line || [[ -n $line ]]; do
+                    line=${line%$'\r'}
+                    [[ $line == *$'\t'* ]] || continue
+                    src=${line%%$'\t'*} dst=${line#*$'\t'}
+                    if [[ $dst == /watch-platform && ( $src == "$want" || $src == "$want_real" ) ]]; then found=true; fi
+                done <<< "$mounts"
+            fi
+            if [[ $found == true ]]; then
+                CHECK_REASON+=", $CHECK_PLATFORM_TENANTS platform tenant(s) watched"
+            else
+                CHECK_KIND=platform-mount
+                CHECK_READY=false
+                CHECK_REASON="tenant watch is running but does not mount $want at /watch-platform, so $CHECK_PLATFORM_TENANTS platform tenant(s) in $plat_registry are never scraped; set TENANT_PLATFORM_DIR=$plat in the deploy .env, then run: $WATCH_START_COMMAND (PILOT-ONBOARDING.md step 3.8)"
+            fi
+        fi
     elif [[ $CHECK_DOCKER_OK == false ]]; then
-        CHECK_REASON="tenant watch is not running on a host with $CHECK_TENANTS registered tenant(s); Docker is unavailable, so $name cannot be inspected"
+        CHECK_REASON="tenant watch is not running on a host with $CHECK_HOST_TENANTS registered tenant(s); Docker is unavailable, so $name cannot be inspected"
     else
-        CHECK_REASON="tenant watch is not running on a host with $CHECK_TENANTS registered tenant(s)"
+        CHECK_REASON="tenant watch is not running on a host with $CHECK_HOST_TENANTS registered tenant(s)"
     fi
 }
 
@@ -189,12 +260,14 @@ tenant_check() {
     if [[ $JSON == 1 ]]; then
         printf '{"ready":%s,"registered_tenants":%d,"tenant_watch_running":%s,"reason":' "$CHECK_READY" "$CHECK_TENANTS" "$CHECK_WATCH_RUNNING"
         json_string "$CHECK_REASON"
-        printf '}\n'
+        printf ',"platform_tenants":%d}\n' "$CHECK_PLATFORM_TENANTS"
     elif [[ $CHECK_READY == true ]]; then
         printf 'Host: READY (%s)\n' "$CHECK_REASON"
-    else
-        printf 'Host: NOT READY: tenant watch is not running on a host with %d registered tenant(s). Start it: %s (PILOT-ONBOARDING.md step 3.8)\n' "$CHECK_TENANTS" "$WATCH_START_COMMAND" >&2
+    elif [[ $CHECK_KIND == not-running ]]; then
+        printf 'Host: NOT READY: tenant watch is not running on a host with %d registered tenant(s). Start it: %s (PILOT-ONBOARDING.md step 3.8)\n' "$CHECK_HOST_TENANTS" "$WATCH_START_COMMAND" >&2
         if [[ $CHECK_DOCKER_OK == false ]]; then printf 'Detail: Docker is unavailable, so the tenant-watch container cannot be inspected.\n' >&2; fi
+    else
+        printf 'Host: NOT READY: %s\n' "$CHECK_REASON" >&2
     fi
     [[ $CHECK_READY == true ]]
 }
@@ -206,9 +279,14 @@ tenant_watch_warn() {
     [[ $CHECK_READY == false ]] || return 0
     {
         printf 'WARNING: ==============================================================\n'
-        printf 'WARNING: HOST NOT READY: tenant watch is not running on a host with %d registered tenant(s).\n' "$CHECK_TENANTS"
-        printf 'WARNING: Without it a tenant outage raises no alert.\n'
-        printf 'WARNING: Start it: %s (PILOT-ONBOARDING.md step 3.8)\n' "$WATCH_START_COMMAND"
+        if [[ $CHECK_KIND == not-running ]]; then
+            printf 'WARNING: HOST NOT READY: tenant watch is not running on a host with %d registered tenant(s).\n' "$CHECK_HOST_TENANTS"
+            printf 'WARNING: Without it a tenant outage raises no alert.\n'
+            printf 'WARNING: Start it: %s (PILOT-ONBOARDING.md step 3.8)\n' "$WATCH_START_COMMAND"
+        else
+            printf 'WARNING: HOST NOT READY: %s\n' "$CHECK_REASON"
+            printf 'WARNING: Without it a platform tenant outage raises no alert.\n'
+        fi
         printf 'WARNING: Verify with: tenant.sh check\n'
         printf 'WARNING: ==============================================================\n'
     } >&2

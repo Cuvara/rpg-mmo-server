@@ -72,6 +72,8 @@ class TenantWatchRegistrationTests(unittest.TestCase):
             TENANT_DEPLOY_ROOT=self.work + "/deploy",
             TENANT_ENVIRONMENTS_TSV=self.work + "/environments.tsv",
             TENANT_ENV_EXAMPLE=self.work + "/env.example",
+            # The tree's deploy .env: absent by default so a real one never leaks in.
+            TENANT_DEPLOY_ENV_FILE=self.work + "/deploy.env",
             TENANT_PREFLIGHT="skip", TENANT_PLUGIN_CHECK="skip",
             TENANT_WATCH_TEST_WORK=self.work,
         )
@@ -87,6 +89,12 @@ printf '%s\n' "$*" >> "$w/docker.log"
 case "${1:-}" in
     volume|ps) exit 0 ;;
     inspect)
+        if [[ ${2:-} == -f && ${3:-} == *.Mounts* ]]; then
+            # tenant.sh check: the tenant-watch mounts as "source<TAB>destination"
+            # lines, set per test by watch_mounts (no file: no mounts).
+            cat "$w/mounts" 2>/dev/null || true
+            exit 0
+        fi
         if [[ ${2:-} == -f ]]; then
             # tenant.sh check: the tenant-watch container state, set per test.
             case "$(cat "$w/watch-mode" 2>/dev/null || echo missing)" in
@@ -163,7 +171,7 @@ chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
         """Run tenant.sh with any exit status; returns the CompletedProcess."""
         return self.run_script(
             "set -euo pipefail; " + self.exports
-            + ' export PATH="$TENANT_WATCH_TEST_WORK/bin:$PATH"; unset COMPOSE_NAME_PREFIX; ' + env + " "
+            + ' export PATH="$TENANT_WATCH_TEST_WORK/bin:$PATH"; unset COMPOSE_NAME_PREFIX TENANT_PLATFORM_DIR; ' + env + " "
             + "bash " + shlex.quote(self.deploy + "/tenant/tenant.sh")
             + " " + shlex.join(args) + "\n"
         )
@@ -171,6 +179,26 @@ chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
     def watch_mode(self, mode):
         """What the docker shim answers for the tenant-watch container."""
         self.shell('printf %s ' + shlex.quote(mode) + ' > "$TENANT_WATCH_TEST_WORK/watch-mode"')
+
+    def watch_mounts(self, *pairs):
+        """The (source, destination) mounts the docker shim reports for the watch."""
+        text = "".join(f"{src}\t{dst}\n" for src, dst in pairs)
+        self.shell('printf %s ' + shlex.quote(text) + ' > "$TENANT_WATCH_TEST_WORK/mounts"')
+
+    def platform_tree(self, *tenants, registry_as_directory=False):
+        """A second (runner) tree under work/platform; returns its path.
+
+        Its registry lists the given tenant ids; the registry path is made a
+        directory when registry_as_directory is set (unreadable as a file)."""
+        root = self.work + "/platform"
+        state = root + "/tenant/state"
+        rows = "".join(f"tenant-{t}\\t/x\\trpg-t-{t}\\trpgt-{t}\\t1\\n" for t in tenants)
+        if registry_as_directory:
+            self.shell("mkdir -p " + shlex.quote(state + "/tenants.tsv"))
+        else:
+            self.shell("mkdir -p " + shlex.quote(state) + "; printf 'environment\\tdeploy_dir\\tcompose_project\\tname_prefix\\tports\\n"
+                       + rows + "' > " + shlex.quote(state + "/tenants.tsv"))
+        return root
 
     def provision(self, tier=None):
         args = ("--tier", tier) if tier else ()
@@ -309,7 +337,7 @@ test "$(grep -c '"tenant":"acme"' "$TENANT_WATCH_DIR/acme.json")" = 3
         self.assertIn("Docker is unavailable", result.stderr)
 
     def test_check_json_shape(self):
-        keys = ["ready", "registered_tenants", "tenant_watch_running", "reason"]
+        keys = ["ready", "registered_tenants", "tenant_watch_running", "reason", "platform_tenants"]
         # No tenants.
         self.watch_mode("missing")
         result = self.tenant_run("check", "--json")
@@ -319,6 +347,7 @@ test "$(grep -c '"tenant":"acme"' "$TENANT_WATCH_DIR/acme.json")" = 3
         self.assertEqual(document, {
             "ready": True, "registered_tenants": 0, "tenant_watch_running": False,
             "reason": "no registered tenants; tenant watch not required",
+            "platform_tenants": 0,
         })
         self.provision()
         # Tenant, watch missing: JSON on stdout, exit 1, nothing on stderr.
@@ -338,7 +367,119 @@ test "$(grep -c '"tenant":"acme"' "$TENANT_WATCH_DIR/acme.json")" = 3
         self.assertEqual(json.loads(result.stdout), {
             "ready": True, "registered_tenants": 1, "tenant_watch_running": True,
             "reason": "tenant watch running, 1 registered tenant(s)",
+            "platform_tenants": 0,
         })
+
+    # ---- tenant.sh check: platform (runner) tree registry and watch mount ----
+
+    def test_check_platform_unset_ignores_a_platform_tree_and_inspects_once(self):
+        # A platform registry on disk is not looked at while TENANT_PLATFORM_DIR is unset.
+        self.platform_tree("runner")
+        self.provision()
+        self.watch_mode("running")
+        self.shell(': > "$TENANT_WATCH_TEST_WORK/docker.log"')
+        result = self.tenant_run("check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Host: READY (tenant watch running, 1 registered tenant(s))\n")
+        self.assertEqual(self.shell('cat "$TENANT_WATCH_TEST_WORK/docker.log"').splitlines(),
+                         ["inspect -f {{.State.Running}} rpg-tenant-watch"])
+
+    def test_check_platform_tenants_with_the_mount_is_ready(self):
+        root = self.platform_tree("runner1", "runner2")
+        self.watch_mode("running")
+        self.watch_mounts((self.work + "/other", "/watch"), (root + "/tenant/watch", "/watch-platform"))
+        result = self.tenant_run("check", env="export TENANT_PLATFORM_DIR=" + shlex.quote(root) + ";")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "Host: READY (tenant watch running, 0 registered tenant(s), 2 platform tenant(s) watched)\n")
+        self.assertEqual(result.stderr, "")
+
+    def test_check_platform_dir_from_deploy_env_file(self):
+        # No environment variable: the deploy .env supplies it (quoted value, last line wins).
+        root = self.platform_tree("runner")
+        self.shell("printf 'TENANT_PLATFORM_DIR=/nowhere\\nTENANT_PLATFORM_DIR=\"%s\"\\n' " + shlex.quote(root)
+                   + ' > "$TENANT_DEPLOY_ENV_FILE"')
+        self.watch_mode("running")
+        self.watch_mounts((root + "/tenant/watch", "/watch-platform"))
+        result = self.tenant_run("check", "--json")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(result.stdout)
+        self.assertEqual(document["platform_tenants"], 1)
+        self.assertIs(document["ready"], True)
+        # Without the mount the same .env makes the host NOT READY.
+        self.watch_mounts()
+        self.assertEqual(self.tenant_run("check").returncode, 1)
+
+    def test_check_platform_tenants_without_the_mount_is_not_ready(self):
+        root = self.platform_tree("runner")
+        self.watch_mode("running")
+        env = "export TENANT_PLATFORM_DIR=" + shlex.quote(root) + ";"
+        wrong = (
+            [],  # no mounts at all
+            [(root + "/tenant/watch", "/watch")],  # right source, wrong destination
+            [(self.work + "/elsewhere", "/watch-platform")],  # right destination, wrong source
+        )
+        for mounts in wrong:
+            with self.subTest(mounts=mounts):
+                self.watch_mounts(*mounts)
+                result = self.tenant_run("check", env=env)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertTrue(result.stderr.startswith("Host: NOT READY: tenant watch is running but does not mount "), result.stderr)
+                self.assertIn(root + "/tenant/watch at /watch-platform", result.stderr)
+                self.assertIn("set TENANT_PLATFORM_DIR=" + root + " in the deploy .env", result.stderr)
+                self.assertIn(self.START_COMMAND, result.stderr)
+        result = self.tenant_run("check", "--json", env=env)
+        self.assertEqual(result.returncode, 1)
+        document = json.loads(result.stdout)
+        self.assertEqual((document["ready"], document["tenant_watch_running"], document["platform_tenants"]), (False, True, 1))
+        self.assertIn("/watch-platform", document["reason"])
+
+    def test_check_platform_tenants_with_watch_not_running_is_not_ready(self):
+        # Platform tenants alone make the host need a watch, even with an empty own registry.
+        root = self.platform_tree("runner")
+        env = "export TENANT_PLATFORM_DIR=" + shlex.quote(root) + ";"
+        for mode in ("missing", "stopped"):
+            with self.subTest(mode=mode):
+                self.watch_mode(mode)
+                result = self.tenant_run("check", env=env)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(result.stderr, self.NOT_READY_LINE.format(n=1))
+
+    def test_check_platform_registry_unreadable_is_not_ready_never_zero(self):
+        root = self.platform_tree(registry_as_directory=True)
+        self.watch_mode("running")
+        env = "export TENANT_PLATFORM_DIR=" + shlex.quote(root) + ";"
+        result = self.tenant_run("check", env=env)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Host: NOT READY: platform tenant registry " + root + "/tenant/state/tenants.tsv exists but cannot be read", result.stderr)
+        result = self.tenant_run("check", "--json", env=env)
+        self.assertEqual(result.returncode, 1)
+        document = json.loads(result.stdout)
+        self.assertIs(document["ready"], False)
+        self.assertEqual(document["platform_tenants"], 0)
+        self.assertIn("cannot be read", document["reason"])
+
+    def test_check_platform_dir_without_registry_changes_nothing(self):
+        # Set, but no registry there: the operator tree alone decides, as today.
+        self.watch_mode("running")
+        env = "export TENANT_PLATFORM_DIR=" + shlex.quote(self.work + "/no-such-tree") + ";"
+        result = self.tenant_run("check", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Host: READY (no registered tenants; tenant watch not required)\n")
+
+    def test_check_platform_own_registry_is_not_counted_twice(self):
+        # TENANT_PLATFORM_DIR points at the tree's own registry: one tree, counted once.
+        root = self.work + "/platform"
+        env = ("export TENANT_STATE_DIR=" + shlex.quote(root + "/tenant/state")
+               + " TENANT_PLATFORM_DIR=" + shlex.quote(root) + ";")
+        self.shell(env + " bash " + shlex.quote(self.deploy + "/tenant/tenant.sh") + " provision acme --no-tls --apply")
+        self.watch_mode("running")
+        result = self.tenant_run("check", "--json", env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = json.loads(result.stdout)
+        self.assertEqual(document["registered_tenants"], 1)
+        self.assertEqual(document["platform_tenants"], 0)
 
     def test_check_inspects_the_prefixed_container_and_is_read_only(self):
         self.provision()
