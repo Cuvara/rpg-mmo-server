@@ -1,0 +1,5 @@
+started_utc=2026-12-24T20:27:42Z
+ended_utc=2026-12-24T20:30:29Z
+load_stdout=Loaded image ID: sha256:eb10a707f6bf75b1a34c63bcdc8f78dd0702927ef5b367d8c3539bf8249fc7b4
+loaded_id=sha256:eb10a707f6bf75b1a34c63bcdc8f78dd0702927ef5b367d8c3539bf8249fc7b4 revision=763e2c1570eaf72fa09b071926dd7a23c5882339
+/dev/root       6.8G  4.4G  2.4G  65% /

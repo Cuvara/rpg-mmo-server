@@ -1,0 +1,68 @@
+Tenant: g6nl-02
+Environment: tenant-g6nl-02
+Compose project: rpg-t-g6nl-02
+Name prefix: rpgt-g6nl-02
+Deploy directory: /opt/rpg-mmo-tenants/g6nl-02
+Slot: 1
+Ports: gateway:20100 gateway-metrics:20101 gameserver:20102 gameserver-metrics:20103 postgres:20104 postgres-game:20105 redis:20106 nakama-grpc:20107 nakama-http:20108 nakama-console:20109 nakama-metrics:20110 grafana:20111 prometheus:20112 otlp-grpc:20113 otlp-http:20114 loki:20115 minio:20116 minio-console:20117
+Env file: /home/ubuntu/g6-nakama-login-r2-20261225/state/env/g6nl-02.env
+Registry row: tenant-g6nl-02	/opt/rpg-mmo-tenants/g6nl-02	rpg-t-g6nl-02	rpgt-g6nl-02	20100,20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117
+Tier: starter
+DB connection budget: 1 x 8 + 4 reserved = 12 <= 20 (gamestate role)
+TLS: on (per-tenant self-signed, /home/ubuntu/g6-nakama-login-r2-20261225/state/tls/g6nl-02)
+Sealed: require
+Public endpoint: run tenant.sh endpoint g6nl-02 --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+ANALYTICS_PLAYER_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+JOIN_TOKEN_SECRET=<random>
+JWT_SECRET=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_HTTP_KEY=<random>
+NAKAMA_SERVER_KEY=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M STATUS_PAGE_CPU_LIMIT=0.5 STATUS_PAGE_MEM_LIMIT=384M TENANT_SCRAPE_CPU_LIMIT=0.5 TENANT_SCRAPE_MEM_LIMIT=256M
+isolation preflight: environment='tenant-g6nl-02'
+    deploy dir      : /opt/rpg-mmo-tenants/g6nl-02
+    compose project : rpg-t-g6nl-02
+    name prefix     : rpgt-g6nl-02
+::warning::environment 'tenant-g6nl-02' has no row in /home/ubuntu/g6-nakama-login-r2-20261225/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/g6nl-02/deploy/.env — first deploy into this directory
+    port 20100 (gateway): free
+    port 20101 (gateway-metrics): free
+    port 20102 (gameserver): free
+    port 20103 (gameserver-metrics): free
+    port 20104 (postgres): free
+    port 20105 (postgres-game): free
+    port 20106 (redis): free
+    port 20107 (nakama-grpc): free
+    port 20108 (nakama-http): free
+    port 20109 (nakama-console): free
+    port 20110 (nakama-metrics): free
+    port 20111 (grafana): free
+    port 20112 (prometheus): free
+    port 20113 (otlp-grpc): free
+    port 20114 (otlp-http): free
+    port 20115 (loki): free
+    port 20116 (minio): free
+    port 20117 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+TLS certificate: /home/ubuntu/g6-nakama-login-r2-20261225/state/tls/g6nl-02/tls.crt
+Certificate SHA-256 fingerprint: 54:74:1D:9A:68:59:B7:14:F2:28:5C:3C:1F:14:14:1F:7C:04:29:7E:6C:E4:72:8E:AE:8B:F0:D9:B4:BA:3E:CF
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+export TENANT_ID=g6nl-02
+export TENANT_RUNTIME_SECRETS_DIR=/dev/shm/rpg-mmo-tenants/g6nl-02/secrets
+docker compose -p rpg-t-g6nl-02 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/compose.logs.yml -f /home/ubuntu/g6-nakama-login-r2-20261225/deploy/tenant/compose.runtime-secrets.yml --env-file ../state/env/g6nl-02.env --profile realtime up -d
+Watch: tenant is watched once started.

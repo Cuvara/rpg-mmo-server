@@ -1,0 +1,1 @@
+registry rows=1 (live copy plus reserved placeholders)

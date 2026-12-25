@@ -40,6 +40,18 @@
     <Using Include="GameServer.Observability" />
   </ItemGroup>
 
+  <!-- The test-only customer command hook is linked into the TEST assembly, so the tests exercise it
+       while the GameServer assembly they reference (default build) does not contain it
+       (CustomerCommandTestHookTests.GameServerAssembly_DoesNotContainTheTestHook is the guard). -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);CUSTOMER_COMMAND_TEST_HOOK</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\GameServer\Commands\TestHook\IntegrationTestCommandHooks.cs"
+             Link="Commands\TestHook\IntegrationTestCommandHooks.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Shared.GameLogic\Shared.GameLogic.csproj" />
     <ProjectReference Include="..\GameServer\GameServer.csproj" />

@@ -3724,6 +3724,28 @@ command.
 warning are ADR-36 proposals, none measured. Metrics carry no opcode label: see
 `docs/METRICS.md`, `gameserver_commands_customer_*`.
 
+## Test-only customer command hook (2026-12-25, plan s15 cmd-roundtrip)
+
+ADR-36 dispatch had a test that proved only the unregistered-opcode path. `Commands/TestHook/IntegrationTestCommandHooks.cs`
+is a registered `ICustomerCommandHooks` for tests: opcode 1500 (`EchoCounter`) counts per session in
+`SessionState[0..4]` (little-endian int32), answers the new counter followed by the request payload and pushes opcode 2500
+with the payload reversed; opcode 1501 (`Refuse`) writes 0xFF into `SessionState[0]` and answers
+`Fail("integration_refused")`, which the engine must discard, so the next 1500 continues the count. Both use rate class 0
+(burst 10, refill 300 per minute, the engine ceiling, so the boot table clamps nothing).
+
+**It cannot reach production.** The file is compiled only when the MSBuild property `CustomerCommandTestHook` is `true`;
+`GameServer.csproj` then defines `CUSTOMER_COMMAND_TEST_HOOK`, otherwise it removes the file from the compile. Two targets
+(`RefuseCustomerCommandTestHookPublishEarly`, `RefuseCustomerCommandTestHookPublish`) fail with error `GSCMD001` when the
+property is set during a publish, so no NativeAOT or Docker image can contain it. In `Program.cs` the activation
+(`GAMESERVER_TEST_CUSTOMER_COMMANDS`, `1` or `0`/unset, anything else exits 2) sits entirely inside `#if CUSTOMER_COMMAND_TEST_HOOK`,
+so the variable name does not exist in a normal binary. The variable is not passed through any manifest.
+
+**How it is tested.** `GameServer.Tests` links the source file (`Compile Include` with `Link`) and defines the constant for
+the test project only, so the harness tests in `GameServer.Tests/Commands/CustomerCommandTestHookTests.cs` run it through a
+live socket while the referenced `GameServer` assembly stays a default build. A guard test in the same file asserts that
+assembly has no `GameServer.Commands.TestHook` type. The end-to-end test in `backend/integration_test` starts a server built
+with `-p:CustomerCommandTestHook=true` and `GAMESERVER_TEST_CUSTOMER_COMMANDS=1`.
+
 ## Custom content fields at boot (2026-12-23, ADR-36 decision 4)
 
 A customer may declare typed extra fields on items, abilities, stats and statuses. The

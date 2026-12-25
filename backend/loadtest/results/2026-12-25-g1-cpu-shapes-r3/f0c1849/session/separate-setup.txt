@@ -1,0 +1,3 @@
+server.env mode=600 lines=20; gen.env mode=600 lines=2; values not recorded
+id=sha256:eb10a707f6bf75b1a34c63bcdc8f78dd0702927ef5b367d8c3539bf8249fc7b4 revision=763e2c1570eaf72fa09b071926dd7a23c5882339 repodigests=["g1cs3/gameserver@sha256:eb10a707f6bf75b1a34c63bcdc8f78dd0702927ef5b367d8c3539bf8249fc7b4"] created=2026-12-24T18:44:35.647825106Z
+facts-done

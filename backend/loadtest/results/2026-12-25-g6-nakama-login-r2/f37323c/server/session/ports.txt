@@ -1,0 +1,1 @@
+gateway=20100 gateway_metrics=20101 game=20102 game_metrics=20103 nakama_http=20108 nakama_metrics=20110
