@@ -34,8 +34,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - S17 followups: the tenant runtime root default is per account, `/dev/shm/rpg-mmo-tenants-<uid>`, so another
-  account's leftover root cannot refuse provisioning (an explicit `TENANT_RUNTIME_DIR` is unchanged). Upgrade:
-  redeploy running tenants, then remove the legacy `/dev/shm/rpg-mmo-tenants`.
+  account's leftover root cannot refuse provisioning (an explicit `TENANT_RUNTIME_DIR` is unchanged). A caller-owned
+  legacy `/dev/shm/rpg-mmo-tenants/<id>` is moved by `tenant.sh start <id> --apply` and cleaned by stop, deprovision
+  and purge; deploy, rotate and restore refuse while a container still mounts it. Upgrade steps: `docs/TENANTS.md`.
+  `TENANT_RUNTIME_DEFAULT_PREFIX` is a test seam only.
 - S13 platform gaps: the `rpg-lgtm` healthcheck also requires Prometheus readiness (`/-/ready`) next to the Grafana
   health check; `docs/RUNBOOK-CLOUD-VM.md` documents the unhealthy-lgtm restart step (`tests/test_monitoring_config.py`).
 - S13 platform gaps: `host/disk-hygiene.sh` keeps the last N images by ID together with the running and rollback
