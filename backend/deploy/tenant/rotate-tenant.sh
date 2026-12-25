@@ -57,6 +57,9 @@ if [[ $APPLY == 0 ]]; then
     printf 'DRY RUN: nothing decrypted or written (re-run with --apply)\n'
     exit 0
 fi
+# Recreating only the listed services must not split a tenant that still
+# mounts the legacy shared runtime root (secrets.sh).
+tenant_runtime_legacy_guard
 
 tenant_secrets_load
 STORE=$(tenant_secrets_path)
@@ -140,8 +143,8 @@ restore_rotation() {
         else
             # Preparation ran in a child to contain tenant_fail; resolve the
             # same runtime path here for Compose and the smoke certificate.
-            if [[ -n $(env_val TLS_DIR) ]]; then TENANT_RUNTIME_TLS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/tls; fi
-            TENANT_RUNTIME_SECRETS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets
+            if [[ -n $(env_val TLS_DIR) ]]; then TENANT_RUNTIME_TLS_DIR=$(tenant_runtime_root)/$TENANT_ID/tls; fi
+            TENANT_RUNTIME_SECRETS_DIR=$(tenant_runtime_root)/$TENANT_ID/secrets
             TENANT_RUNTIME_SECRETS_READY=1
             TENANT_RUNTIME_KEEP=1
         fi
@@ -199,7 +202,7 @@ if [[ $CLASS == tls ]]; then
     done < <(printf '%s\n' "$sans" | tail -n +2 | tr ',' '\n')
     ((${#hosts[@]})) || tenant_fail 'Current TLS certificate has no SANs'
     tenant_runtime_root_validate
-    TEMP_TLS_DIR=$(mktemp -d "${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/.tenant-rotate-new.XXXXXX")
+    TEMP_TLS_DIR=$(mktemp -d "$(tenant_runtime_root)/.tenant-rotate-new.XXXXXX")
     TLS_OUT_DIR=$TEMP_TLS_DIR TLS_OWNER="$(id -u):$(id -g)" TLS_REQUIRE_OWNER=0 TLS_FORCE=0 \
         bash "$DEPLOY_DIR/tls/make-self-signed.sh" "${hosts[@]}" >/dev/null || tenant_fail 'Cannot generate replacement TLS pair'
     tenant_tls_key_encrypt "$TEMP_TLS_DIR/tls.key" "$TEMP_TLS_DIR/tls.key.age"
@@ -249,7 +252,7 @@ if ((${#SERVICES[@]})); then
     crun up -d --no-deps --force-recreate "${SERVICES[@]}" || abort_rotation 'compose recreation failed'
     verify_rotation || abort_rotation 'health or smoke verification failed'
     TENANT_RUNTIME_KEEP=1
-elif [[ -d ${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets ]]; then
+elif [[ -d $(tenant_runtime_root)/$TENANT_ID/secrets ]]; then
     # Inactive monitoring/storage credentials still have runtime files when a
     # tenant is up, even though this class has no live consumers to restart.
     RUNTIME_TOUCHED=1

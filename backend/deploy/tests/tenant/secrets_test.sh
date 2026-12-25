@@ -31,8 +31,14 @@ cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 set -eu
 case ${1:-} in
-    volume|ps) exit 0 ;;
-    inspect) echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]' ;;
+    volume) exit 0 ;;
+    # SECRETS_FX_MOUNT: one project container bind-mounts that path (the legacy
+    # runtime root cases). Only the runtime mount probes ask for .ID and .Source.
+    ps) [[ -z ${SECRETS_FX_MOUNT:-} || " $* " != *'{{.ID}}'* ]] || echo fixture-mounted
+        exit 0 ;;
+    inspect)
+        if [[ -n ${SECRETS_FX_MOUNT:-} && " $* " == *'.Source'* ]]; then printf '%s\n' "$SECRETS_FX_MOUNT"; exit 0; fi
+        echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]' ;;
     compose)
         [[ ! -v JWT_SECRET && ! -v REDIS_PASSWORD && ! -v POSTGRES_PASSWORD ]] || exit 70
         case " $* " in
@@ -651,6 +657,107 @@ runtime_lifecycle_container_owned() {
     expect_exit 0 bash "$TENANT" deprovision sample --apply && [[ ! -e $TENANT_RUNTIME_DIR/sample ]]
 }
 
+# --- Per-account default runtime root (TENANT_RUNTIME_DIR unset) ---
+# These cases set TENANT_RUNTIME_DIR empty, which every script treats as unset,
+# and move the default prefix from /dev/shm into the case directory.
+default_runtime_env() {
+    export TENANT_RUNTIME_DIR='' TENANT_RUNTIME_DEFAULT_PREFIX=$WORK/case-$cases/shm/rpg-mmo-tenants
+    mkdir -p "${TENANT_RUNTIME_DEFAULT_PREFIX%/*}" || return 1
+    DEFAULT_ROOT=$TENANT_RUNTIME_DEFAULT_PREFIX-$(id -u)
+}
+runtime_default_root_per_account() {
+    default_runtime_env || return 1
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    [[ $(library tenant_runtime_root) == "$DEFAULT_ROOT" &&
+       $(SECRETS_FX_UID=4242 library tenant_runtime_root) == "$TENANT_RUNTIME_DEFAULT_PREFIX-4242" &&
+       $(TENANT_RUNTIME_DIR=/explicit/root library tenant_runtime_root) == /explicit/root &&
+       $(TENANT_RUNTIME_DEFAULT_PREFIX='' library tenant_runtime_root) == "/dev/shm/rpg-mmo-tenants-$(id -u)" ]] || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    [[ -s $DEFAULT_ROOT/sample/secrets/JWT_SECRET && -s $DEFAULT_ROOT/sample/tls/tls.key &&
+       $(stat -c %a "$DEFAULT_ROOT") == 700 && ! -e $TENANT_RUNTIME_DEFAULT_PREFIX ]] || return 1
+    expect_exit 0 bash "$TENANT" stop sample --apply && [[ ! -e $DEFAULT_ROOT/sample ]]
+}
+# The incident of 2026-12-25: another account created the shared root first.
+legacy_foreign_root_does_not_block_default() {
+    local legacy
+    default_runtime_env || return 1
+    legacy=$TENANT_RUNTIME_DEFAULT_PREFIX
+    mkdir -m 700 "$legacy" && mkdir "$legacy/sample" || return 1
+    export SECRETS_FX_FOREIGN_PATH=$legacy
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    ! grep -Fq 'not owned by the effective user' "$WORK/stderr" || return 1
+    [[ -s $DEFAULT_ROOT/sample/secrets/JWT_SECRET && -d $legacy/sample ]] || return 1
+    # Another account's legacy root is never ours to clean.
+    expect_exit 0 bash "$TENANT" stop sample --apply || return 1
+    [[ ! -e $DEFAULT_ROOT/sample && -d $legacy/sample ]] || return 1
+    # Control: the same root named explicitly still refuses, before any write.
+    TENANT_RUNTIME_DIR=$legacy expect_exit 1 bash "$TENANT" start sample --apply || return 1
+    grep -Fq "TENANT_RUNTIME_DIR contains a path not owned by the effective user: $legacy" "$WORK/stderr" &&
+        grep -Fq 'TENANT_RUNTIME_DIR is set explicitly. Unset it to use the per-account default' "$WORK/stderr" &&
+        [[ -z $(find "$legacy" -mindepth 2 -print -quit) ]]
+}
+explicit_foreign_root_refuses_with_hint() {
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    SECRETS_FX_FOREIGN_RUNTIME=1 expect_exit 1 bash "$TENANT" start sample --apply || return 1
+    grep -Fq "belongs to another account (uid $(( $(id -u) + 1 ))); this command runs as uid $(id -u)" "$WORK/stderr" &&
+        grep -Fq "Unset it to use the per-account default /dev/shm/rpg-mmo-tenants-$(id -u)," "$WORK/stderr" || return 1
+    [[ ! -e $TENANT_RUNTIME_DIR/sample ]]
+}
+default_root_foreign_owner_refuses() {
+    default_runtime_env || return 1
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    mkdir -p "$DEFAULT_ROOT" && chmod 700 "$DEFAULT_ROOT" || return 1
+    SECRETS_FX_FOREIGN_PATH=$DEFAULT_ROOT expect_exit 1 bash "$TENANT" start sample --apply || return 1
+    grep -Fq 'belongs to another account' "$WORK/stderr" && grep -Fq 'This is the per-account default' "$WORK/stderr" &&
+        [[ ! -e $DEFAULT_ROOT/sample ]]
+}
+# A tenant started before the per-account default: its files sit in the legacy
+# shared root, which this account owns.
+legacy_start() {
+    TENANT_RUNTIME_DIR=$TENANT_RUNTIME_DEFAULT_PREFIX expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    [[ -s $TENANT_RUNTIME_DEFAULT_PREFIX/sample/secrets/JWT_SECRET && -s $TENANT_RUNTIME_DEFAULT_PREFIX/sample/tls/tls.key ]]
+}
+legacy_root_moves_on_start() {
+    local legacy
+    default_runtime_env || return 1
+    legacy=$TENANT_RUNTIME_DEFAULT_PREFIX
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    legacy_start || return 1
+    mkdir "$legacy/other" && printf 'another tenant\n' > "$legacy/other/keep" || return 1
+    # Partial recreations refuse while a container still mounts the legacy subtree.
+    SECRETS_FX_MOUNT=$legacy/sample/secrets expect_exit 1 library tenant_runtime_legacy_guard || return 1
+    grep -Fq "sample still runs on the legacy shared runtime root: its containers mount $legacy/sample" "$WORK/stderr" &&
+        grep -Fq "tenant.sh start sample --apply recreates every container on the per-account root $DEFAULT_ROOT" "$WORK/stderr" &&
+        grep -Fq "set TENANT_RUNTIME_DIR=$legacy" "$WORK/stderr" && [[ -s $legacy/sample/secrets/JWT_SECRET ]] || return 1
+    # A start whose containers still mount it keeps it and says so.
+    SECRETS_FX_MOUNT=$legacy/sample/tls expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    grep -Fq 'WARNING: the legacy runtime directory of sample was kept' "$WORK/stderr" &&
+        [[ -s $legacy/sample/secrets/JWT_SECRET && -s $DEFAULT_ROOT/sample/secrets/JWT_SECRET ]] || return 1
+    # Once unmounted, start removes it; other entries of the root stay.
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    grep -Fxq "Removed legacy runtime directory $legacy/sample; tenant runtime files now live under $DEFAULT_ROOT" "$WORK/stdout" &&
+        [[ ! -e $legacy/sample && -f $legacy/other/keep && -s $DEFAULT_ROOT/sample/secrets/JWT_SECRET ]] || return 1
+    # The guard passes once nothing is left in the legacy root for this tenant.
+    library tenant_runtime_legacy_guard > /dev/null
+}
+legacy_root_removed_on_stop_and_deprovision() {
+    local legacy
+    default_runtime_env || return 1
+    legacy=$TENANT_RUNTIME_DEFAULT_PREFIX
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    legacy_start || return 1
+    expect_exit 0 bash "$TENANT" stop sample --apply || return 1
+    grep -Fxq "Removed the empty legacy runtime root $legacy" "$WORK/stdout" && [[ ! -e $legacy ]] || return 1
+    legacy_start || return 1
+    # Deprovision refuses before retiring anything while the subtree is mounted.
+    SECRETS_FX_MOUNT=$legacy/sample expect_exit 1 bash "$TENANT" deprovision sample --apply || return 1
+    grep -Fq 'Cannot remove the legacy tenant runtime directory; nothing retired' "$WORK/stderr" &&
+        [[ -f $TENANT_STATE_DIR/env/sample.env && -s $legacy/sample/secrets/JWT_SECRET ]] || return 1
+    expect_exit 0 bash "$TENANT" deprovision sample --apply || return 1
+    [[ ! -e $legacy && -f $TENANT_STATE_DIR/retired/sample.env ]]
+}
+
 # --- ANALYTICS_PLAYER_KEY (ADR 0004 section 3) ---
 stored_value() { decrypt "$1" | sed -n "s/^$2=//p"; }
 # Rewrite an encrypted store without ANALYTICS_PLAYER_KEY (drop) or with the
@@ -807,5 +914,11 @@ for kind in sticky-tls sticky-secrets foreign-tls foreign-secrets group-writable
 done
 run_case 'stop refuses to unlink runtime files in a sticky TLS directory and keeps them' runtime_unlink_stop_refuses_sticky
 run_case 'start, stop and deprovision remove runtime files owned by the container uid' runtime_lifecycle_container_owned
+run_case 'default runtime root is per account (<prefix>-<uid>); an explicit TENANT_RUNTIME_DIR is used as given' runtime_default_root_per_account
+run_case 'a legacy shared root owned by another account does not block the default; named explicitly it still refuses' legacy_foreign_root_does_not_block_default
+run_case 'an explicit runtime root owned by another uid refuses and names the per-account default' explicit_foreign_root_refuses_with_hint
+run_case 'a per-account default root owned by another uid still refuses' default_root_foreign_owner_refuses
+run_case 'a legacy-root tenant: partial recreations refuse while mounted, start moves it and removes the legacy copy' legacy_root_moves_on_start
+run_case 'a legacy-root tenant: stop removes the legacy copy, deprovision refuses while mounted and removes it otherwise' legacy_root_removed_on_stop_and_deprovision
 if (( failures )); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
 printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"

@@ -56,6 +56,9 @@ require_row
 SERVICES=("${TENANT_GAMESERVER_SERVICES[@]}")
 tenant_secrets_refuse_plain
 if [[ $APPLY == 1 ]]; then
+    # Recreating only the game servers must not split a tenant that still
+    # mounts the legacy shared runtime root (secrets.sh).
+    tenant_runtime_legacy_guard
     tenant_secrets_load
 fi
 

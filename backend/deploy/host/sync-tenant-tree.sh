@@ -36,8 +36,8 @@ die_usage() {
 #   SYNC_TREE_ALLOW_NONROOT=1  allow a non-root run (tests only)
 #   SYNC_TREE_HOLD_FILES       space-separated hold files (default: the two files disk-hygiene reads)
 #   SYNC_TREE_OWNER_HOME       home of --owner when getent cannot tell
-#   TENANT_AGE_CMD, TENANT_AGE_KEYGEN_CMD, TENANT_RUNTIME_DIR, TENANT_RUNTIME_FS_CHECK,
-#   TENANT_SMOKETEST_BIN       same meaning as in backend/deploy/tenant/
+#   TENANT_AGE_CMD, TENANT_AGE_KEYGEN_CMD, TENANT_RUNTIME_DIR, TENANT_RUNTIME_DEFAULT_PREFIX,
+#   TENANT_RUNTIME_FS_CHECK, TENANT_SMOKETEST_BIN   same meaning as in backend/deploy/tenant/
 HOLD_FILES=${SYNC_TREE_HOLD_FILES-/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold}
 
 archive=""
@@ -356,7 +356,11 @@ else
   prereq age-identity missing "$identity $identity_problem; rerun with --create-identity --apply, or as $owner: umask 077; mkdir -p $(dirname -- "$identity") && age-keygen -o $identity"
 fi
 
-runtime_dir=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}
+# The same default as tenant_runtime_root in tenant/secrets.sh (this script
+# cannot source the tree it is laying down): an explicit TENANT_RUNTIME_DIR as
+# given, otherwise per account, <prefix>-<uid of --owner>, because the owner is
+# the account that runs the tenant scripts.
+runtime_dir=${TENANT_RUNTIME_DIR:-${TENANT_RUNTIME_DEFAULT_PREFIX:-/dev/shm/rpg-mmo-tenants}-$owner_uid}
 runtime_problem=""
 fs_probe=""
 if [[ $runtime_dir != /* ]]; then
