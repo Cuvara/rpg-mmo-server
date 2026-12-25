@@ -835,9 +835,11 @@ below 80%. Design:
 **What it does**, in this order, as root:
 
 1. Skips the whole run while a deploy hold is valid (see below).
-2. Removes images created by CD that no container uses, keeping the newest N image IDs
-   per repository and the rollback image (retention rules below), then prunes dangling
-   images.
+2. Builds one keep set (images a container uses, each tenant's current and previous
+   release, the control-plane image in use and its rollback image; see "Image keep rules"
+   below), then removes images created by CD that no container uses, keeping the newest N
+   image IDs per repository and the rollback image (retention rules below), then prunes
+   dangling images without touching the keep set.
 3. Removes old unused images of every other repository (third-party pulls, other stacks'
    images; unused-image rules below), a step that is not an all-images prune.
 4. Prunes the build cache of the default builder: records unused for 72 h, then a cap of
@@ -855,6 +857,8 @@ below 80%. Design:
 8. For each idle self-hosted runner: removes stale entries under `_work/_temp`, stale
    repository workspaces (7 days) and `_diag` files (their own age, 2 days).
 9. Runs `journalctl --vacuum-size=200M`.
+10. Reads the disk once more and reports the disk alert (`disk_alert`, see "Disk alert"
+    below). An `--apply` run that leaves the disk low exits 4.
 
 An `--apply` run takes a single-instance lock first (below), so the timer and a manual run
 never overlap. The steps are best effort: a failed step is counted in `step_failures`, the
@@ -899,6 +903,69 @@ as the unit, and is never an all-images prune (`docker image prune -a` and
 
 This addresses the P6 pilot dry-run item 1.4 (`HostRootFilesystemUsageHigh` on the test VM).
 
+**Image keep rules (tenant and control plane).** Before any image step the script builds one
+keep set. The CD-image step, the unused-image step and the dangling step never remove an
+image ID in it. An ID is in the keep set when:
+
+- any container uses it, in any state (same rule as above);
+- it is the current or the previous release of a tenant. For each `tenant-<id>` row of
+  `<dir>/tenants.tsv` in each `TENANT_STATE_DIRS` directory, the script keeps
+  `GAMESERVER_IMAGE` of `<dir>/env/<id>.env` (the last active `KEY=value` line, read as
+  data, never sourced) and the last 2 distinct images with state `live` in
+  `<dir>/history/<id>.tsv`. A reference (tag or `sha256:` ID) that does not resolve with
+  `docker image inspect` is skipped and counted in `tenant_refs_unresolved`;
+- it belongs to a `CONTROL_PLANE_REPOS` repository and is in use or is the rollback image:
+  per repository, every ID a container uses plus the next older ID by creation time. When no
+  ID of the repository is in use, the newest ID is kept.
+
+A missing state directory, registry, env file or history file means nothing to keep. A
+state directory or file that exists but cannot be read, or a malformed tenant id, fails
+closed: no tagged or dangling image is removed in that run. The summary shows
+`tenant_state_failed=1` and `images_step_skipped=1`, and an `--apply` run counts one failed
+step (exit 3). Nothing is guessed.
+
+`CONTROL_PLANE_REPOS` is empty by default: the control-plane image repository comes from
+`HP_CONTROL_PLANE_IMAGE` at run time and is not recorded in this repository. **Set it on any
+host that runs `hp-control-plane`** (the repository part of the image, no tag); otherwise
+the control-plane image gets no rollback protection beyond the in-use rule.
+
+**Dangling step.** The dangling step honours the keep set. When no dangling (untagged) ID is
+in use or in the keep set, it runs the bulk `docker image prune -f --filter until=<age>`
+(`dangling_mode=bulk`). When one is (a tenant can run an untagged ID), it removes the
+other dangling IDs older than `IMAGE_AGE_DAYS` one by one with `docker image rm <id>`,
+never forced (`dangling_mode=per-id`). `dangling_mode=skipped` means the image steps did not
+run; `none` means the step did not run at all (deploy hold). A refused per-ID removal is
+counted in `dangling_rm_failed` but is not a failed step: it does not raise `step_failures`
+and does not change the exit code.
+
+**Disk alert.** After the cleanup the run reads `df` of `DF_PATH` and reports the disk
+alert. The disk is low when free space is below `ALERT_MIN_FREE` (default `5G`), or the
+used percent is above `ALERT_MAX_USE_PCT` (default `90`); a threshold of `0` turns that
+check off. The summary ends with `disk_alert=ok|low|unknown` and
+`disk_alert_reason=none|free|pct|both|unknown` (`unknown`: a value that a check needs
+could not be read; a low result wins over unknown). A dry run reads the disk before the run
+(nothing was deleted), so it shows the current state and never exits 4. An `--apply` run that
+leaves the disk low prints `disk-hygiene: disk is low after cleanup (...)` to stderr and
+exits 4, which fails the unit. `rpg-disk-hygiene.service` has
+`OnFailure=rpg-notify-failure@%n.service`, so a failed run (any non-zero exit, 4 included)
+raises the `OpsUnitFailed` alert through `monitoring/notify.sh`. The installer puts
+`systemd/rpg-notify-failure@.service` on the host only when it is absent and never overwrites
+an installed copy.
+
+**Optional textfile metrics.** With `DISK_HYGIENE_TEXTFILE` set (an absolute path ending in
+`.prom`), an `--apply` run writes these gauges through a temp file in the same directory and
+a rename, so the collector never reads a partial file: `rpg_disk_hygiene_last_run_timestamp_seconds`,
+`rpg_disk_hygiene_avail_bytes`, `rpg_disk_hygiene_alert` (1 when `disk_alert=low`),
+`rpg_disk_hygiene_step_failures` and `rpg_disk_hygiene_est_free_bytes`. An unknown value is
+left out; a write failure is a warning, never fatal. To have Prometheus read them, point the
+path into the directory that node-exporter's textfile collector reads
+(`--collector.textfile.directory`). In `docker-compose.yml` that directory is `/textfile`
+inside the `rpg-node-exporter` container, mounted read-only from a named volume that
+`tenant-watch` writes. A host path is not in it by default: mount a host directory there
+(a compose change, human-gated) and set `DISK_HYGIENE_TEXTFILE` to a `.prom` file in that
+host directory. The metrics are optional: the failure notifier and the `df` alerts work
+without them.
+
 **What it never does:**
 
 - It never removes or prunes a volume, never removes a buildx builder (no `buildx rm`) or a
@@ -924,9 +991,10 @@ once at 20:30) with `RandomizedDelaySec=15m`, so a run starts between 08:30 and 
 and between 20:30 and 20:45 UTC, away from
 `rpg-offsite-backup` (03:20 UTC) and the tenant backups (04:45 UTC). `Persistent=true`:
 a run missed while the VM was off starts at boot. The service is `Type=oneshot` with
-`Nice=10` and idle I/O priority. It has no `OnFailure=`: `rpg-notify-failure@` is not
-installed on this VM, so the disk alerts (`HostRootFilesystemUsageHigh` at 80%,
-`HostRootFilesystemUsageCritical` at 90%) are the safety net.
+`Nice=10` and idle I/O priority. It has `OnFailure=rpg-notify-failure@%n.service`: a
+non-zero exit (a failed step, or exit 4 for a low disk) raises `OpsUnitFailed` once the
+notifier unit is installed. Until it is, the disk alerts (`HostRootFilesystemUsageHigh` at
+80%, `HostRootFilesystemUsageCritical` at 90%) are the safety net.
 
 **Configuration.** `/etc/rpg-mmo/disk-hygiene.env` (root, 0644, no secrets), read through
 `EnvironmentFile`. Every key is optional; the shipped file is `host/disk-hygiene.env.example`
@@ -940,9 +1008,15 @@ with all lines commented. `DISK_HYGIENE_` keys:
 | `IMAGE_AGE_DAYS` | `1` | Candidate images must be older than this (default was `2` until 2026-12-24) |
 | `IMAGE_KEEP` | `3` | Newest candidate IDs kept per repository (the rollback image of a used ID is kept on top) |
 | `IMAGE_REPOS` | `rpg-mmo/gameserver-dotnet rpg-mmo/gateway` | Repositories whose CD images may be removed |
-| `UNUSED_IMAGE_AGE_DAYS` | `14` | Unused images of other repositories older than this are removed; `0` disables the step |
+| `UNUSED_IMAGE_AGE_DAYS` | `7` | Unused images of other repositories older than this many days are removed; `0` disables the step |
 | `UNUSED_IMAGE_KEEP` | `1` | Newest unused image IDs kept per repository by that step |
 | `UNUSED_IMAGE_EXCLUDE_REPOS` | empty | Repositories (space separated) that step never touches |
+| `TENANT_STATE_DIRS` | `/opt/rpg-mmo/deploy/tenant/state` | Tenant state directories (space separated, absolute; empty = none) read for each tenant's current and previous release |
+| `CONTROL_PLANE_REPOS` | empty | Control-plane image repositories (space separated, no tag). Must be set on a host that runs `hp-control-plane` |
+| `ALERT_MIN_FREE` | `5G` | Disk is low below this much free space; bytes with optional `K`, `M` or `G` suffix; `0` disables |
+| `ALERT_MAX_USE_PCT` | `90` | Disk is low above this used percent (0-100); `0` disables |
+| `TEXTFILE` | empty | Absolute path ending in `.prom` for node-exporter textfile metrics (`--apply` only); empty = off |
+| `DF_PATH` | `/` | Path whose file system `df` reads for the summary and the alert |
 | `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd gets cache, buildx builder and dangling prune only |
 | `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
 | `WORKSPACE_AGE_DAYS` | `7` | Runner `_work` entries untouched for longer are removed |
@@ -963,9 +1037,14 @@ systemctl list-timers rpg-disk-hygiene.timer
 ```
 
 It copies the script to `/usr/local/sbin/rpg-disk-hygiene` (a copy, not a link into the
-checkout that CD rewrites), the units to `/etc/systemd/system/`, then runs
+checkout that CD rewrites), the read-only probe to `/usr/local/sbin/rpg-disk-hygiene-probe`,
+the units to `/etc/systemd/system/`, then runs
 `systemctl daemon-reload` and `systemctl enable --now rpg-disk-hygiene.timer`. After a CD
-change to the script, run the install command again to update the installed copy.
+change to the script, run the install command again to update the installed copy. The
+installer also copies `systemd/rpg-notify-failure@.service` (the target of the unit's
+`OnFailure=`) only when it is absent from `/etc/systemd/system/`; it never overwrites an
+installed copy. **Installing or updating on the VM is a human-gated step**: ask the run lead
+for a window; do not run it from a worker session.
 
 The installer also sets two host-level log caps (both idempotent):
 
@@ -1022,6 +1101,13 @@ estimate does not read `0.0G`), or `?` when it could
 not be read (an unknown part is left out of `est_free_total`; an estimate never fails the
 run). Both modes compute them before deleting anything.
 
+The keep set and the alert add the last keys: `images_kept_tenant`, `images_kept_control_plane`
+(IDs the tenant and control-plane rules add), `tenant_refs_unresolved`, `tenant_state_dirs_read`,
+`tenant_state_failed`, `images_kept_by_rule` (IDs an image step skipped because of a rule),
+`dangling_mode` (`none`, `bulk`, `per-id`, `skipped`), `dangling_removed` (in dry run
+`dangling_would_remove`), `dangling_kept`, `dangling_rm_failed`, and finally `disk_alert` and
+`disk_alert_reason`.
+
 **Dry run: how much would it free.** A dry run prints one extra line before the summary:
 
 ```
@@ -1051,8 +1137,9 @@ dry run the counts are `would_` counts (`mode=dry-run`). Exit codes:
 | 1 | The system Docker daemon is unreachable, or a runner unit the run stopped did not restart (wins over 3) |
 | 2 | Usage or configuration error, including no `flock` binary or an unopenable lock file in `--apply` mode (nothing was changed) |
 | 3 | The run finished but at least one step failed (`step_failures` above 0: a Docker prune, an image or workspace removal, a rootless prune or the journal vacuum) |
+| 4 | `--apply` only: every step succeeded, but the disk is still low (`disk_alert=low`). A dry run never exits 4 |
 
-A non-zero code fails `rpg-disk-hygiene.service` (the unit has no `SuccessExitStatus=`), so
+When several apply, the order is 2, 1, 3, 4. A non-zero code fails `rpg-disk-hygiene.service` (the unit has no `SuccessExitStatus=`), so
 `systemctl --failed` and `journalctl -u rpg-disk-hygiene.service` show it. A missing rootless
 socket, runner directory or `journalctl` is skipped, not an error.
 
@@ -1064,6 +1151,72 @@ exits, which includes the final runner restart. If another run holds it, the scr
 the other run is either the timer or a manual run, and it finishes the work. A dry run takes
 no lock. Do not delete the lock file to force a run: the lock lives on the open file, not on
 the path.
+
+**Read-only probe (`rpg-disk-hygiene-probe`).** Source
+`backend/deploy/host/disk-hygiene-probe.sh`, installed as
+`/usr/local/sbin/rpg-disk-hygiene-probe`. It changes nothing, takes no lock, ignores the
+deploy hold and runs no `docker` command, so it is safe at any time. It prints
+`[section]` header lines followed by `key=value` lines:
+
+- `[install]`: whether the service unit, timer unit, script and probe files are present;
+  `timer.*` keys (`LoadState`, `UnitFileState`, `ActiveState`, `LastTriggerUSec`,
+  `NextElapseUSecRealtime`) and `service.*` keys (`Result`, `ExecMainStatus`,
+  `ExecMainExitTimestamp`, `ActiveState`) from `systemctl show`; `script_sha256_vs_source`
+  (`match`, `differ` or `unknown`; set `DISK_HYGIENE_PROBE_SOURCE` to the checkout copy of
+  `disk-hygiene.sh` to compare).
+- `[last_run]`: `last_summary` (the newest `disk-hygiene: mode=` line of the journal),
+  `last_exit_status` and `last_result`.
+- `[df]`: `df_avail_bytes` and `df_use_pct` of `DISK_HYGIENE_PROBE_DF_PATH` (default `/`).
+- `[local]`: for each home, `du -x -B1 --max-depth=3` of `<home>/.local`, biggest first, the
+  top `DISK_HYGIENE_PROBE_TOP` (25) rows per home as
+  `row home=~N size_bytes=... depth=... regenerable=... path=...`.
+
+A value it cannot read prints `unknown`; the exit code is 0, or 2 for a usage error. The
+probe reads **names and sizes only**: `du` reads directory metadata, and the only file data
+it reads is the `sha256` of the installed script. It never opens a file under a home
+directory. Homes print as labels (`~1`, `~2`, in the order probed), never a path or user
+name, and `path=` is relative to `.local`, with control characters replaced by `?`.
+
+The `regenerable` column marks what a row is:
+
+| Value | Meaning | Matches (relative to `.local`) |
+|-------|---------|--------------------------------|
+| `yes` | A cache the tool rebuilds on demand: removing it costs only time | `share/pnpm`, `share/virtualenvs`, `share/pipx`, `share/uv`, `lib/python*/site-packages`, `share/Trash`, `state/*/logs` (and below) |
+| `docker` | A container engine data root: prune it with the engine, never `rm` | `share/containers/storage`, `share/docker` (and below) |
+| `no` | Everything else, including parents such as `share`: unknown content, look before touching | |
+
+The probe only reports. Deleting anything it lists is a separate owner decision.
+
+**Operator procedure.**
+
+1. Run the probe, then a dry run, and read both:
+   ```bash
+   sudo rpg-disk-hygiene-probe
+   sudo rpg-disk-hygiene
+   ```
+2. In the summary line, check `disk_alert`, the `dry run would free about` line,
+   `tenant_state_failed` (must be `0`: otherwise the image steps are skipped, fix the
+   unreadable state first), `tenant_refs_unresolved`, `images_kept_tenant`,
+   `images_kept_control_plane` and `*_would_remove`. A host with `hp-control-plane` must have
+   `images_kept_control_plane` above `0` once `DISK_HYGIENE_CONTROL_PLANE_REPOS` is set.
+3. Only then, in a window the run lead grants and under your own deploy hold, run
+   `sudo rpg-disk-hygiene --apply` (or start the service) and read the summary again.
+   Exit 4 means the cleanup worked but the disk is still low: free space by an owner
+   decision (see below), do not repeat the run.
+
+Installing or updating the script on the VM, and any `--apply` run there, are human-gated
+steps. A worker session must not run them.
+
+**Limitations.**
+
+- `backend/deploy/aws/bootstrap/templates/disk-hygiene.env.example` is a second copy of the
+  env example that lacks the keys added here (`TENANT_STATE_DIRS`, `CONTROL_PLANE_REPOS`,
+  `ALERT_MIN_FREE`, `ALERT_MAX_USE_PCT`, `TEXTFILE`). A host bootstrapped from it runs on the
+  defaults until the file is updated (follow-up).
+- The tests (`tests/test_disk_hygiene.py`, `tests/test_disk_hygiene_install.py`) are
+  Linux-only: they run the shell scripts. On Windows run them in WSL.
+- The probe lists sizes; it does not free anything, and `.local` is not part of the timer's
+  cleanup.
 
 **If the disk alert fires.** Run the timer by hand (above) first. If `use_after` is still
 over 80%, find what grew (`docker system df`, `sudo du -xh --max-depth=1 /var /home | sort -h`)
