@@ -1,0 +1,17 @@
+# Redacted smoketest summary from `tenant.sh deploy p6dry1225 --image <pinned 85c28ed image> --apply`
+# 2026-12-25T10:21:41Z to 10:21:50Z. SMOKE_SEALED=1 SMOKE_ENCODING=proto. Runner user, runner tree.
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
+PASS  nakama_health              30ms  https://localhost:<nakama-port>/healthcheck
+PASS  device_auth                14ms  device_id=<redacted>
+PASS  gateway_token_rpc           4ms  user_id=<redacted>
+PASS  gateway_auth               14ms  gateway=tcp map=map_01 server=:<game-udp-port> (kcp)
+PASS  gameserver_join          1.118s  snapshots=15 (keyframes=1 deltas=14) sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              4ms  user=<redacted> username=<redacted> devices=1
+PASS  nakama_profile              2ms  player/profile level=1 display_name=<redacted>
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified
+SMOKE=PASS
+APPLIED: gameserver-dotnet live on rpg-mmo/gameserver-dotnet:<pinned CD SHA 85c28ed...>
+history: from rpg-mmo/gameserver-dotnet:dev to the pinned image, result live, reason "healthy and smoke passed"
+# Note: `server=:<game-udp-port>` is the hostless ServerAddr the gateway returned (finding F2).
