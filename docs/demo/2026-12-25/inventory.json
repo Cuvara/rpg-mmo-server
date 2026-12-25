@@ -2,7 +2,9 @@
   "schema": "cuvara.demo-summary/1",
   "date": "2026-12-25",
   "plan": "s21-mvp-final-inventory",
-  "task": "demo-page-final",
+  "task": "demo-journey-fix",
+  "previous_task": "demo-page-final",
+  "updated_by": "plan s21-mvp-final-inventory, task demo-journey-fix (summary-json): regenerated from the committed game.json and platform.json after the 2026-12-25 s13 tenant drill re-grade",
   "state_vocabulary": {
     "VERIFIED": "Code merged at the ref and a green CI run on a ref whose git tree contains it, or a measurement or drill record in git; PR and merge commit are named in evidence.",
     "PARTIAL": "Part of the feature is proven; the gap field says what is missing.",
@@ -53,18 +55,37 @@
       }
     }
   ],
+  "cited_records": [
+    {
+      "path": "docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md",
+      "kind": "live drill record, sanitized",
+      "date": "2026-12-25",
+      "window_utc": "02:50-02:59",
+      "rows": [
+        "hp-builder",
+        "hp-first-release-backup",
+        "hp-release-runner",
+        "hp-repo-connection",
+        "hp-rollback",
+        "hp-sgl-scan",
+        "hp-stack-lifecycle",
+        "hp-stack-retry",
+        "server-deploy-tenant-release-rollback"
+      ]
+    }
+  ],
   "counts": {
     "per_inventory": {
       "game": {
-        "VERIFIED": 111,
-        "PARTIAL": 19,
+        "VERIFIED": 112,
+        "PARTIAL": 18,
         "OWNER_GATE": 6,
         "MISSING": 2,
         "total": 138
       },
       "platform": {
-        "VERIFIED": 49,
-        "PARTIAL": 10,
+        "VERIFIED": 50,
+        "PARTIAL": 9,
         "OWNER_GATE": 14,
         "MISSING": 0,
         "total": 73
@@ -122,8 +143,8 @@
           "total": 13
         },
         "deploy": {
-          "VERIFIED": 7,
-          "PARTIAL": 2,
+          "VERIFIED": 8,
+          "PARTIAL": 1,
           "OWNER_GATE": 0,
           "MISSING": 0,
           "total": 9
@@ -439,8 +460,8 @@
           "total": 24
         },
         "hosting-platform": {
-          "VERIFIED": 19,
-          "PARTIAL": 7,
+          "VERIFIED": 20,
+          "PARTIAL": 6,
           "OWNER_GATE": 2,
           "MISSING": 0,
           "total": 28
@@ -462,8 +483,8 @@
       }
     },
     "total": {
-      "VERIFIED": 160,
-      "PARTIAL": 29,
+      "VERIFIED": 162,
+      "PARTIAL": 27,
       "OWNER_GATE": 20,
       "MISSING": 2,
       "total": 211
@@ -471,6 +492,13 @@
   },
   "mvp_definition": {
     "statement": "The MVP is a playable, server-authoritative vertical slice: login, enter world, move, combat, persistence and an instanced dungeon, deployable and observable, with the hosting platform able to host it.",
+    "status": {
+      "state": "AWAITING_OWNER_CONFIRMATION",
+      "confirmed_by_owner": false,
+      "written_by": "plan s21-mvp-final-inventory, task demo-page-final",
+      "written_on": "2026-12-25",
+      "text": "This MVP definition was written by plan s21-mvp-final-inventory (task demo-page-final) on 2026-12-25. The owner has not confirmed it yet. The DONE verdict depends on this definition: if the owner changes it, the verdict must be recomputed."
+    },
     "rule": "Verdict is DONE when every required row of every capability below is VERIFIED. VERIFIED means code at the pinned ref plus a green CI run on an identical git tree, or a measurement or drill record in git. It is not a statement about production.",
     "capabilities": [
       {
@@ -728,7 +756,8 @@
       "area": "build",
       "impact": "Distribution: no signed release client exists to hand to players.",
       "reason": "No release build has ever succeeded: the Windows release run failed at the environment gate and the signed Android AAB is not buildable on the current Linux GameCI lane (no keystore input).",
-      "reason_source": "gap"
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
       "rank": 2,
@@ -738,107 +767,107 @@
       "area": "measurements",
       "impact": "Stability evidence: the seven-day window failed rule R2.",
       "reason": "The seven-day claim is not proven: the full 168 h window FAILS rule R2 (zero unplanned restarts) with 5 unplanned in-scope events, so the manual stack has not passed a seven-day burn-in.",
-      "reason_source": "gap"
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
       "rank": 3,
-      "inventory": "game",
-      "id": "server-deploy-tenant-release-rollback",
-      "state": "PARTIAL",
-      "area": "deploy",
-      "impact": "Hosting proof: no release or rollback drill on a hosted tenant.",
-      "reason": "No release or rollback drill on a tenant is committed in this repository; the hosted release path rests on the 2026-12-10 manual-stack drill and on a record that this inventory could not find.",
-      "reason_source": "gap"
-    },
-    {
-      "rank": 4,
       "inventory": "game",
       "id": "server-capacity-ceiling",
       "state": "PARTIAL",
       "area": "measurements",
       "impact": "Capacity: players per game server is unknown, so a launch cannot be sized.",
-      "reason": "The player ceiling per game server is still UNKNOWN by design: the brackets bound a container shape on synthetic load, not the server code, and no combat-heavy or real-client mix has been measured.",
-      "reason_source": "gap"
+      "reason": "The player ceiling per game server is still UNKNOWN by design: the brackets bound a container shape on synthetic load, not the server code, and no combat-heavy or real-client mix has been measured. The docs must keep saying UNKNOWN.",
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 5,
+      "rank": 4,
       "inventory": "platform",
       "id": "hp-builder",
       "state": "PARTIAL",
       "area": "hosting-platform",
       "impact": "Hosting proof: the customer build path never published to a registry live.",
-      "reason": "Publish to a registry was never run live (the BUILDER_TEST_REGISTRY case is NOT_RUN in the s13 report and no registry is configured on the build host); the scanner image is not on the build host; the Python builder suite `server/builder/test/run.sh` is not run by any workflow; builds still run on one shared build host.",
-      "reason_source": "gap"
+      "reason": "Publish to a registry was never run live (no registry credential on the build host; the BUILDER_TEST_REGISTRY case is NOT_RUN in the s13 report); the Python builder suite `server/builder/test/run.sh` is not run by any workflow; builds still run on one shared build host.",
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 6,
+      "rank": 5,
       "inventory": "game",
       "id": "server-gs-dungeon-encounter-checkpoints",
       "state": "MISSING",
       "area": "gameserver",
       "impact": "Dungeon depth: encounter progress is lost on disconnect past the hold or on instance crash.",
-      "reason": "A dungeon encounter has no checkpoint: a player who disconnects past the reconnect hold or a crashed dungeon instance loses encounter progress.",
-      "reason_source": "gap"
+      "reason": "A dungeon encounter has no checkpoint: a player who disconnects past the reconnect hold or a crashed dungeon instance loses encounter progress. The origin-position return works, the encounter checkpoint does not exist.",
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 7,
+      "rank": 6,
       "inventory": "game",
       "id": "server-readiness-gates",
       "state": "PARTIAL",
       "area": "measurements",
       "impact": "Launch gates: G4, G5 and G6 lack the readings they name.",
       "reason": "Gates are provisional. G4 has no device frame-time reading for connected gameplay; G5 for the Unity client is NOT DECIDED; G2 covers 25 and 50 players only; G6 still lacks a WAN path, a many-address limiter run and the Unity login path.",
-      "reason_source": "gap"
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 8,
+      "rank": 7,
       "inventory": "platform",
       "id": "ops-ci-runners",
       "state": "OWNER_GATE",
       "area": "ops",
       "impact": "CI capacity: billing and a disabled runner block jobs on GitHub-hosted runners.",
       "reason": "One runner serves hosting-platform; jobs on GitHub-hosted runners are blocked by billing; runs serialize on the single runner.",
-      "reason_source": "gap"
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 9,
+      "rank": 8,
       "inventory": "game",
       "id": "client-cloud-test-build",
       "state": "PARTIAL",
       "area": "build",
       "impact": "Playable build: the baked cloud-test CI build has not run against the shared stack.",
-      "reason": "Both recorded builds used toolkit v7.1.2 and are unbaked: they reach a stack only through runtime flags.",
-      "reason_source": "gap"
+      "reason": "Both recorded builds used toolkit v7.1.2 and are unbaked: they reach a stack only through runtime flags. A baked cloud-test CI build (toolkit v7.5.0 passes BUILD_BACKEND_PROFILE through build-env, PR #199) has not been run; the boot was against a scratch stack, not the shared long-lived cloud test stack, and exercised no TLS or sealing.",
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 10,
+      "rank": 9,
       "inventory": "platform",
       "id": "hp-metrics",
       "state": "PARTIAL",
       "area": "hosting-platform",
       "impact": "Observability on the platform: the metrics API leg is NOT_RUN against a live tenant.",
-      "reason": "The host read is proven live, but `getStackMetrics` over the control plane HTTP API against a live tenant is NOT_RUN (the record says \"API leg NOT_RUN\").",
-      "reason_source": "gap"
+      "reason": "The host read is proven live, but `getStackMetrics` over the control plane HTTP API against a live tenant is NOT_RUN (the record says \"API leg NOT_RUN\"). Three tenant-metrics runbook triage rows failed in the runbook walk while host Prometheus was down, and the rpg-lgtm healthcheck does not cover the Prometheus process.",
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 11,
+      "rank": 10,
       "inventory": "game",
       "id": "client-webgl-linux-builds",
       "state": "MISSING",
       "area": "client",
       "impact": "Platform reach: no WebGL or Linux build record; WebGL cannot join a KCP/UDP-only server.",
       "reason": "No WebGL or Linux build record. WebGL cannot join a game server at all because gameplay is KCP/UDP only (ADR-32).",
-      "reason_source": "gap"
+      "reason_source": "gap",
+      "reason_shortened": false
     },
     {
-      "rank": 12,
+      "rank": 11,
       "inventory": "platform",
       "id": "hub-billing-live-paddle",
       "state": "OWNER_GATE",
       "area": "StudioHub",
       "impact": "Commercial launch: no live payment path.",
       "reason": "No live Paddle configuration and no live payment run is named anywhere; provider price ids are unset placeholders.",
-      "reason_source": "gap"
+      "reason_source": "gap",
+      "reason_shortened": false
     }
   ],
   "owner_actions": [
@@ -852,6 +881,7 @@
       "unblocks_rows": [
         "client-platform-release-builds"
       ],
+      "platform_gates": [],
       "note": "Unblocks the first signed release build; WebGL and Linux builds are a separate missing row."
     },
     {
@@ -865,17 +895,36 @@
         "ops-ci-runners",
         "hp-sdk-editor"
       ],
-      "note": "Also needed by the editor-tests job of hp-sdk-editor together with G11."
+      "platform_gates": [
+        {
+          "id": "G04",
+          "title": "GitHub Actions billing or spending limit",
+          "relation": "this action"
+        },
+        {
+          "id": "G11",
+          "title": "Unity license secrets for hosting-platform",
+          "relation": "referenced: needed together by hp-sdk-editor"
+        }
+      ],
+      "note": "Also needed by the editor-tests job of hp-sdk-editor together with G11 (Unity license secrets for hosting-platform)."
     },
     {
       "priority": 3,
       "id": "OA03",
       "inventory": "platform",
       "source": "platform.json owner_gates G05",
-      "title": "Self-hosted runner vm-2",
-      "action": "Check why runner vm-2 is disabled (memory guard), then enable it.",
+      "title": "Second self-hosted runner",
+      "action": "Check why the second self-hosted runner is disabled (memory guard), then enable it.",
       "unblocks_rows": [
         "ops-ci-runners"
+      ],
+      "platform_gates": [
+        {
+          "id": "G05",
+          "title": "Second self-hosted runner",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -887,7 +936,8 @@
       "action": "Grant an owner-workstation window with an elevated shell for the temporary per-client firewall rules and approve the temporary UDP rule on the VM security group (section 11 human gates 1-5), after R1-R3 are merged.",
       "unblocks_rows": [
         "server-gate-g5-unity-churn"
-      ]
+      ],
+      "platform_gates": []
     },
     {
       "priority": 5,
@@ -898,6 +948,13 @@
       "action": "Provide the relay account and verified sender domain; set STUDIO_EMAIL_TRANSPORT=smtp and STUDIO_SMTP_*.",
       "unblocks_rows": [
         "hub-signup-reset"
+      ],
+      "platform_gates": [
+        {
+          "id": "G06",
+          "title": "Production SMTP relay and sender domain",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -909,6 +966,13 @@
       "action": "Configure live products and prices, set the price ids and the webhook, run one live payment.",
       "unblocks_rows": [
         "hub-billing-live-paddle"
+      ],
+      "platform_gates": [
+        {
+          "id": "G07",
+          "title": "Live Paddle account, price ids and webhook",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -920,6 +984,13 @@
       "action": "Review terms, privacy policy and DPA in English and Vietnamese; accept a final version.",
       "unblocks_rows": [
         "hub-legal-draft"
+      ],
+      "platform_gates": [
+        {
+          "id": "G08",
+          "title": "Lawyer review of the legal pages",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -933,7 +1004,14 @@
         "hp-repo-connection",
         "hub-repo-installation-proof"
       ],
-      "note": "One owner step unblocks both rows; deploying the s13 control plane to the test host is part of it."
+      "platform_gates": [
+        {
+          "id": "G09",
+          "title": "GitHub App OAuth during installation and the hub proof flag",
+          "relation": "this action"
+        }
+      ],
+      "note": "One owner step unblocks both rows."
     },
     {
       "priority": 9,
@@ -944,6 +1022,13 @@
       "action": "Decide the public control-plane API URL and domain.",
       "unblocks_rows": [
         "s11-publication-api-url"
+      ],
+      "platform_gates": [
+        {
+          "id": "G02",
+          "title": "Public API base URL (open question Q-4)",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -955,6 +1040,13 @@
       "action": "Create a granular npm token with bypass-2FA for the cuvara-pack organization, store it as NPM_TOKEN in hosting-platform, re-run mcp-publish.",
       "unblocks_rows": [
         "s11-publication-mcp-npm"
+      ],
+      "platform_gates": [
+        {
+          "id": "G01",
+          "title": "npm publish token for the MCP package",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -966,6 +1058,13 @@
       "action": "Create the public plugin repository and list the marketplace in the Claude Code and Codex directories.",
       "unblocks_rows": [
         "s11-publication-plugin"
+      ],
+      "platform_gates": [
+        {
+          "id": "G03",
+          "title": "Public plugin repository (O-7) and marketplace listing",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -978,7 +1077,19 @@
       "unblocks_rows": [
         "hp-sdk-editor"
       ],
-      "note": "Needs G04 first so the job can start."
+      "platform_gates": [
+        {
+          "id": "G11",
+          "title": "Unity license secrets for hosting-platform",
+          "relation": "this action"
+        },
+        {
+          "id": "G04",
+          "title": "GitHub Actions billing or spending limit",
+          "relation": "referenced: must be done first so the job can start"
+        }
+      ],
+      "note": "Needs G04 (GitHub Actions billing or spending limit) first so the job can start."
     },
     {
       "priority": 13,
@@ -989,6 +1100,13 @@
       "action": "Add both as repository secrets of Cuvara/StudioHub so the llms.txt drift check runs.",
       "unblocks_rows": [
         "s11-llms-txt"
+      ],
+      "platform_gates": [
+        {
+          "id": "G10",
+          "title": "StudioHub secrets APP_ID and APP_PRIVATE_KEY",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -1001,6 +1119,13 @@
       "unblocks_rows": [
         "s11-evals-live",
         "s11-evals-skill"
+      ],
+      "platform_gates": [
+        {
+          "id": "G12",
+          "title": "Agent eval secrets, scratch tenant and model-call budget (Q-11)",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -1012,6 +1137,13 @@
       "action": "Register the agent token prefix as a secret scanning pattern.",
       "unblocks_rows": [
         "s11-secret-scanning"
+      ],
+      "platform_gates": [
+        {
+          "id": "G13",
+          "title": "GitHub secret-scanning pattern cuvara_agt_",
+          "relation": "this action"
+        }
       ]
     },
     {
@@ -1026,6 +1158,7 @@
         "dots-support-openupm",
         "uitoolkit-openupm-support"
       ],
+      "platform_gates": [],
       "note": "Three rows, one repeated human gate; the Git URL install route works until it is done."
     },
     {
@@ -1037,12 +1170,14 @@
       "action": "Owner decides whether to re-run the real Figma import on Unity 6000.6 (needs the owner's Figma connection and a lab project); parked by the owner until a design needs it.",
       "unblocks_rows": [
         "uitoolkit-figma-real-import"
-      ]
+      ],
+      "platform_gates": []
     }
   ],
   "mvp_verdict": {
     "verdict": "DONE",
-    "scope": "DONE against mvp_definition at the pinned refs: feature-complete and verified by code, CI and git records. It is not a production-readiness or launch-readiness claim; the caveats below are the open evidence.",
+    "scope": "DONE against mvp_definition at the pinned refs: feature-complete and verified by code, CI and git records. It is not a production-readiness or launch-readiness claim; the caveats below are the open evidence. The mvp_definition was written by plan s21-mvp-final-inventory (task demo-page-final) on 2026-12-25 and is awaiting owner confirmation; the DONE verdict depends on it and must be recomputed if the owner changes the definition.",
+    "definition_status": "AWAITING_OWNER_CONFIRMATION",
     "reasons": [
       {
         "kind": "supports_done",
@@ -1153,7 +1288,7 @@
       },
       {
         "kind": "caveat",
-        "text": "No release or rollback drill on a hosted tenant is recorded, no live first release with the backup fix is recorded, and the builder never published to a registry live. Platform rows are VERIFIED as code plus CI, not as a live deployment.",
+        "text": "One live drill on a fresh test tenant is recorded (docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md): register, connect, build, release and rollback pass, and rows server-deploy-tenant-release-rollback and hp-first-release-backup are VERIFIED. Still open: the builder never published to a registry live (hp-builder) and the metrics API leg is NOT_RUN against a live tenant (hp-metrics). It is one drill on one shared test host, not a production deployment; the other platform rows are VERIFIED as code plus CI, not as a live deployment.",
         "rows": [
           "server-deploy-tenant-release-rollback",
           "hp-first-release-backup",
@@ -1277,8 +1412,11 @@
   "limitations": [
     "Counts and verdict are computed from the committed inventory rows only; no deployed system, CI run or repository was re-read for this summary.",
     "The platform inventory states that no deployed system was read: platform VERIFIED rows are code plus CI, not live deployment.",
-    "Top blocker ranking and owner-action order are editorial judgements; the rows, states and texts are copied from the sources.",
-    "Engineering follow-ups on PARTIAL and MISSING rows carry no owner_action in the sources, so they are in top_blockers and the row gaps, not in owner_actions."
+    "Top blocker ranking and owner-action order are editorial judgements; the rows, states and texts are copied from the sources. Each top blocker reason is the full source text (reason_shortened false).",
+    "Engineering follow-ups on PARTIAL and MISSING rows carry no owner_action in the sources, so they are in top_blockers and the row gaps, not in owner_actions.",
+    "One live drill record is cited (docs/demo/2026-12-25/drills/2026-12-25-s13-tenant-release-rollback.md): a fresh test tenant on one shared test host, one run. It is a record in git; this summary did not query any deployed system, and the drill does not cover publish to a registry or a load or capacity result.",
+    "mvp_definition was written by this plan, not by the owner, and is awaiting owner confirmation; the DONE verdict depends on it.",
+    "Owner actions carry platform_gates so a reader can resolve gate ids such as G04 and G11 to their titles in platform.json owner_gates; actions that come only from game rows map to no platform gate."
   ],
   "checks": {
     "method": "Generated by a script that reads game.json and platform.json, recomputes every count from the rows, and asserts each check below before writing; a failed assertion writes no file. Rerun by recounting the state field of each row.",
@@ -1287,6 +1425,10 @@
         "check": "game: row count matches counts.per_inventory total",
         "result": "PASS",
         "detail": "138 rows"
+      },
+      {
+        "check": "game: counts equal the expected 112 VERIFIED, 18 PARTIAL, 6 OWNER_GATE, 2 MISSING",
+        "result": "PASS"
       },
       {
         "check": "game: per-area counts sum to the inventory counts",
@@ -1300,6 +1442,10 @@
         "check": "platform: row count matches counts.per_inventory total",
         "result": "PASS",
         "detail": "73 rows"
+      },
+      {
+        "check": "platform: counts equal the expected 50 VERIFIED, 9 PARTIAL, 14 OWNER_GATE, 0 MISSING",
+        "result": "PASS"
       },
       {
         "check": "platform: per-area counts sum to the inventory counts",
@@ -1318,7 +1464,7 @@
         "result": "PASS"
       },
       {
-        "check": "total equals game plus platform for every state",
+        "check": "total equals game plus platform for every state, 162 VERIFIED, 27 PARTIAL, 20 OWNER_GATE, 2 MISSING of 211",
         "result": "PASS"
       },
       {
@@ -1330,19 +1476,55 @@
         "result": "PASS"
       },
       {
-        "check": "every OWNER_GATE row is classified exactly once as release_publishing or other",
+        "check": "mvp_definition has 9 capabilities and 35 required rows, unchanged",
         "result": "PASS"
+      },
+      {
+        "check": "mvp_definition.status states: written by this plan, awaiting owner confirmation, DONE verdict depends on it",
+        "result": "PASS"
+      },
+      {
+        "check": "every OWNER_GATE row is classified exactly once as release_publishing or other",
+        "result": "PASS",
+        "detail": "20 rows"
       },
       {
         "check": "every OWNER_GATE row is covered by at least one owner action",
+        "result": "PASS",
+        "detail": "20 rows"
+      },
+      {
+        "check": "every owner action lists the platform gate ids it maps to, with the gate title (empty for game-only actions)",
         "result": "PASS"
       },
       {
-        "check": "top blockers are distinct non-VERIFIED rows",
+        "check": "every platform gate id named in an owner action text resolves through platform_gates",
+        "result": "PASS",
+        "detail": "2 mentions"
+      },
+      {
+        "check": "top blockers are distinct non-VERIFIED rows, server-deploy-tenant-release-rollback removed, ranked 1..11",
+        "result": "PASS"
+      },
+      {
+        "check": "every top blocker reason is the full source text and marked reason_shortened false",
+        "result": "PASS"
+      },
+      {
+        "check": "hp-builder reason is taken from its current gap",
         "result": "PASS"
       },
       {
         "check": "verdict follows the rule: DONE iff every capability is met",
+        "result": "PASS"
+      },
+      {
+        "check": "rows citing the s13 drill record are named and exist",
+        "result": "PASS",
+        "detail": "hp-builder, hp-first-release-backup, hp-release-runner, hp-repo-connection, hp-rollback, hp-sgl-scan, hp-stack-lifecycle, hp-stack-retry, server-deploy-tenant-release-rollback"
+      },
+      {
+        "check": "no runner names vm-1 or vm-2, no IPv4 address, no local path and no secret value in the summary",
         "result": "PASS"
       }
     ],
