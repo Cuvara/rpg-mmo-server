@@ -6,7 +6,10 @@ global:
 scrape_configs:
   - job_name: tenant
     file_sd_configs:
-      - files: ["/watch/*.json"]
+      # /watch is the operator tree, /watch-platform the control plane runner
+      # tree. On a host without TENANT_PLATFORM_DIR both are the same dir;
+      # Prometheus dedupes identical targets, so nothing is scraped twice.
+      - files: ["/watch/*.json", "/watch-platform/*.json"]
         refresh_interval: 15s
     honor_labels: false
     sample_limit: 250

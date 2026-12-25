@@ -56,7 +56,7 @@ the one that is "yours".
 | Tenant TLS by default (#564, PR #575) | Implemented: per-tenant self-signed pair, pinned by clients | Step 3 relies on it. Certificate rotation is manual, no expiry alert |
 | `GAMESERVER_SEALED=require` on a tenant | **Written by `provision` by default** (`--no-sealed` writes `off`, local tests only) | Step 3.4 checks it in the env file |
 | Public endpoint of a tenant (backlog 2.6) | `tenant.sh endpoint` writes `GAMESERVER_PUBLIC_ADDR=<public-host>:<game-udp-port>` and plans (or with `--firewall aws-sg` applies) the three ingress rules. **The control plane runner never calls `endpoint`**: a stack it creates keeps the hostless `:<game-udp-port>` and the gateway hands out `server=:<game-udp-port>`, which a client cannot dial (2026-12-25, F2) | Step 3.4 runs it by hand on the control plane path; step 3.6 checks binds and the rules |
-| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (drilled on the cloud test VM: `drills/2026-12-23-alert-coverage.md`, watch running, `tenant.sh check` READY with 0 registered tenants; the NOT READY path is covered by tests only). **Limitation (2026-12-25, F3):** a control plane stack is registered in the runner tree `tenant/watch`, but the running `tenant-watch` container mounts the operator tree `tenant/watch`; `status` printed `Watch: on` and `rpg_tenant_probe_up{tenant=...}` had no series, so that tenant was unwatched. The runner tree was an older checkout without `tenant.sh check` | Step 3.8 **requires** starting the profile and records `tenant.sh check` plus registration, probe series and rules. The probe series is the pass criterion, never `Watch: on` |
+| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (drilled on the cloud test VM: `drills/2026-12-23-alert-coverage.md`, watch running, `tenant.sh check` READY with 0 registered tenants; the NOT READY path is covered by tests only). **Finding (2026-12-25, F3; fixed in code, host step pending):** a control plane stack is registered in the runner tree `tenant/watch`, but the running `tenant-watch` container mounted only the operator tree `tenant/watch`; `status` printed `Watch: on` and `rpg_tenant_probe_up{tenant=...}` had no series, so that tenant was unwatched. The watch now also mounts the runner tree when `TENANT_PLATFORM_DIR` is set in the operator `.env` | Step 3.8 **requires** starting the profile (recreate it after setting `TENANT_PLATFORM_DIR`) and records `tenant.sh check` plus registration, probe series and rules. The probe series is the pass criterion, never `Watch: on` |
 | Tenant restore (backlog 10.6) | Implemented (`restore-tenant.sh`) and drilled: 2026-12-15 at 12.5 MB onto a second host, then 2026-12-23 at 214.7 MB on the launch host itself (`drills/2026-12-24-tenant-restore-realistic.md`, SMOKE=PASS, 9/9 tables equal, RTO 5 min 5 s, RPO 11 min 50 s) | The launch host's free disk cannot restore a much larger tenant on the same host; a full-size restore needs a host with more disk |
 | StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change), present on `origin/main`. On 2026-12-25 the Hub API image running on the cloud test VM (built 2026-12-23) registered `studio.org.provision` (read only). The 2026-12-15 statement that the VM Hub predates the feature is out of date. No Hub org was created in the dry run (no staff session), so the provision call and the forced password change are still unexercised | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
 | Control plane org and stack (hosting-platform) | `createTenant` (platform tenant record, no owner and no password), `createStack` (runs `provision` then `start`), `stopStack`, `deleteStack` (runs `deprovision`, keeps volumes). Drilled 2026-12-25: stack `running` in 26 s after the budget allowed it. **No tenant delete and no purge route** | Steps 2 to 3 and 7 have a **Control plane path** note. A test org stays after the drill |
@@ -64,7 +64,7 @@ the one that is "yours".
 | Exposed ports (#560, PR #582) | Merged: internal ports bind loopback by default. Drilled 2026-12-25: only TCP gateway, TCP Nakama and UDP game were wildcard-bound | Step 3.6 verifies it per tenant and adds the provider firewall review |
 | Credential reveal | No `tenant.sh` verb. The control plane has `revealStackCredentials` (no request body); on 2026-12-25 it answered `500 credentials-unavailable` (no value released, the replay also 500, cause undiagnosed). Secrets are age-encrypted at rest, so the env file holds only a comment for each key (F5, F6) | Step 4.3 is a manual, recorded reveal; **Limitation**: the manual `grep` of the env file finds nothing on a current tenant |
 | Tenant export and purge | `tenant.sh export` and `tenant.sh purge <id> (--export-manifest <path> \| --waiver <id>) [--apply]` exist (2026-12-25). `purge` as the runner user failed `Permission denied` on the root-only backup root (F12); `export` was not run | Step 7 mentions both. **Limitation**: on a control plane host cleanup was manual, by exact volume name |
-| Backups of a control plane stack | The backup unit reads the **operator** tree registry. A stack created by the control plane is in the **runner** tree registry, so `backup-tenants.sh --tenant <id>` on the operator tree answered `Tenant ... is not registered` (F1) | Step 5.2 and 7.1 name the limitation. **A control plane tenant is not backed up** until the registries are joined |
+| Backups of a control plane stack | The backup unit reads the **operator** tree registry. A stack created by the control plane is in the **runner** tree registry, so `backup-tenants.sh --tenant <id>` on the operator tree answered `Tenant ... is not registered` (F1) | Fixed in code: the unit reads the runner registry when `TENANT_PLATFORM_DIR` is set in `/etc/rpg-mmo/tenant-backup.env` (step 5.2, an operator step). **A control plane tenant counts as backed up only after a real set** with a `success` manifest row |
 | Content and status URLs for a tenant | **No procedure.** `/content` and `/status` are on the game server's loopback metrics port; the stock player refuses plain-http content (#550). The TLS content site of [`RUNBOOK-CLOUD-VM.md` §13](RUNBOOK-CLOUD-VM.md#8-tls-content-and-status-site-550) is documented for the manual stack only | Open. Step 4.4 lists it as a blocker for a rendered-client customer; the owner decides how a tenant serves content before the first handover |
 
 ## Go / no-go gate (owner, before step 1)
@@ -488,9 +488,16 @@ image. Verify the two protections on the live containers:
 ```bash
 docker logs <prefix>-gateway 2>&1 | grep '"msg":"gateway listening"'        # expect "tls":true,"encrypted":true
 docker logs <prefix>-gameserver 2>&1 | grep 'Sealed session: REQUIRED'      # chacha20-poly1305 over authenticated X25519
-docker logs <prefix>-nakama 2>&1 | grep 'SSL mode enabled'                 # tenant entrypoint; not 'nakama: TLS ON' (F4)
+docker logs <prefix>-nakama 2>&1 | grep 'nakama: TLS ON'                   # printed by the tenant entrypoint (F4, fixed)
+docker logs <prefix>-nakama 2>&1 | grep 'SSL mode enabled'                  # Nakama's own line; it stays
 docker logs <prefix>-gameserver 2>&1 | grep 'NakamaTLS:'                    # names the pinned certificate
 ```
+
+The tenant entrypoint prints `nakama: TLS ON for :7350 (...)` again, the same line as the compose stack, and
+Nakama's own `SSL mode enabled` line stays. Expect both. A tenant container started before this fix prints only
+`SSL mode enabled` until its next start (the entrypoint is read at container start): `stop` and `start` the tenant
+as a human-gated operator step, then grep again. On such a container `SSL mode enabled` alone is still proof that
+TLS is on; the missing `nakama: TLS ON` line is not a failure of step 3.7b by itself.
 
 Optional negative test (must fail): run the smoketest directly against this tenant, with its credentials
 and certificate, from `backend/deploy`. Keep shell tracing off; the subshell reads literal env values
@@ -562,6 +569,23 @@ not undo the start. Fix the directory or permissions and re-run `start <tenant> 
 `TENANT_WATCH_DIR` must be the **same directory** for `tenant.sh` and the platform compose service; both
 default to `<deploy>/tenant/watch`. If overriding it, export the same absolute path for both commands.
 
+**Two trees, one watch (F3, fixed).** A host can hold two checkouts that register tenants: the **operator** tree
+(this `backend/deploy`) and the **runner** tree `<runner-tree>/backend/deploy` that the control plane provisions
+into (`/srv/hosting-tenants` by default). Each writes its own `tenant/watch/<tenant>.targets`. The platform
+`tenant-watch` and `tenant-scrape` services mount the operator tree's `tenant/watch` at `/watch` and the
+runner tree's `tenant/watch` at `/watch-platform`; the probe reads both. One host variable names the runner tree:
+`TENANT_PLATFORM_DIR`, the absolute path of its `backend/deploy` directory. Unset, the second mount is this
+checkout's own `tenant/watch` again and nothing changes for operator-provisioned tenants. If a tenant id is in
+both trees, the operator tree's file wins and the probe logs `duplicate tenant id` once per run.
+
+**Operator step (human-gated, not run by a session).** On a host with a runner tree, set `TENANT_PLATFORM_DIR` in
+the operator deploy `.env` (never commit that file), then recreate the watch profile so the new mount is applied:
+
+```bash
+# in the operator deploy .env:  TENANT_PLATFORM_DIR=<runner-tree>/backend/deploy
+docker compose --profile monitoring --profile tenant-watch up -d     # recreates tenant-watch and tenant-scrape
+```
+
 On the platform stack on this tenant host, enable both profiles, then check the tenant registration:
 
 ```bash
@@ -571,20 +595,28 @@ docker ps --filter name=tenant-watch                # require the tenant-watch c
 ./tenant/tenant.sh status <tenant>                  # require Watch: on
 ```
 
+`tenant.sh check` reads `TENANT_PLATFORM_DIR` from the environment, else from the deploy `.env`, and counts the
+tenants of both registries. With platform tenants it also inspects the running watch container: it must mount
+`<runner-tree>/backend/deploy/tenant/watch` at `/watch-platform`. A watch started before `TENANT_PLATFORM_DIR`
+was set does not, and `check` then exits 1 with `Host: NOT READY: tenant watch is running but does not mount ... at
+/watch-platform ...`; recreate the profile with the command above. A platform registry that exists but cannot be
+read is also NOT READY, never zero tenants. `check --json` adds `platform_tenants`.
+
 `tenant.sh check` exits 1 and prints `Host: NOT READY: tenant watch is not running ...` on stderr when the
 host has registered tenants and the watch is not running. `provision --apply` and `start --apply` print the
 same finding as a loud `WARNING` block (their exit status is unchanged). Treat either as a failed step: start
 the profile with the command above and run `check` again. Every additional tenant host does this too, with its
 own Alertmanager ([`TENANTS.md`, Additional tenant hosts](TENANTS.md#additional-tenant-hosts)).
 
-**Control plane path. Limitation (F3): `Watch: on` is not proof.** A stack created by the control plane writes its
-targets file into the runner tree `tenant/watch`. The `tenant-watch` container on 2026-12-25 mounted the operator
-tree `tenant/watch`, which listed only the operator-registered tenant. `status` printed `Watch: on`, but
-`rpg_tenant_probe_up{tenant="<tenant>"}` had 0 series twice (10:23Z), so the tenant was unwatched. The runner tree
-was an older checkout, and `tenant.sh check` did not exist there (usage, exit 2). Until both trees point at one
-watch directory (`TENANT_WATCH_DIR` the same absolute path for `tenant.sh` in each tree and for the platform
-compose service), step 3.8 fails for a control plane tenant: do not report it ready. Row 3.8 of the drill record
-is FAIL.
+**Control plane path (F3, fixed in code; the host needs the operator step above).** A stack created by the control
+plane writes its targets file into the runner tree `tenant/watch`. On 2026-12-25 the `tenant-watch` container
+mounted only the operator tree, so `Watch: on` was printed while `rpg_tenant_probe_up{tenant="<tenant>"}` had 0
+series (10:23Z) and the tenant was unwatched. Row 3.8 of that drill record is FAIL and stays as recorded. With
+`TENANT_PLATFORM_DIR` set and the profile recreated, the probe reads both trees. The runner tree may still be an
+older checkout without `tenant.sh check`: run `check` from the operator tree, which reads the runner registry. The
+pass criterion does not change: `Watch: on` proves only that the targets file exists. Step 3.8 passes for a
+control plane tenant when `check` is READY and the `rpg_tenant_probe_up` series below exist and are 1. Until the
+operator step is done on the host, do not report the control plane tenant ready.
 
 In the platform Prometheus graph, query `rpg_tenant_probe_up{tenant="<tenant>"}`: require two series,
 `service="gameserver"` and `service="gateway"`, both 1. `Watch: on` proves the targets file exists, not that
@@ -730,10 +762,16 @@ installed and enabled on the cloud test VM since 2026-12-23, with the `RPG_DEPLO
 `/etc/rpg-mmo/tenant-backup.env` loaded, checked again 2026-12-25; it was not installed after the 2026-12-14
 drill):
 
-**Which tree the unit reads (F1).** The `RPG_DEPLOY_DIR` drop-in points at one checkout: on the cloud test VM it
-is the **operator** tree. The unit backs up only the tenants in that tree's registry. A stack created through
-the control plane is registered in the **runner** tree, so it is never in a backup run (see 5.2). Read the drop-in
-before you promise a backup.
+**Which registries the unit reads (F1, fixed in code).** The `RPG_DEPLOY_DIR` drop-in points at one checkout: on
+the cloud test VM it is the **operator** tree, and the unit always reads that tree's registry
+(`tenant/state/tenants.tsv`). A stack created through the control plane is registered in the **runner** tree. The
+unit reads that registry too when `/etc/rpg-mmo/tenant-backup.env` sets `TENANT_PLATFORM_DIR`, the absolute path of
+the runner tree's `backend/deploy` (the same variable the operator `.env` uses in step 3.8). Each platform tenant
+is backed up with the runner tree's state dir and its age identity, read in place and never copied. The identity
+is the file under the home of the uid that owns `<runner-tree>/backend/deploy/tenant/state`
+(`.config/rpg-mmo/tenant-secrets/identity`); set `TENANT_PLATFORM_SECRETS_IDENTITY` in the same env file to name
+another path. Without `TENANT_PLATFORM_DIR` the unit reads only the operator registry, as before. Read the
+drop-in and the env file before you promise a backup.
 
 ```bash
 sudo install -m 0644 systemd/rpg-notify-failure@.service systemd/rpg-tenant-backup.service \
@@ -827,13 +865,28 @@ sudo cat /var/backups/rpg-mmo-tenants/runs/<newest>.tsv          # every tenant 
 aws s3 ls "<TENANT_OFFSITE_S3_BASE>/<tenant>/<set-id>/"            # 3 age ciphertexts + manifest.txt + secrets/ (2 tenant-secret ciphertexts)
 ```
 
-**Limitation (F1): a control plane tenant is not backed up.** On 2026-12-25, `bash tenant/backup-tenants.sh
---tenant <tenant>` on the operator tree (the tree the unit reads) answered `Tenant <tenant> is not registered`
-and exit 1. In the runner tree the dry run listed the three tenant stores and an incomplete off-host path, but
-the unit does not read that tree. The service was not started, so no set was taken (row 5.2 of the drill record is
-FAIL). Before a pilot is created through the control plane, make the runner tree and the backup unit share one
-registry, or add a second timer for the runner tree. On the shell path this does not apply. Until then do not
-write "backed up" for a control plane tenant.
+**Control plane tenant (F1, fixed in code; the host needs the operator step below).** On 2026-12-25, `bash
+tenant/backup-tenants.sh --tenant <tenant>` on the operator tree answered `Tenant <tenant> is not registered` and
+exit 1, because the unit did not read the runner tree. The service was not started, so no set was taken (row 5.2 of
+the drill record is FAIL and stays as recorded). The script now reads the runner registry when
+`TENANT_PLATFORM_DIR` is set.
+
+**Operator step (human-gated, not run by a session).** Add the key to `/etc/rpg-mmo/tenant-backup.env` (it is on
+the loader allowlist, with `TENANT_PLATFORM_SECRETS_IDENTITY`), then verify with a dry run that names the runner
+tenant, with the same variable in the shell. The dry run writes nothing:
+
+```bash
+sudoedit /etc/rpg-mmo/tenant-backup.env        # TENANT_PLATFORM_DIR=<runner-tree>/backend/deploy
+TENANT_PLATFORM_DIR=<runner-tree>/backend/deploy bash tenant/backup-tenants.sh --tenant <runner-tenant-id>
+```
+
+Require a `DRY RUN: tenant <runner-tenant-id> containers ...; tree platform` line. The pass criterion for a
+control plane tenant is the real set: after `sudo systemctl start rpg-tenant-backup.service` (human-gated, same
+as above), the manifest row has `result=success` and the off-host set exists. A tenant id registered in both trees
+is refused for that id only (`registry` step, `failed`, a `TenantBackupFailed` alert); the other tenants still run.
+If the platform identity cannot be resolved, platform tenants fail and the operator tenants are unaffected. On
+the shell path, with no runner tree, nothing changes. Do not write "backed up" for a control plane tenant before
+that manifest row exists.
 
 **What the set is not:** the three stores are dumped separately (no cross-store consistency), and
 a tenant restore has been rehearsed twice: on a second host at 12.5 MB
@@ -912,8 +965,9 @@ sudo ls /var/backups/rpg-mmo-tenants/<tenant>/meta /var/backups/rpg-mmo-tenants/
 
 Require `Result=success`, `ExecMainStatus=0`, and a new `result=success` manifest row for this tenant with
 an off-host set verified as in step 5.2. If any check fails, stop before export or deprovisioning. On a control
-plane tenant this step cannot pass today: the tenant is not in the backup registry (step 5.2, F1), so there is no
-row for it. The 2026-12-25 drill did not run 7.1 (row NOT_RUN).
+plane tenant this step passes only after the operator step of step 5.2 (`TENANT_PLATFORM_DIR` in
+`/etc/rpg-mmo/tenant-backup.env`, F1): without it the tenant is not in the backup registry and there is no row
+for it. The 2026-12-25 drill did not run 7.1 (row NOT_RUN).
 
 The export is the newest `meta-<stamp>.dump` and `gamestate-<stamp>.dump` (`pg_dump -Fc`, standard
 `pg_restore` reads them), plus the written configuration of the tenant the customer needs (image reference
@@ -1000,9 +1054,9 @@ uses the same headings with placeholders and is committed.
 | Tenant TLS | K1 §3.3 "FAIL for tenant stacks" | TLS is on by default since PR #575 | Script. The readiness review §3.3 text predates PR #575 |
 | Credential reveal | OpenAPI `revealStackCredentials` | No `tenant.sh` verb; the API route answered `500 credentials-unavailable` on 2026-12-25; secrets are age-encrypted, so the env-file `grep` finds nothing | Neither works today: step 4.3 marks the limitation, a recorded manual act with the tenant-secrets identity |
 | Public address on a control plane stack | `TENANTS.md`: `endpoint` sets the host; the API `endpoints` show a host | The runner never calls `endpoint`: env and gateway stay hostless (`server=:<game-udp-port>`) | Script: step 3.4 runs `endpoint` by hand on the runner tree |
-| Backup scope | Procedure: enrolment is automatic once the tenant is in `tenants.tsv` | The unit reads the operator tree registry; a control plane stack is in the runner tree registry | Script: step 5.2 says a control plane tenant is not backed up |
-| Tenant watch | `status` prints `Watch: on` when the targets file exists | `tenant-watch` mounts the operator tree `tenant/watch`; the runner tree's file is never read | Probe series (`rpg_tenant_probe_up`), not `Watch: on` (step 3.8) |
-| Nakama TLS log line | Step 3.7 used `nakama: TLS ON` | The tenant secret entrypoint replaces the compose one; the log carries `SSL mode enabled` | Script: step 3.7 greps `SSL mode enabled` |
+| Backup scope | Procedure: enrolment is automatic once the tenant is in `tenants.tsv` | The unit reads the operator tree registry; a control plane stack is in the runner tree registry | Script: since the fix the unit also reads the runner registry when `TENANT_PLATFORM_DIR` is set in `/etc/rpg-mmo/tenant-backup.env` (step 5.2, an operator step) |
+| Tenant watch | `status` prints `Watch: on` when the targets file exists | Since the fix `tenant-watch` also mounts the runner tree's `tenant/watch` at `/watch-platform` when `TENANT_PLATFORM_DIR` is set in the operator `.env`; before it, only the operator tree was read | Probe series (`rpg_tenant_probe_up`), not `Watch: on` (step 3.8) |
+| Nakama TLS log line | Step 3.7 used `nakama: TLS ON` | The tenant entrypoint prints `nakama: TLS ON` again (fix); a container started before it prints only Nakama's own `SSL mode enabled` until its next start | Script: step 3.7 greps both lines |
 | Export and purge verbs | Earlier text: "no export verb", "no purge verb" | Both exist; `purge` as the runner user fails on the root-only backup root | Script: step 7 names both and the limitation |
 | Org removal | Cleanup plans assume an org delete | No org delete in the Hub or in the control plane API | No delete: a test org remains, recorded (step 2 Rollback) |
 | Nakama server key secrecy | `RUNBOOK-CLOUD-VM.md` §4: "cannot be secret" (typed into every client) | Generated per tenant, mode 600 file | Handled as a secret anyway: it is tenant-scoped |
@@ -1026,7 +1080,9 @@ sealed-smoked, stopped and deleted through the control plane; the org remains (n
 - **What this changed here:** the findings F1 to F15 of that record are applied above: the control plane path,
   the stale statements (Hub, backup timer, export and purge verbs), the Nakama log line and `command -v`
   fixes, and a **Limitation** marker on each gap that needs a code change in `tenant.sh`, the control plane
-  runner or the backup unit (F1, F2, F3, F5, F6, F7, F10, F12). Those are not fixed by this document. The test
+  runner or the backup unit (F1, F2, F3, F5, F6, F7, F10, F12). Those are not fixed by this document. Afterwards F1 (backup), F3 (watch) and F4 (Nakama log line) were fixed in
+  code (plan `s23-p6-server-fixes`, task `tenant-tree-unify`); steps 3.7, 3.8 and 5.2 describe the new behaviour and
+  the human-gated host steps. The drill rows above stay as recorded. The test
   org remains: no org delete exists.
 - **Not proven by it:** the Hub org provision and forced password change, provider firewall rules and
   outside-in probes, a rendered client session, the backup and restore of a control plane tenant, and every

@@ -12,6 +12,11 @@ Environment=RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy
 # an unknown key or a malformed line. Keys set here already win over the file.
 EnvironmentFile=/etc/rpg-mmo/tenant-backup.env
 WorkingDirectory=/
+# The run backs up the tenants registered in this checkout's
+# tenant/state/tenants.tsv. Tenants the hosting-platform control plane
+# provisions live in the runner tree's registry instead; set TENANT_PLATFORM_DIR
+# in the env file to that tree's backend/deploy directory (absolute) so this
+# run backs them up too, each with that tree's state dir and age identity.
 # systemd does not expand Environment variables in WorkingDirectory. Resolve
 # the checkout in the shell so its path has a single configuration point above.
 ExecStart=/bin/bash -c 'cd -- "$${RPG_DEPLOY_DIR}" && exec bash tenant/backup-tenants.sh --apply'

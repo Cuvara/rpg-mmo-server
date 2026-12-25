@@ -40,6 +40,7 @@ class TenantWatchStaticTests(unittest.TestCase):
         self.assertTrue(service["read_only"])
         self.assertIn("./monitoring/tenant-watch.sh:/tenant-watch.sh:ro", service["volumes"])
         self.assertTrue(any(str(v).endswith(":/watch:ro") for v in service["volumes"]))
+        self.assertIn("${TENANT_PLATFORM_DIR:-.}/tenant/watch:/watch-platform:ro", service["volumes"])
 
     def test_alert_rules_and_tenant_grouping(self):
         config = yaml.safe_load((DEPLOY / "monitoring/alerts.yaml").read_text())
@@ -92,6 +93,68 @@ class TenantWatchProbeTests(unittest.TestCase):
         self.assertIn("rpg_tenant_watch_targets 2", metrics)
         self.assertRegex(metrics, r"rpg_tenant_watch_last_run_timestamp_seconds [0-9]+")
         self.assertIn("malformed", result.stderr)
+
+    def run_trees(self, trees, watch_in):
+        """trees: {dir name: {tenant file: content}}; wget stub succeeds only for /status."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); out = root / "out"; out.mkdir()
+            for name, files in trees.items():
+                (root / name).mkdir()
+                for fname, content in files.items():
+                    (root / name / fname).write_text(content, newline="\n")
+            bin_dir = root / "bin"; bin_dir.mkdir()
+            wget = bin_dir / "wget"
+            wget.write_text('#!/bin/sh\nfor arg do\n case "$arg" in *status) exit 0 ;; esac\ndone\nexit 1\n', newline="\n")
+            wget.chmod(0o755)
+            shutil.copyfile(SCRIPT, root / "tenant-watch.sh")
+            env = dict(os.environ, TENANT_WATCH_IN=watch_in, TENANT_WATCH_OUT="out", TENANT_WATCH_ONCE="1")
+            result = subprocess.run([find_shell(), "-c", 'export PATH="$PWD/bin:$PATH"; sh tenant-watch.sh'],
+                                    cwd=root, env=env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result, (out / "tenant_watch.prom").read_text()
+
+    def test_two_trees_are_both_probed(self):
+        result, metrics = self.run_trees(
+            {"watch": {"op1.targets": "gameserver 20003 /status\n"},
+             "watch-platform": {"run1.targets": "gameserver 21003 /status\ngateway 21001 /metrics\n"}},
+            "watch watch-platform")
+        self.assertIn('rpg_tenant_probe_up{tenant="op1",service="gameserver"} 1', metrics)
+        self.assertIn('rpg_tenant_probe_up{tenant="run1",service="gameserver"} 1', metrics)
+        self.assertIn('rpg_tenant_probe_up{tenant="run1",service="gateway"} 0', metrics)
+        self.assertIn("rpg_tenant_watch_targets 3", metrics)
+        self.assertNotIn("duplicate", result.stderr)
+
+    def test_duplicate_id_first_dir_wins(self):
+        result, metrics = self.run_trees(
+            {"watch": {"t1.targets": "gameserver 20003 /status\n"},
+             "watch-platform": {"t1.targets": "gameserver 21003 /metrics\n", "t2.targets": "nakama 7350 /status\n"}},
+            "watch watch-platform")
+        # First dir wins: t1 is probed once, from /status (up), not the later /metrics (down).
+        self.assertEqual(metrics.count('rpg_tenant_probe_up{tenant="t1"'), 1)
+        self.assertIn('rpg_tenant_probe_up{tenant="t1",service="gameserver"} 1', metrics)
+        self.assertIn('rpg_tenant_probe_up{tenant="t2",service="nakama"} 1', metrics)
+        self.assertIn("rpg_tenant_watch_targets 2", metrics)
+        self.assertEqual(result.stderr.count("duplicate tenant id t1"), 1, result.stderr)
+
+    def test_same_dir_twice_counts_once_and_is_quiet(self):
+        result, metrics = self.run_trees(
+            {"watch": {"t1.targets": "gameserver 20003 /status\n"}}, "watch watch")
+        self.assertEqual(metrics.count('rpg_tenant_probe_up{tenant="t1"'), 1)
+        self.assertIn("rpg_tenant_watch_targets 1", metrics)
+        self.assertEqual(result.stderr, "")
+
+    def test_missing_second_dir_is_skipped(self):
+        result, metrics = self.run_trees(
+            {"watch": {"t1.targets": "gameserver 20003 /status\n"}}, "watch watch-platform")
+        self.assertIn('rpg_tenant_probe_up{tenant="t1",service="gameserver"} 1', metrics)
+        self.assertIn("rpg_tenant_watch_targets 1", metrics)
+        self.assertEqual(result.stderr, "")
+
+    def test_only_second_dir_has_tenants(self):
+        _, metrics = self.run_trees(
+            {"watch-platform": {"run1.targets": "gameserver 21003 /status\n"}}, "watch watch-platform")
+        self.assertIn('rpg_tenant_probe_up{tenant="run1",service="gameserver"} 1', metrics)
+        self.assertIn("rpg_tenant_watch_targets 1", metrics)
 
 
 if __name__ == "__main__":

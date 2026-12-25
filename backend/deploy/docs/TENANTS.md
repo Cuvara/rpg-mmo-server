@@ -513,6 +513,11 @@ systemctl show rpg-tenant-backup.service -p Result -p ExecMainStatus
 
 The configured unit loads `/etc/rpg-mmo/tenant-backup.env` and backs up **every registered tenant**;
 it does not accept a tenant filter. Verify its checkout-path drop-ins as in step 5.1 first.
+The unit reads the registry of its own checkout. It also reads the runner tree's registry (tenants the control plane
+provisions) when `TENANT_PLATFORM_DIR=<runner-tree>/backend/deploy` is set in `/etc/rpg-mmo/tenant-backup.env`, an
+operator step; each such tenant is backed up with the runner tree's state dir and age identity
+(`TENANT_PLATFORM_SECRETS_IDENTITY` overrides the default). Verify with the dry run
+`TENANT_PLATFORM_DIR=<runner-tree>/backend/deploy bash tenant/backup-tenants.sh --tenant <id>`, which prints `tree platform`.
 Expect `Result=success` and `ExecMainStatus=0`, then inspect the journal and run manifest to confirm
 the tenant reports `success` and an off-host set id. A bare `bash tenant/backup-tenants.sh --apply`
 does not load the root-only environment file. Neither `stop`, the printed `down --volumes` command, `deprovision` nor `purge` takes a backup. `purge` requires a verified export or a waiver, but once
@@ -2254,6 +2259,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_FIREWALL_REGION` | unset; AWS region passed as `--region`; when set must match `^[a-z0-9-]+$`, otherwise exits `2` before env writes or AWS calls |
 | `TENANT_AWS_BIN` | `aws`; AWS CLI executable (tests point it at a stub) |
 | `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of `<id>.targets` and `<id>.json`. `tenant.sh` writes it; the platform tenant-watch probe and tenant Prometheus scraper must use the same path |
+| `TENANT_PLATFORM_DIR` | unset; absolute path of the runner tree's `backend/deploy`. Operator `.env`: mounts its `tenant/watch` at `/watch-platform` and is read by `tenant.sh check`. `/etc/rpg-mmo/tenant-backup.env`: the nightly backup also reads its registry (optional `TENANT_PLATFORM_SECRETS_IDENTITY`) |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 | `TENANT_OFFSITE_S3_BASE` | required for backup/restore; `s3://bucket/prefix`; restore appends `/<id>` and replaces ambient `OFFSITE_S3_URI` |
 | `TENANT_SECRETS_IDENTITY`, `TENANT_SECRETS_RECIPIENTS_FILE`, `TENANT_AGE_CMD`, `TENANT_AGE_KEYGEN_CMD`, `TENANT_RUNTIME_DIR`, `TENANT_RUNTIME_DEFAULT_PREFIX`, `TENANT_RUNTIME_FS_CHECK` | age identity and recovery recipients, age commands and the tmpfs runtime root (per account by default); defaults and rules in [Operator commands](#operator-commands) |
@@ -2396,6 +2402,21 @@ has no tenants and its bundle does not stage `tenant/watch`. Rules, series and h
 `tenant-watch` service mounts the same variable. Both default to `<deploy>/tenant/watch`; if you set it for
 one, set it for the other, or the probe reads an empty directory and watches nothing (no alert fires for that).
 
+**Two registry trees (runner tree).** Tenants the hosting-platform control plane provisions are registered in the
+**runner** tree (`<runner-tree>/backend/deploy`, `/srv/hosting-tenants` by default), not in the operator tree.
+One host variable, `TENANT_PLATFORM_DIR` (absolute path of that `backend/deploy`), joins the two:
+
+| Where it is set | Read by |
+|---|---|
+| Operator deploy `.env` (or the environment) | compose: `tenant-watch` and `tenant-scrape` mount `${TENANT_PLATFORM_DIR:-.}/tenant/watch` at `/watch-platform`; `tenant.sh check` |
+| `/etc/rpg-mmo/tenant-backup.env` | the nightly `backup-tenants.sh` (see [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md)) |
+
+Unset, the second mount is the operator tree's own `tenant/watch`, so operator-provisioned tenants behave as
+before. The probe and Prometheus read `/watch` and `/watch-platform`; the same tenant id in both is probed once
+(the operator file wins, a differing duplicate is logged). Setting it is a human-gated operator step followed by
+`docker compose --profile monitoring --profile tenant-watch up -d`, which recreates both services. Never commit the
+`.env`.
+
 ### Tenant watch readiness
 
 `TenantWatchStale` cannot fire for a probe that never started. A host with registered tenants and no
@@ -2411,7 +2432,15 @@ rows `list` reads, in any state other than retired, purged or deprovisioned) and
 | 1 or more | running | `Host: READY (tenant watch running, N registered tenant(s))` | 0 |
 | 1 or more | not running, or Docker unavailable | `Host: NOT READY: tenant watch is not running on a host with N registered tenant(s). Start it: docker compose --profile monitoring --profile tenant-watch up -d (PILOT-ONBOARDING.md step 3.8)` on stderr | 1 |
 
-`--json` prints `{"ready":bool,"registered_tenants":N,"tenant_watch_running":bool,"reason":"..."}`. After a
+With `TENANT_PLATFORM_DIR` set (environment, else the deploy `.env`) and its `tenant/state/tenants.tsv` present,
+the check also counts the runner tree's tenants (the N above is the sum for the "not running" message) and, when the
+watch runs, requires that it mounts `<runner-tree>/backend/deploy/tenant/watch` at `/watch-platform`. Otherwise it
+prints `Host: NOT READY: tenant watch is running but does not mount ... at /watch-platform ...` and exits 1:
+recreate the profile. A runner registry that exists but is unreadable is NOT READY too, never zero tenants. The
+same registry as the operator's is counted once.
+
+`--json` prints `{"ready":bool,"registered_tenants":N,"tenant_watch_running":bool,"reason":"...","platform_tenants":M}`
+(`registered_tenants` counts the operator registry only). After a
 successful `provision --apply` and `start --apply`, `tenant.sh` runs the same check and prints a loud
 `WARNING` block on stderr when the host is not ready. It does not change the exit status of those verbs,
 because the mutating action already succeeded. [PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 3.8 makes a
