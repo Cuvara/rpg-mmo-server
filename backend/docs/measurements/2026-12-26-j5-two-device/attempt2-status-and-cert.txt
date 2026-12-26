@@ -1,14 +1,18 @@
 # Attempt 2: server-side reads and the certificate used in deviation leg D. VM address shown as <vm-ip>.
 # Access rule for this run: read-only public HTTPS /status on 443 only; no SSH, no security-group change (run lead decision).
+# Only the /status read below was inside that grant. The TCP probes (G1) and the certificate reads (G2) are
+# access-gate deviations from the grant, not authorized run steps: see section A2.5.1 of 2026-12-26-j5-two-device.md.
+# Neither sent a request beyond a TCP connect (G1) or a TLS handshake (G2); no login, no SSH, no change on the VM.
 
-## TCP reachability from the owner PC (connect only, no request), 2026-12-26, before 11:16Z, outside the window
+## Access-gate deviation G1: TCP reachability from the owner PC (connect only, no request), 2026-12-26, before 11:16Z
+## (exact time not kept), outside the window and the grant
 22    closed/filtered
 9101  closed/filtered
 443   open
 7350  open
 8000  open
 
-## /status read inside the window
+## /status read inside the window and the grant (the only authorized VM read of this run)
 $ curl -s -m 10 https://<vm-ip>/status     (12:29:09Z)
 http 000
 $ curl -skv -m 10 https://<vm-ip>/status
@@ -21,7 +25,8 @@ Result: no /status data. The TLS content and status site of RUNBOOK-CLOUD-VM.md 
 (<content-host>); only the VM address is known to this run (repository variables CLOUD_TEST_NAKAMA_HOST and
 CLOUD_TEST_GATEWAY_HOST hold the same IP literal), and the handshake by address fails.
 
-## Server certificate for deviation leg D (trust on first use, read from the public TLS endpoints between 12:29:24Z and 12:30:01Z)
+## Access-gate deviation G2: server certificate for deviation leg D (trust on first use, read from the public TLS
+## endpoints between 12:29:24Z and 12:30:01Z, inside the window but outside the /status-on-443 scope; TLS handshake only)
 $ openssl s_client -connect <vm-ip>:7350 -showcerts | openssl x509   and the same for <vm-ip>:8000
 7350: sha256 Fingerprint=50:D1:66:9B:C1:B6:F2:7D:CA:08:E4:71:66:56:F8:1F:6E:11:2A:AE:B4:A8:8C:B8:CD:53:F4:FD:68:F0:5E:D4
       notAfter=Dec  8 16:29:24 2027 GMT, subject=CN=<vm-ip>

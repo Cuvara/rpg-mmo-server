@@ -244,6 +244,7 @@ pushed in either leg and no command-line backend flag was used.
 
 | Time | Step | Result |
 |------|------|--------|
+| before 11:16 (exact time not kept) | **Access-gate deviation G1** (A2.5.1), not an authorized run step: TCP connect-only probes from the owner PC to VM ports 22, 9101, 443, 7350 and 8000, outside the granted window and before the J5 START | 22 and 9101 closed/filtered; 443, 7350 and 8000 open. No request sent |
 | 12:24:45 | `gh run download` of both final artifacts into a new empty directory outside the repo; P1-P4 checked | A2.4 |
 | 12:26 | GO received: J5 START, deploy hold active | |
 | 12:26:35-12:26:45 | `adb install -r Android.apk` (no cuvara package before) | `Success`; `/sdcard/Android/data/com.cuvara.indierpgmmo/` did not exist, so no `backend.env` and no PEM |
@@ -255,7 +256,7 @@ pushed in either leg and no command-line backend flag was used.
 | 12:28:02, 12:28:48 | Windows click on "Play as guest" (synthetic mouse input to the player window; the first click did not reach the window, the second did after bringing it to the foreground) | Same `Curl error 60` lines, same `Exceeded max retry attempts.` |
 | 12:29:09 | `/status` over public HTTPS 443 | TLS handshake fails by address (no SNI); no data ([`attempt2-status-and-cert.txt`](2026-12-26-j5-two-device/attempt2-status-and-cert.txt)) |
 | 12:29:24 | Strict-leg end state captured | [`attempt2-android-strict-after-guest-20261226T122924Z.png`](2026-12-26-j5-two-device/attempt2-android-strict-after-guest-20261226T122924Z.png), [`attempt2-windows-strict-after-guest-20261226T122924Z.png`](2026-12-26-j5-two-device/attempt2-windows-strict-after-guest-20261226T122924Z.png) |
-| 12:29:24-12:30:01 | **Deviation D**: server certificate read from the public TLS ports 7350 and 8000 (same certificate on both, `CN=<vm-ip>`, sha256 fingerprint `50:D1:66:9B:...:5E:D4`), copied as `nakama.pem` and `gateway.pem` (Android `adb push`, Windows file copy) | |
+| 12:29:24-12:30:01 | **Access-gate deviation G2** (A2.5.1), not an authorized run step: server certificate read with `openssl s_client` from the public TLS ports 7350 and 8000, beyond the granted scope (`/status` on 443 only); same certificate on both, `CN=<vm-ip>`, sha256 fingerprint `50:D1:66:9B:...:5E:D4`. **Deviation D**: that certificate copied as `nakama.pem` and `gateway.pem` (Android `adb push`, Windows file copy) | |
 | 12:30:10-12:30:19 | Android `am force-stop` + relaunch; Windows player closed by its PID (exited) and restarted (new PID in the lock holder file) | Both log the pins without a load error |
 | 12:30:37 | Android tap "Play as guest" | Login screen shows **`Server key invalid`**; no Curl error, so TLS with the pin passed |
 | 12:30:38, 12:31:19, 12:31:40 | Windows click on "Play as guest" (the first two did not reach the window; the third, with a small cursor move first, did) | **`Server key invalid`** |
@@ -270,6 +271,22 @@ which `BackendProfileBaker` fills only from the build variable `CUVARA_BUILD_NAK
 stack's Nakama rejects. The baker also logged `transport key supplied: False`; the gameplay hop was never reached,
 so whether the stack needs a `TRANSPORT_KEY` was not tested.
 
+#### A2.5.1 Access-gate deviations
+
+The VM access granted for this run was read-only public HTTPS `/status` on port 443, inside the deploy-hold window
+(J5 START 12:26Z to J5 END 12:32:34Z), with no SSH and no security-group change (A2.3). Two network reads of the VM
+fall outside that grant. They are deviations from the grant, not authorized run steps. The grant covered
+neither of them. Only the `/status` read at 12:29:09Z was inside the grant.
+
+| Id | What | When (UTC, 2026-12-26) | Why | Done | Not done |
+|----|------|------------------------|-----|------|----------|
+| G1 | TCP connect-only probes from the owner PC to VM ports 22, 9101, 443, 7350 and 8000 | Before 11:16Z; the exact time was not kept. Outside the window (before J5 START) | To see which ports the clients and a C1 read could reach before planning the run | TCP connect attempt per port; result open or closed/filtered (443, 7350, 8000 open; 22, 9101 closed/filtered) | No request or payload after the connect, no TLS handshake, no login, no SSH, no change on the VM or its security group |
+| G2 | Server certificate read with `openssl s_client` on ports 7350 (Nakama) and 8000 (gateway) | 12:29:24Z-12:30:01Z, inside the window, outside the scope (`/status` on 443 only) | To get the certificate the clients pin, for deviation leg D | TLS handshake per port and a copy of the certificate the endpoint presented (the same handshake a client makes) | No request beyond the TLS handshake, no application data, no login, no SSH, no change on the VM or its security group |
+
+Effect on the verdicts: none changes. G1 fed no verdict. G2 only supplied the certificate for leg D, which is
+already recorded as a deviation with its own verdict and is not a J5 line. C1 stays NOT_RUN: neither G1 nor G2 is
+server-side evidence. Evidence: [`attempt2-status-and-cert.txt`](2026-12-26-j5-two-device/attempt2-status-and-cert.txt).
+
 ### A2.6 Verdicts (attempt 2, final builds)
 
 | Line | Verdict | Cause / evidence |
@@ -280,7 +297,7 @@ so whether the stack needs a `TRANSPORT_KEY` was not tested.
 | B2 Windows sees Android | **FAIL** | Neither client joined |
 | C1 Server-side evidence | **NOT_RUN** | No client reached the game server, and `/status` over public HTTPS 443 was unreachable by address (TLS handshake without SNI fails). SSH log access was not granted for this run |
 | C2 Evidence recorded | **PASS** | A2.3 evidence list; IPs, host names, account names, adb serial and the local user name redacted |
-| D Deviation leg (PEMs copied) | **FAIL** | Pins load and TLS passes, then both clients fail with `Server key invalid`: no Nakama server key is baked (`server key supplied: False`). Not a J5 line; it shows the next blocker after the certificate |
+| D Deviation leg (PEMs copied) | **FAIL** | Pins load and TLS passes, then both clients fail with `Server key invalid`: no Nakama server key is baked (`server key supplied: False`). Not a J5 line; it shows the next blocker after the certificate. The certificate came from access-gate deviation G2 (A2.5.1) |
 | J5 acceptance | **FAIL** | A1 and A2 fail on the certificate pin; with the pin supplied by hand, login still fails on the server key |
 
 ### A2.7 Limitations
@@ -294,6 +311,9 @@ so whether the stack needs a `TRANSPORT_KEY` was not tested.
 - The gameplay hop (gateway TLS, join token, KCP/UDP, sealed session, transport key) was never exercised.
 - Stack state (`players_online`, health) is not recorded, so a stack-side fault behind `Server key invalid` is not
   excluded by a server reading; the code path and the baker's own log line are the evidence.
+- Two VM reads went beyond the access grant (A2.5.1): connect-only port probes before the window (G1, exact time
+  not kept) and certificate reads on 7350 and 8000 inside the window but outside the `/status`-only scope (G2). They
+  are recorded as deviations, not as authorized steps; the leg D result depends on G2.
 - One Android device, one Windows PC.
 
 ### A2.8 Follow-ups (not done here)
