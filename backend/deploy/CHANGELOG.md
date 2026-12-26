@@ -26,6 +26,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (timer)" and `host/disk-hygiene.env.example`. Installing or applying on the VM stays a human-gated step.
 
 ### Added
+- Drill record `docs/drills/2026-12-26-vm-disk-capacity.md`: second window (disk full after a failed CD build).
+  disk-hygiene installed from `b1c4faeb`, the system-daemon build cache of the failed build pruned (2.877 GB), free
+  space 0.41 GiB to 3.21 GiB. The queue could not drain under the old `ci-runner-gate`, so the rootless prune did not
+  run. Follow-ups: CD does not install disk-hygiene; install the current gate before the next drained window.
 - Disk hygiene rootless anonymous-volume prune and drained-CI window (s34 vm-disk-capacity). `rpg-disk-hygiene
   --apply` now also runs `docker volume prune -f` WITHOUT `-a`/`--all` on each idle rootless runner daemon, between the
   image and the build cache prune: unused anonymous volumes only, named volumes such as buildx builder state stay. It

@@ -108,6 +108,42 @@ No tenant touched. No tenant compose project (`rpg-t-*`, `rpg-mmo-*`, studio hub
 started. No volume in use, tenant directory, backup, database data, `.env` file or age key was touched. No process was
 killed. No secret, host name or IP was printed.
 
+## Second window (07:44Z to 07:57Z)
+
+Granted after the merge of PR #674 (`b1c4faeb`), and started early because the disk was full. The CD run on
+`b1c4faeb` had failed in "Build realtime images on the runner": the runner itself crashed with
+`System.IO.IOException: No space left on device`. Access was the same as in the first window: a temporary port-22
+rule for one /32, added 07:44:51Z, revoked 07:57Z and read back (0 rules for that /32; only the standing owner rule
+remains), plus 60 s EC2 Instance Connect keys. 13 of the 50 granted minutes were used.
+
+| Point | Available on `/` | Used |
+|-------|------------------|------|
+| Before (07:45Z) | 435830784 B (0.41 GiB) | 100% |
+| After (07:57Z) | 3442458624 B (3.21 GiB) | 94% |
+
+Steps:
+
+1. Dangling images: 0 on the system daemon and 0 on the rootless daemon (prune reclaimed 0 B).
+2. The host checkout was fast-forwarded from `3e03559b` to `b1c4faeb` (the CD job had not done it). Then
+   `install-disk-hygiene.sh --dry-run --no-docker-log-caps`, then the real run. Only the script changed
+   (`script: updated`): probe, service and timer unchanged, env file and notifier kept, timer still active.
+   The installed sha256 equals the repository's (`8f1cf523...a7ef00b`).
+3. Deploy hold set at 07:46:17Z (expiry 08:16:17Z). The queue did not drain. Runner 1 ran a vitest job started
+   07:19Z. Runner 2 took a new job at 07:47Z, after the hold, and that job waited parked in `job-started.sh`. The VM
+   still has the old `ci-runner-gate`, which pauses runners only when no `Runner.Worker` runs at all, so it paused
+   neither runner. A parked job keeps a `Runner.Worker` alive for up to 3 h, so under this gate the queue cannot
+   drain.
+4. Fallback, as granted: `docker builder prune -a -f` on the system daemon, the cache of the failed CD build
+   (54 records, 0 active, 2.877 GB reclaimed), then the dangling images (0). Hold cleared at 07:56:43Z.
+
+Not done: the rootless prune and the ghrunner caches, because two runner jobs ran the whole time. Rootless daemon
+at the end: images 5.55 GB (1.48 GB reclaimable), volumes 2.44 GB (1.72 GB reclaimable), build cache 1.0 GB
+reclaimable, Docker server 29.10.1. Caches: `ms-playwright` 701M, npm `_cacache` 259M, NuGet `http-cache` 140M.
+
+End state: all three runner units active, no paused marker, hold file absent. No runner stopped, no job
+cancelled, no process killed. The realtime containers (gateway and game servers) were up (read-only check, none
+started or stopped). No tenant project, named volume, tenant directory, backup, DB data, `.env` or age key touched.
+
 ## Follow-ups
 
 - Durable rule, in this PR: the disk-hygiene rootless step also runs `docker volume prune -f` without `-a` on the
@@ -118,7 +154,13 @@ killed. No secret, host name or IP was printed.
   has just accepted, and a job cancelled during the stop cannot always be detected afterwards. ci-runner-gate has
   the same check-then-stop race (out of scope here). Follow-up: block acceptance before the fence through the
   GitHub API (for example by removing the runner labels), which needs a token and its own plan.
-- After merge: install the script on the VM (`install-disk-hygiene.sh`, human-gated window).
+- After merge: install the script on the VM (`install-disk-hygiene.sh`, human-gated window). Done in the second
+  window. CD does not install disk-hygiene (no workflow runs `install-disk-hygiene.sh`; only `bootstrap.sh` does),
+  so every change to the script needs a manual install or a bootstrap run.
+- The VM runs the old `ci-runner-gate`. Under a deploy hold it never drains a busy queue, because jobs taken after
+  the hold park in the job-started hook and keep a `Runner.Worker` alive. Install the current gate (`bootstrap.sh`
+  copies it; it stops idle runners at once and each busy one after its own Worker ends), or have the owner pause
+  the CI queue, before the next drained window.
 - Second window, with CI drained first, to reach and confirm at least 10 GB free. Set a deploy hold 30 min or more
   ahead, so ci-runner-gate pauses the runners as their jobs end. Then run the rootless prune by the operator
   sequence in `RUNBOOK-CLOUD-VM.md` and clear the hold.
