@@ -57,6 +57,7 @@ case "$1" in
         exit $? ;;
     esac ;;
   builder) [[ -e $F/builder_fail ]] && exit 1; exit 0 ;;
+  volume) [[ -e $F/volume_fail ]] && exit 1; exit 0 ;;
   buildx)
     case "$2" in
       du)
@@ -112,6 +113,10 @@ fi
 if [[ -e $F/pgrep.worker_after_stop && -e $F/systemctl.stopped ]]; then
   cat "$F/pgrep.worker_after_stop"; exit 0
 fi
+# The running job ends once the fake sleep has been called this many times.
+if [[ -e $F/pgrep.idle_after_sleeps ]] && (( $(cat "$F/sleep.count" 2>/dev/null || echo 0) >= $(cat "$F/pgrep.idle_after_sleeps") )); then
+  exit 1
+fi
 n=$(cat "$F/pgrep.count" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$F/pgrep.count"
 if [[ -e $F/pgrep.busy_from ]] && (( n >= $(cat "$F/pgrep.busy_from") )); then
   cat "$F/pgrep.busy.txt"; exit 0
@@ -119,6 +124,10 @@ fi
 [[ -e $F/pgrep.rc ]] && exit "$(cat "$F/pgrep.rc")"
 if [[ -s $F/pgrep.txt ]]; then cat "$F/pgrep.txt"; exit 0; fi
 exit 1
+''',
+    "sleep": r'''#!/usr/bin/env bash
+echo "sleep|$*" >> "$FAKE_LOG"
+n=$(cat "$FAKE_DIR/sleep.count" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_DIR/sleep.count"
 ''',
     "systemctl": r'''#!/usr/bin/env bash
 echo "systemctl|$*" >> "$FAKE_LOG"
@@ -130,8 +139,8 @@ watch() {
 }
 case "$1" in
   is-active) [[ -e $F/inactive-$unit ]] && exit 3; exit 0 ;;
-  stop) watch stop; touch "$F/systemctl.stopped"; exit 0 ;;
-  start) watch start; [[ -e $F/start_fail ]] && exit 1; exit 0 ;;
+  stop) watch stop; touch "$F/systemctl.stopped" "$F/inactive-$unit"; exit 0 ;;
+  start) watch start; [[ -e $F/start_fail ]] && exit 1; rm -f "$F/inactive-$unit"; exit 0 ;;
 esac
 exit 0
 ''',
@@ -289,6 +298,8 @@ class DiskHygieneTests(unittest.TestCase):
             DISK_HYGIENE_CONTROL_PLANE_REPOS="",
             DISK_HYGIENE_ALERT_MIN_FREE="0",
             DISK_HYGIENE_ALERT_MAX_USE_PCT="0",
+            # The low-disk rootless fence is off unless a test turns it on.
+            DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE="0",
             FAKE_HOME=posix(self.home_dir),
             HOME=posix(self.root),
         )
@@ -555,7 +566,9 @@ class DiskHygieneTests(unittest.TestCase):
             "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner", "DISK_HYGIENE_IMAGE_KEEP": "0"}))
         for call in (c for c in self.calls() if c[0] == "docker"):
             args = call[2]
-            self.assertNotIn("volume", args)
+            if "volume" in args:
+                # The only volume command: the rootless daemon's anonymous-volume prune.
+                self.assertEqual((bool(call[1]), args), (True, self.ROOTLESS_VOLUME_PRUNE))
             self.assertNotIn("system", args)
             if args.startswith("image rm"):
                 self.assertNotRegex(args, r"( -f| --force)")
@@ -657,13 +670,15 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(all(c[1].startswith("unix://") and c[1].endswith("/1002/docker.sock") for c in rootless))
         self.assertEqual(sorted(c[2] for c in rootless), sorted([
             "builder prune -f --filter until=72h", "builder prune -f --max-used-space 1gb",
-            "image prune -a -f --filter until=24h", r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"]))
+            "image prune -a -f --filter until=24h", "volume prune -f", r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"]))
         self.assertTrue([c for c in self.calls() if c[0] == "runuser" and c[1].startswith("-u ghrunner -- ")])
         # Unused images go before the build cache on the rootless daemon too.
         order = [c[2].split(" -f")[0] for c in rootless]
         self.assertEqual(order[0], "image prune -a")
-        self.assertEqual(order[1:3], ["builder prune", "builder prune"])
-        self.assertTrue(order[3].startswith("buildx ls"))
+        # Then the anonymous-volume prune, then the build cache.
+        self.assertEqual(order[1], "volume prune")
+        self.assertEqual(order[2:4], ["builder prune", "builder prune"])
+        self.assertTrue(order[4].startswith("buildx ls"))
 
     def test_rootless_dry_run_calls_nothing_on_the_rootless_daemon(self):
         self.full_scenario()
@@ -673,6 +688,7 @@ class DiskHygieneTests(unittest.TestCase):
 
     # ---- rootless runner daemons: aged all-images prune, gated on Runner.Worker (s31) ---------
     ROOTLESS_PRUNE_A = "image prune -a -f --filter until=24h"
+    ROOTLESS_VOLUME_PRUNE = "volume prune -f"
     ROOTLESS_ENV = {"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}
 
     def rootless_host(self):
@@ -689,7 +705,7 @@ class DiskHygieneTests(unittest.TestCase):
         _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
         args = self.docker_args(host)
         self.assertEqual([a for a in args if "prune" in a], [
-            self.ROOTLESS_PRUNE_A, "builder prune -f --filter until=72h",
+            self.ROOTLESS_PRUNE_A, self.ROOTLESS_VOLUME_PRUNE, "builder prune -f --filter until=72h",
             "builder prune -f --max-used-space 1gb"])
         self.assertEqual((kv["rootless_daemons"], kv["rootless_pruned"], kv["rootless_skipped_busy"],
                           kv["step_failures"]), ("1", "1", "0", "0"))
@@ -697,6 +713,38 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(len(self.worker_pgrep_calls()), 2)
         # The system daemon never gets an all-images prune.
         self.assertFalse([a for a in self.docker_args("") if re.search(r"prune.*(^| )(-a|--all)( |$)", a)])
+
+    def test_the_rootless_volume_prune_has_no_all_flag_and_never_reaches_the_system_daemon(self):
+        host = self.make_rootless_socket()
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        volume_calls = [c for c in self.calls() if c[0] == "docker" and "volume" in c[2]]
+        self.assertEqual([(c[1], c[2]) for c in volume_calls], [(host, self.ROOTLESS_VOLUME_PRUNE)])
+        self.assertFalse([c for c in volume_calls if re.search(r"(^| )(-a|--all)( |$)", c[2])])
+        self.assertEqual(self.docker_args(""), [a for a in self.docker_args("") if "volume" not in a])
+        self.assertEqual(kv["rootless_volumes_pruned"], "1")
+
+    def test_a_rootless_volume_prune_failure_is_a_failed_step(self):
+        self.make_rootless_socket()
+        (self.fake / "volume_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual(kv["step_failures"], "1")
+
+    def test_a_dry_run_runs_no_volume_prune_and_reports_the_would_key(self):
+        self.make_rootless_socket()
+        _, kv = self.ok(self.run_script(env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual([c for c in self.calls() if c[0] == "docker" and "volume" in c[2]], [])
+        self.assertEqual(kv["rootless_volumes_would_prune"], "1")
+        self.assertNotIn("rootless_volumes_pruned", kv)
+
+    def test_the_rootless_image_prune_carries_the_all_flag_and_the_24h_age(self):
+        host = self.make_rootless_socket()
+        self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        image_prunes = [a for a in self.docker_args(host) if a.startswith("image prune")]
+        self.assertEqual(len(image_prunes), 1)
+        self.assertRegex(image_prunes[0], r" -a( |$)")
+        self.assertIn("--filter until=24h", image_prunes[0])
 
     def test_a_running_worker_skips_every_rootless_daemon_in_both_modes(self):
         self.make_rootless_socket()
@@ -757,6 +805,188 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertIn("image prune -a -f --filter until=48h", args)
         self.assertIn("builder prune -f --max-used-space 3gb", args)
 
+    # ---- low-disk fence-and-prune of the rootless daemons ------------------------------------
+    FENCE_ENV = {"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner", "DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE": "10G",
+                 "DISK_HYGIENE_ROOTLESS_FENCE_WAIT": "60", "DISK_HYGIENE_ROOTLESS_FENCE_POLL": "5"}
+    UNIT2 = "actions.runner.Cuvara.cuvara-vm-2.service"
+
+    def worker_line(self, runner):
+        return f"4242 {posix(runner)}/bin/Runner.Worker spawnclient 3 4\n"
+
+    def fence_setup(self, idle_after_sleeps=None):
+        """A rootless socket, one runner with a unit and its busy worker on a disk below 10G."""
+        host = self.make_rootless_socket()
+        runner = self.make_runner("runner1", UNIT)
+        (self.fake / "pgrep.txt").write_text(self.worker_line(runner), encoding="utf-8")
+        if idle_after_sleeps is not None:
+            (self.fake / "pgrep.idle_after_sleeps").write_text(str(idle_after_sleeps), encoding="utf-8")
+        return host
+
+    def call_index(self, tool, text):
+        for n, call in enumerate(self.calls()):
+            if call[0] == tool and text in call[1]:
+                return n
+        return -1
+
+    def host_call_indexes(self, host):
+        return [n for n, c in enumerate(self.calls()) if c[0] == "docker" and c[1] == host]
+
+    def unit_calls(self):
+        return [c for c in self.systemctl_calls() if c.startswith(("stop", "start"))]
+
+    def test_a_busy_worker_on_a_low_disk_fences_the_runners_prunes_and_restarts_them(self):
+        host = self.fence_setup(idle_after_sleeps=2)
+        _, kv = self.ok(self.run_script("--apply", env=self.FENCE_ENV))
+        self.assertEqual(self.unit_calls(), [f"stop {UNIT}", f"start {UNIT}"])
+        self.assertEqual([a for a in self.docker_args(host) if "prune" in a], [
+            self.ROOTLESS_PRUNE_A, self.ROOTLESS_VOLUME_PRUNE, "builder prune -f --filter until=72h",
+            "builder prune -f --max-used-space 1gb"])
+        self.assertEqual(kv["rootless_volumes_pruned"], "1")
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_fence_timeout"], kv["rootless_pruned"],
+                          kv["rootless_skipped_busy"], kv["step_failures"], kv["runner_restart_failed"]),
+                         ("1", "0", "1", "0", "0", "0"))
+        self.assertEqual(self.calls().count(["sleep", "5"]), 2)
+        indexes = self.host_call_indexes(host)
+        stop = self.call_index("systemctl", f"stop {UNIT}")
+        start = self.call_index("systemctl", f"start {UNIT}")
+        self.assertLess(stop, min(indexes))
+        # The units come back right after the prune, not only at exit.
+        self.assertLess(max(indexes), start)
+        self.assertLess(start, self.call_index("journalctl", "--vacuum"))
+        self.assertFalse([a for a in self.docker_args() if re.search(r"(^| )system( |$)", a)])
+        # The only volume command is the rootless daemon's anonymous-volume prune, never on the system daemon.
+        self.assertEqual([a for a in self.docker_args(host) if "volume" in a], [self.ROOTLESS_VOLUME_PRUNE])
+        self.assertEqual([a for a in self.docker_args("") if "volume" in a], [])
+
+    def test_a_disk_above_the_fence_threshold_does_not_fence(self):
+        host = self.fence_setup()
+        self.write_df(40, 20 * 2**30, 40, 20 * 2**30)
+        _, kv = self.ok(self.run_script("--apply", env=self.FENCE_ENV))
+        self.assertEqual(self.unit_calls(), [])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_fence_timeout"], kv["rootless_pruned"],
+                          kv["rootless_skipped_busy"]), ("0", "0", "0", "1"))
+
+    def test_a_wait_timeout_stops_nothing_for_a_busy_runner_and_does_not_prune(self):
+        host = self.fence_setup()
+        env = {**self.FENCE_ENV, "DISK_HYGIENE_ROOTLESS_FENCE_WAIT": "10"}
+        _, kv = self.ok(self.run_script("--apply", env=env))
+        # The worker never ends: its runner's unit is never stopped (that would cancel the job).
+        self.assertEqual(self.unit_calls(), [])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual(self.calls().count(["sleep", "5"]), 2)
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_fence_timeout"], kv["rootless_pruned"],
+                          kv["rootless_skipped_busy"], kv["step_failures"]), ("0", "1", "0", "1", "0"))
+
+    def test_a_busy_runner_is_not_stopped_while_its_worker_runs_and_is_stopped_after_it_exits(self):
+        host = self.fence_setup(idle_after_sleeps=2)
+        self.ok(self.run_script("--apply", env=self.FENCE_ENV))
+        calls = self.calls()
+        stop = self.call_index("systemctl", f"stop {UNIT}")
+        sleeps = [n for n, c in enumerate(calls) if c[0] == "sleep"]
+        self.assertEqual(len(sleeps), 2)
+        # No stop before the worker exited (it exits when the second sleep is done).
+        self.assertGreater(stop, sleeps[1])
+        self.assertLess(stop, min(self.host_call_indexes(host)))
+
+    def test_an_idle_runner_is_fenced_at_once_and_a_busy_one_after_its_job_ends(self):
+        host = self.fence_setup(idle_after_sleeps=1)
+        runner2 = self.make_runner("runner2", self.UNIT2)
+        # Only runner1 has a running worker; runner2 is idle.
+        self.assertNotEqual(runner2, self.runners[0])
+        _, kv = self.ok(self.run_script("--apply", env=self.FENCE_ENV))
+        calls = self.calls()
+        stop1 = self.call_index("systemctl", f"stop {UNIT}")
+        stop2 = self.call_index("systemctl", f"stop {self.UNIT2}")
+        sleep = self.call_index("sleep", "5")
+        self.assertTrue(0 < stop2 < sleep < stop1, (stop2, sleep, stop1))
+        self.assertLess(stop1, min(self.host_call_indexes(host)))
+        self.assertEqual(sorted(c for c in self.unit_calls() if c.startswith("start")),
+                         sorted([f"start {UNIT}", f"start {self.UNIT2}"]))
+        self.assertLess(max(self.host_call_indexes(host)), self.call_index("systemctl", "start"))
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_fence_timeout"], kv["rootless_pruned"],
+                          kv["step_failures"]), ("1", "0", "1", "0"))
+
+    def test_an_unattributable_worker_stops_no_unit_and_times_out(self):
+        host = self.fence_setup()
+        (self.fake / "pgrep.txt").write_text(
+            "4242 /somewhere/else/bin/Runner.Worker spawnclient 3 4\n", encoding="utf-8")
+        env = {**self.FENCE_ENV, "DISK_HYGIENE_ROOTLESS_FENCE_WAIT": "10"}
+        _, kv = self.ok(self.run_script("--apply", env=env))
+        self.assertEqual(self.unit_calls(), [])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_fence_timeout"]), ("0", "1"))
+
+    def test_a_timeout_restarts_the_units_stopped_so_far(self):
+        host = self.fence_setup()
+        self.make_runner("runner2", self.UNIT2)
+        env = {**self.FENCE_ENV, "DISK_HYGIENE_ROOTLESS_FENCE_WAIT": "10"}
+        _, kv = self.ok(self.run_script("--apply", env=env))
+        # runner2 is idle and gets fenced; runner1's worker never ends, so the wait times out.
+        self.assertEqual(self.unit_calls(), [f"stop {self.UNIT2}", f"start {self.UNIT2}"])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_fence_timeout"], kv["rootless_pruned"],
+                          kv["step_failures"]), ("0", "1", "0", "0"))
+
+    def test_a_fence_knob_of_zero_disables_the_fence(self):
+        host = self.fence_setup(idle_after_sleeps=1)
+        env = {**self.FENCE_ENV, "DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE": "0"}
+        _, kv = self.ok(self.run_script("--apply", env=env))
+        self.assertEqual(self.unit_calls(), [])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_skipped_busy"]), ("0", "1"))
+
+    def test_a_dry_run_reports_would_fence_and_stops_nothing(self):
+        host = self.fence_setup(idle_after_sleeps=1)
+        _, kv = self.ok(self.run_script(env=self.FENCE_ENV))
+        self.assertEqual(self.unit_calls(), [])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertNotIn("sleep", [c[0] for c in self.calls()])
+        self.assertEqual((kv["rootless_would_fence"], kv["rootless_fence_timeout"], kv["rootless_would_prune"]),
+                         ("1", "0", "0"))
+        self.assertNotIn("rootless_fenced", kv)
+
+    def test_the_units_restart_right_after_a_failing_prune(self):
+        host = self.fence_setup(idle_after_sleeps=1)
+        (self.fake / "builder_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env=self.FENCE_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual(self.unit_calls(), [f"stop {UNIT}", f"start {UNIT}"])
+        self.assertLess(max(self.host_call_indexes(host)), self.call_index("systemctl", f"start {UNIT}"))
+        self.assertEqual((kv["rootless_fenced"], kv["runner_restart_failed"]), ("1", "0"))
+        self.assertGreater(int(kv["step_failures"]), 0)
+
+    def test_a_pgrep_error_is_fail_closed_and_never_fences(self):
+        host = self.fence_setup()
+        (self.fake / "pgrep.txt").unlink()
+        (self.fake / "pgrep.rc").write_text("2", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.FENCE_ENV))
+        self.assertEqual(self.unit_calls(), [])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_skipped_busy"]), ("0", "1"))
+
+    def test_a_listener_that_survives_the_stop_aborts_the_fence_and_restarts_the_unit(self):
+        host = self.fence_setup(idle_after_sleeps=1)
+        runner = self.runners[0]
+        (self.fake / "pgrep.listener_after_stop").write_text(
+            f"99 {posix(runner)}/bin/Runner.Listener run\n", encoding="utf-8")
+        proc = self.run_script("--apply", env=self.FENCE_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual(self.unit_calls(), [f"stop {UNIT}", f"start {UNIT}"])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fenced"], kv["rootless_pruned"]), ("0", "0"))
+
+    def test_invalid_fence_knobs_are_usage_errors(self):
+        for name, value in (("DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE", "10GB"),
+                            ("DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE", "x"),
+                            ("DISK_HYGIENE_ROOTLESS_FENCE_WAIT", "-1"),
+                            ("DISK_HYGIENE_ROOTLESS_FENCE_POLL", "1.5")):
+            with self.subTest(name=name, value=value):
+                proc = self.run_script("--apply", env={name: value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+
     def test_invalid_rootless_image_ages_are_usage_errors(self):
         self.make_rootless_socket()
         for value in ("x", "-1", "1.5", "24h", "1;2"):
@@ -775,17 +1005,19 @@ class DiskHygieneTests(unittest.TestCase):
                          ("1", "1", "0"))
         self.assertNotIn("rootless_pruned", kv)
 
-    def test_the_rootless_step_never_runs_a_volume_or_system_prune(self):
+    def test_the_rootless_step_runs_only_the_anonymous_volume_prune_and_never_a_system_prune(self):
         host = self.make_rootless_socket()
         (self.fake / "buildx_ls_rootless.txt").write_text("b\tdocker-container\n", encoding="utf-8", newline="\n")
         self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
         rootless = self.docker_args(host)
         self.assertTrue(rootless)
         for args in rootless:
-            self.assertNotIn("volume", args)
+            if "volume" in args:
+                self.assertEqual(args, self.ROOTLESS_VOLUME_PRUNE)
             self.assertNotIn("system", args)
             self.assertNotRegex(args, r"^(container|network) ")
         self.assertEqual([a for a in rootless if "-a" in a.split()], [self.ROOTLESS_PRUNE_A])
+        self.assertEqual([a for a in rootless if "volume" in a], [self.ROOTLESS_VOLUME_PRUNE])
 
     def test_without_a_rootless_socket_pgrep_is_not_asked_for_the_rootless_step(self):
         _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
@@ -916,7 +1148,8 @@ class DiskHygieneTests(unittest.TestCase):
                 "tenant_state_dirs_read", "tenant_state_failed", "images_kept_by_rule",
                 "dangling_mode", "dangling_removed", "dangling_kept", "dangling_rm_failed",
                 "disk_alert", "disk_alert_reason",
-                "unused_images_kept_rollback", "rootless_skipped_busy", "rootless_pruned"]
+                "unused_images_kept_rollback", "rootless_skipped_busy", "rootless_pruned",
+                "rootless_fenced", "rootless_fence_timeout", "rootless_volumes_pruned"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))
@@ -929,7 +1162,9 @@ class DiskHygieneTests(unittest.TestCase):
                    "container_logs_truncated": "container_logs_would_truncate",
                    "unused_images_removed": "unused_images_would_remove",
                    "dangling_removed": "dangling_would_remove",
-                   "rootless_pruned": "rootless_would_prune"}
+                   "rootless_pruned": "rootless_would_prune",
+                   "rootless_fenced": "rootless_would_fence",
+                   "rootless_volumes_pruned": "rootless_volumes_would_prune"}
         self.assertEqual(list(kv), [renamed.get(k, k) for k in self.OLD_KEYS + self.NEW_KEYS])
 
     def test_a_held_run_prints_the_same_key_order(self):
@@ -1872,7 +2107,7 @@ class DiskHygieneTests(unittest.TestCase):
                                                     "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}))
                 for call in (c for c in self.calls() if c[0] in ("docker", "journalctl")):
                     text = call[2] if call[0] == "docker" else call[1]
-                    if call[0] == "docker" and call[1] and text == self.ROOTLESS_PRUNE_A:
+                    if call[0] == "docker" and call[1] and text in (self.ROOTLESS_PRUNE_A, self.ROOTLESS_VOLUME_PRUNE):
                         continue  # the documented rootless runner exception, tested on its own
                     for banned in ("prune -a", "--all", "system prune", "image rm -f", "--force", "volume"):
                         self.assertNotIn(banned, text)
