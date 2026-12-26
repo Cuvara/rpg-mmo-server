@@ -2,7 +2,9 @@
 # Disk hygiene for the single-VM cloud host: prune old build cache (default builder and
 # buildx docker-container builders), unused SHA-tagged images, old unused images of other
 # repositories, oversized container json logs, stale runner workspaces and oversized journals.
-# Runs as root from systemd.
+# Runs as root from systemd, or after CD with --scope cd.
+# --scope cd runs only hold/lock/keep checks, CD images, dangling images, system build cache
+# and the disk alert/summary; it never touches runner units, logs, rootless daemons or journals.
 #
 # Dry run by default; --apply performs the deletions. Safety rules, all enforced here:
 #   - skipped while a deploy hold is in force (hold files are parsed as data, never sourced);
@@ -15,7 +17,10 @@
 #     ID and never forced (the daemon itself refuses a tag removal for an image a container
 #     started using meanwhile);
 #   - removes tagged images by image ID, only when every tag of the ID in its repository is a
-#     CD tag (bare 40-hex SHA or <game>-<sha>), and only after the newest IMAGE_KEEP IDs;
+#     CD tag (bare 40-hex SHA or <game>-<sha>). With DISK_HYGIENE_SUPERSEDED=1 (default), IDs
+#     older than the newest image of that repository a container uses bypass IMAGE_KEEP and
+#     IMAGE_AGE_DAYS; all in-use, rollback, tenant, control-plane and non-CD-tag keeps still win.
+#     Other candidates keep the newest IMAGE_KEEP IDs and the age gate as before;
 #   - keeps the running image and its rollback image: an ID used by any container (any state)
 #     is never removed, and the next older candidate ID of the same repository (by CreatedAt)
 #     is kept too, because a CD rollback re-runs the previous SHA (images_kept_rollback);
@@ -60,9 +65,16 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: rpg-disk-hygiene [--apply | --dry-run] [--help]
+Usage: rpg-disk-hygiene [--apply | --dry-run] [--scope all|cd] [--help]
 
 Dry run is the default: the script reads state and prints what it would remove.
+--scope all is the default. --scope cd runs only hold/lock/keep checks, CD images, dangling
+images, system build cache (age and size cap), then the disk alert and summary. It skips other
+repositories, buildx builders, container logs, rootless daemons, runner dirs and journald,
+and never stops or starts a systemd unit.
+DISK_HYGIENE_SUPERSEDED=1 (default) removes CD images older than the newest image of the same
+repository a container uses, regardless of age and keep count; in-use, rollback, tenant,
+control-plane and non-CD-tag keeps still apply. Set it to 0 for age/keep-count rules only.
 --apply performs the deletions. It prunes unused CD images (keep-last-N per repository, never
 the image a container uses or its rollback image), old unused images of every other repository
 (DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS, default 1, 0 = off; newest DISK_HYGIENE_UNUSED_IMAGE_KEEP
@@ -94,10 +106,19 @@ EOF
 }
 
 MODE=dry-run
+SCOPE=all
 while (($#)); do
   case "$1" in
     --apply) MODE=apply ;;
     --dry-run) MODE=dry-run ;;
+    --scope)
+      if (($# < 2)) || [[ $2 != all && $2 != cd ]]; then
+        echo "disk-hygiene: invalid scope (expected all or cd)" >&2
+        exit 2
+      fi
+      SCOPE=$2
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     *) echo "disk-hygiene: unknown argument" >&2; usage >&2; exit 2 ;;
   esac
@@ -111,6 +132,7 @@ BUILD_CACHE_AGE=${DISK_HYGIENE_BUILD_CACHE_AGE:-72h}
 BUILD_CACHE_MAX=${DISK_HYGIENE_BUILD_CACHE_MAX:-1gb}
 IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-1}
 IMAGE_KEEP=${DISK_HYGIENE_IMAGE_KEEP:-3}
+SUPERSEDED=${DISK_HYGIENE_SUPERSEDED:-1}
 IMAGE_REPOS=${DISK_HYGIENE_IMAGE_REPOS-rpg-mmo/gameserver-dotnet rpg-mmo/gateway}
 UNUSED_IMAGE_AGE_DAYS=${DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-1}
 UNUSED_IMAGE_KEEP=${DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}
@@ -154,6 +176,7 @@ need_match DISK_HYGIENE_BUILD_CACHE_AGE "$BUILD_CACHE_AGE" '^[0-9]+[smh]$'
 need_match DISK_HYGIENE_BUILD_CACHE_MAX "$BUILD_CACHE_MAX" '^[0-9]+[A-Za-z]{0,3}$'
 need_match DISK_HYGIENE_IMAGE_AGE_DAYS "$IMAGE_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_IMAGE_KEEP "$IMAGE_KEEP" '^[0-9]+$'
+need_match DISK_HYGIENE_SUPERSEDED "$SUPERSEDED" '^[01]$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS "$UNUSED_IMAGE_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_KEEP "$UNUSED_IMAGE_KEEP" '^[0-9]+$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS "$UNUSED_IMAGE_EXCLUDE_REPOS" '^[A-Za-z0-9._/:@ -]*$'
@@ -219,6 +242,7 @@ is_apply() { [[ $MODE == apply ]]; }
 hold_expired=0
 build_cache_records=0
 images_removed=0
+images_superseded_removed=0
 images_rm_failed=0
 images_kept_in_use=0
 images_kept_newest=0
@@ -425,8 +449,9 @@ print_summary() {
   printf ' disk_alert=%s disk_alert_reason=%s' "$disk_alert" "$disk_alert_reason"
   printf ' unused_images_kept_rollback=%s rootless_skipped_busy=%s %s=%s' \
     "$unused_images_kept_rollback" "$rootless_skipped_busy" "$rootless_key" "$rootless_pruned"
-  printf ' %s=%s rootless_volume_prune_skipped_old=%s\n' \
+  printf ' %s=%s rootless_volume_prune_skipped_old=%s' \
     "$volumes_key" "$rootless_volumes_pruned" "$rootless_volume_prune_skipped_old"
+  printf ' scope=%s images_superseded_removed=%s\n' "$SCOPE" "$images_superseded_removed"
 }
 
 # node-exporter textfile metrics (--apply only, DISK_HYGIENE_TEXTFILE set). Written to a temp
@@ -646,7 +671,12 @@ estimate_image() { # image id
 }
 
 estimate_build_cache
-estimate_journal
+if [[ $SCOPE == all ]]; then
+  estimate_journal
+else
+  est_journal=0
+  est_container_logs=0
+fi
 
 # --- 3. system tagged images ------------------------------------------------------------
 # CD tags: a bare 40-hex SHA or <game>-<40 hex>. One image ID carries several tags (cd.yml
@@ -878,11 +908,19 @@ image_step() {
     fi
   done <<<"$rows"
 
-  local sorted idx epoch2 id2 tag2 all_removed i
+  local sorted idx epoch2 id2 tag2 all_removed i newest_in_use superseded
   local -a tags=() sorted_ids=()
   local -A rollback=()
   for repo in ${repo_arr[@]+"${repo_arr[@]}"}; do
     [[ -n ${repo_ids[$repo]:-} ]] || continue
+    # Include non-CD-tagged IDs when finding the newest image a container uses. Unknown
+    # creation times cannot establish supersession (nor be superseded themselves).
+    newest_in_use=-1
+    while IFS= read -r id2; do
+      [[ -n $id2 && -n ${protected[$id2]:-} ]] || continue
+      epoch2=${id_epoch[$repo$'\t'$id2]}
+      if ((epoch2 > newest_in_use)); then newest_in_use=$epoch2; fi
+    done <<<"${repo_ids[$repo]}"
     cands[$repo]=''
     while IFS= read -r id2; do
       [[ -n $id2 ]] || continue
@@ -907,13 +945,29 @@ image_step() {
         rollback[${sorted_ids[i + 1]}]=1
       fi
     done
+    # A non-CD-tagged in-use ID establishes supersession too, so keep its next older CD
+    # candidate even though that in-use ID was excluded from the candidate list above.
+    if ((SUPERSEDED)); then
+      while IFS= read -r id; do
+        [[ -n $id && -n ${protected[$id]:-} && -n ${id_other[$repo$'\t'$id]:-} ]] || continue
+        epoch=${id_epoch[$repo$'\t'$id]}
+        while IFS=$'\t' read -r epoch2 id2; do
+          if [[ -n $id2 ]] && ((epoch2 >= 0 && epoch2 < epoch)); then
+            rollback[$id2]=1
+            break
+          fi
+        done <<<"$sorted"
+      done <<<"${repo_ids[$repo]}"
+    fi
     idx=0
     while IFS=$'\t' read -r epoch2 id2; do
       [[ -n $id2 ]] || continue
       idx=$((idx + 1))
-      if ((idx <= IMAGE_KEEP)); then
+      superseded=0
+      if ((SUPERSEDED && epoch2 >= 0 && epoch2 < newest_in_use)); then superseded=1; fi
+      if ((!superseded && idx <= IMAGE_KEEP)); then
         images_kept_newest=$((images_kept_newest + 1))
-      elif ((epoch2 < 0 || now - epoch2 < age_limit)); then
+      elif ((!superseded && (epoch2 < 0 || now - epoch2 < age_limit))); then
         images_kept_young=$((images_kept_young + 1))
       elif [[ -n ${protected[$id2]:-} ]]; then
         images_kept_in_use=$((images_kept_in_use + 1))
@@ -931,12 +985,14 @@ image_step() {
           done
           if ((all_removed)); then
             images_removed=$((images_removed + 1))
+            images_superseded_removed=$((images_superseded_removed + superseded))
           else
             images_rm_failed=$((images_rm_failed + 1))
             fail_step
           fi
         else
           images_removed=$((images_removed + 1))
+          images_superseded_removed=$((images_superseded_removed + superseded))
         fi
       fi
     done <<<"$sorted"
@@ -1092,7 +1148,7 @@ unused_image_step() {
     done <<<"$sorted"
   done
 }
-unused_image_step
+if [[ $SCOPE == all ]]; then unused_image_step; fi
 
 # --- 4. system dangling images (never an all-images prune) -------------------------------
 # Dangling = an image ID none of whose `docker image ls` rows carries a tag. A tenant can run an
@@ -1171,6 +1227,7 @@ if is_apply; then
 fi
 
 # --- 5b. buildx docker-container builders -----------------------------------------------
+if [[ $SCOPE == all ]]; then
 # The system build cache prune only reaches the default builder. A docker-container builder
 # keeps its own cache in a volume of its own; `buildx prune --builder` reaches it. A builder is
 # never removed. The listing is `<name>\t<driver>` per row (`{{.DriverEndpoint}}` is the driver
@@ -1675,6 +1732,8 @@ if command -v "$JOURNALCTL" >/dev/null 2>&1; then
     "$JOURNALCTL" "--vacuum-size=$JOURNAL_MAX" >/dev/null 2>&1 || fail_step
   fi
 fi
+
+fi # scope all: steps 5b through 8 (including runner restart traps)
 
 # --- 9. df after and summary ------------------------------------------------------------
 read_df
