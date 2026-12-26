@@ -24,13 +24,20 @@
 #   - an oversized container json log is truncated in place (dockerd appends with O_APPEND)
 #     only when its driver is json-file and it is a regular file, not a symlink, at exactly
 #     <DOCKER_ROOT>/containers/<id>/<id>-json.log; rotated files and other paths are untouched;
-#   - never uses a system-wide prune or any volume command, and never an all-images prune with
-#     one documented exception: the rootless runner daemons (DISK_HYGIENE_ROOTLESS_USERS) get
+#   - never uses a system-wide prune or any volume command on the system daemon, and never an
+#     all-images prune with one documented exception: the rootless runner daemons (DISK_HYGIENE_ROOTLESS_USERS) get
 #     `image prune -a --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (0 = dangling only, as before),
 #     never on the system daemon. That daemon holds CI build images only; docker itself never
 #     prunes an image a container uses. The whole rootless step runs only while no Runner.Worker
 #     process exists (a running worker or a pgrep error skips every rootless daemon, fail closed,
-#     counted as rootless_skipped_busy), and is re-checked right before each daemon's prune;
+#     counted as rootless_skipped_busy), and is re-checked right before each daemon's prune.
+#     Each idle rootless daemon also gets `docker volume prune -f` (no -a/--all: unused anonymous
+#     volumes only, named volumes stay) when `docker version` of that daemon reports a server
+#     major version >= 23; an older or unreadable version skips it
+#     (rootless_volume_prune_skipped_old). That one call sets DOCKER_API_VERSION=1.42 in its own
+#     env, overriding any inherited value: below API 1.42 the daemon adds all=true and would
+#     prune named volumes too, so an older server rejects the request (a failed step, nothing
+#     pruned). A dry run only counts rootless_volumes_would_prune;
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
 #   - fences job acceptance while a runner is cleaned: stops the runner's systemd unit (listener
 #     only, a running worker survives), re-checks, cleans, restarts it, also on error or signal;
@@ -62,7 +69,9 @@ the image a container uses or its rollback image), old unused images of every ot
 kept per repository, never an image any container uses nor its rollback image), the build cache
 of the system daemon, the buildx docker-container builders and the rootless daemons (only while
 no Runner.Worker process runs: unused images older than DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS,
-default 24, 0 = dangling images only, then the build cache with its size cap; never a volume),
+default 24, 0 = dangling images only, then `volume prune -f` (Docker 23+ only; no -a: unused
+anonymous volumes only, named volumes stay), then the build cache with its size cap; never a
+volume on the system daemon),
 truncates container json logs over
 DISK_HYGIENE_CONTAINER_LOG_MAX, cleans idle runner _work and _diag and vacuums the journal.
 Both modes estimate the bytes freed; a dry run prints one "would free about" line with the total.
@@ -262,6 +271,10 @@ use_after_pct=''
 unused_images_kept_rollback=0
 rootless_skipped_busy=0
 rootless_pruned=0
+# Rootless daemons that got (dry run: would get) the anonymous volume prune, and those whose
+# volume prune was skipped because the daemon is older than Docker 23 or its version is unreadable.
+rootless_volumes_pruned=0
+rootless_volume_prune_skipped_old=0
 
 # Byte estimates: a plain integer once known, '?' while unknown. They are filled in before the
 # step that deletes the matching data, in both modes, and never make the run fail.
@@ -369,8 +382,10 @@ compute_alert() { # avail_bytes use_pct
 print_summary() {
   local removed_key=images_removed entries_key=runner_entries_removed truncated_key=container_logs_truncated
   local unused_key=unused_images_removed dangling_key=dangling_removed rootless_key=rootless_pruned
+  local volumes_key=rootless_volumes_pruned
   if ! is_apply; then
     rootless_key=rootless_would_prune
+    volumes_key=rootless_volumes_would_prune
     removed_key=images_would_remove
     unused_key=unused_images_would_remove
     dangling_key=dangling_would_remove
@@ -408,8 +423,10 @@ print_summary() {
   printf ' dangling_mode=%s %s=%s dangling_kept=%s dangling_rm_failed=%s' \
     "$dangling_mode" "$dangling_key" "$dangling_removed" "$dangling_kept" "$dangling_rm_failed"
   printf ' disk_alert=%s disk_alert_reason=%s' "$disk_alert" "$disk_alert_reason"
-  printf ' unused_images_kept_rollback=%s rootless_skipped_busy=%s %s=%s\n' \
+  printf ' unused_images_kept_rollback=%s rootless_skipped_busy=%s %s=%s' \
     "$unused_images_kept_rollback" "$rootless_skipped_busy" "$rootless_key" "$rootless_pruned"
+  printf ' %s=%s rootless_volume_prune_skipped_old=%s\n' \
+    "$volumes_key" "$rootless_volumes_pruned" "$rootless_volume_prune_skipped_old"
 }
 
 # node-exporter textfile metrics (--apply only, DISK_HYGIENE_TEXTFILE set). Written to a temp
@@ -1274,8 +1291,11 @@ container_log_step
 # daemon --apply runs `image prune -a -f --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (docker
 # never prunes an image a container uses; ROOTLESS_IMAGE_AGE_HOURS=0 keeps the dangling-only
 # prune with IMAGE_AGE_DAYS), then the build cache by age and by size cap, then the buildx
-# builders. Never a volume command, never a system prune. A dry run changes nothing and counts
-# the idle daemons an apply run would prune (rootless_would_prune).
+# builders. Between the image and the cache prune each rootless daemon gets `docker volume prune
+# -f` WITHOUT -a/--all (Docker 23+ removes only unused anonymous volumes; named volumes such as
+# buildx builder state stay); never on the system daemon, never a system prune. A failure counts as
+# a failed step. A dry run changes nothing and counts the idle daemons an apply run would prune
+# (rootless_would_prune, rootless_volumes_would_prune).
 # buildx keeps builder state under $HOME/.docker/buildx and `runuser -u` does not reset HOME, so
 # the rootless user's home (from getent passwd; absolute and existing, else empty) is passed in
 # the env; with no valid home the buildx step of that user is skipped.
@@ -1293,13 +1313,41 @@ any_worker_running() {
 }
 
 ROOTLESS_HOME=''
+# ROOTLESS_API_VERSION, when set, is exported as DOCKER_API_VERSION to the one call that runs next
+# (the caller sets it before and clears it after): it overrides any value inherited from the run env.
+ROOTLESS_API_VERSION=''
 rootless_docker() { # user uid args...
   local user=$1 uid=$2
   local -a envs
   shift 2
   envs=("XDG_RUNTIME_DIR=$RUN_USER_DIR/$uid" "DOCKER_HOST=unix://$RUN_USER_DIR/$uid/docker.sock")
   [[ -z $ROOTLESS_HOME ]] || envs+=("HOME=$ROOTLESS_HOME")
+  [[ -z $ROOTLESS_API_VERSION ]] || envs+=("DOCKER_API_VERSION=$ROOTLESS_API_VERSION")
   "$RUNUSER" -u "$user" -- env "${envs[@]}" "$DOCKER" "$@"
+}
+
+# Anonymous-volume prune of one rootless daemon. The request is pinned to API 1.42: below it the
+# daemon adds all=true to `volume prune` and would remove named volumes too (buildx builder state),
+# whatever the server version check says or DOCKER_API_VERSION the run inherited. A daemon older
+# than API 1.42 rejects the request, so nothing is pruned and the caller counts a failed step.
+rootless_volume_prune() { # user uid
+  local rc=0
+  ROOTLESS_API_VERSION=1.42
+  rootless_docker "$1" "$2" volume prune -f >/dev/null 2>&1 || rc=$?
+  ROOTLESS_API_VERSION=''
+  return "$rc"
+}
+
+# True (0) when the rootless daemon of user $1 (uid $2) reports a server major version >= 23, where
+# `volume prune -f` removes only unused anonymous volumes. An unreadable or odd version is false
+# (fail closed). ROOTLESS_HOME is set by the caller.
+rootless_volume_prune_safe() { # user uid
+  local ver major
+  ver=$(rootless_docker "$1" "$2" version --format '{{.Server.Version}}' 2>/dev/null) || return 1
+  ver=${ver%%$'\n'*}
+  major=${ver%%.*}
+  [[ $major =~ ^[0-9]+$ ]] || return 1
+  ((10#$major >= 23))
 }
 
 user_home() { # prints the home directory of user $1 when it is an absolute existing directory
@@ -1333,6 +1381,7 @@ rootless_step() {
     uid=${uids[i]}
     if ! is_apply; then
       rootless_pruned=$((rootless_pruned + 1))
+      rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
       continue
     fi
     # Re-check right before this daemon's prune: a job may have started meanwhile.
@@ -1342,11 +1391,19 @@ rootless_step() {
     fi
     rootless_pruned=$((rootless_pruned + 1))
     ROOTLESS_HOME=$(user_home "$user")
-    # Images first, then the build cache (same order as the system daemon).
+    # Images first, then unused anonymous volumes, then the build cache.
     if ((ROOTLESS_AGE_HOURS > 0)); then
       rootless_docker "$user" "$uid" image prune -a -f --filter "until=${ROOTLESS_AGE_HOURS}h" >/dev/null 2>&1 || fail_step
     else
       rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
+    fi
+    # No -a/--all: Docker 23+ removes only unused anonymous volumes, named volumes stay. Before 23
+    # `volume prune -f` removes every unused volume, so an older or unreadable daemon is skipped.
+    if rootless_volume_prune_safe "$user" "$uid"; then
+      rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
+      rootless_volume_prune "$user" "$uid" || fail_step
+    else
+      rootless_volume_prune_skipped_old=$((rootless_volume_prune_skipped_old + 1))
     fi
     rootless_docker "$user" "$uid" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
     rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
