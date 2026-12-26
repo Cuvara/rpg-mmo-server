@@ -1,0 +1,91 @@
+Read-only GitHub contents at exact client SHA; local git object unavailable.
+
+Assets/Scripts/DI/Matchmaking/MatchmakingSceneDriver.cs
+36:         /// <param name="togglePressed">True on the frame the toggle key went down; null reads <c>Keyboard.current.mKey</c>.</param>
+66:             var keyboard = Keyboard.current;
+67:             return keyboard != null && keyboard.mKey.wasPressedThisFrame;
+
+Assets/Scripts/DI/SocialSceneDriver.cs
+58:                 ShouldIgnoreShortcuts(this.textFieldFocused) || Keyboard.current == null)
+63:             if (Keyboard.current.tKey.wasPressedThisFrame)
+67:             else if (Keyboard.current.fKey.wasPressedThisFrame)
+71:             else if (Keyboard.current.gKey.wasPressedThisFrame)
+114:             if (!this.social.IsConnected)
+116:                 Debug.LogWarning("[Social] Cannot open chat while social services are disconnected.");
+123:                 Debug.LogWarning("[Social] Cannot open zone chat before a map is current.");
+139:             if (!this.social.IsConnected)
+141:                 Debug.LogWarning("[Social] Cannot open a social screen while services are disconnected.");
+
+Assets/Scripts/UI/Social/FriendRowView.cs
+22:         private readonly Button reportButton;
+45:             this.reportButton = new Button { name = "report", text = "Report" };
+51:             this.Root.Add(this.reportButton);
+59:             bindings.Clicked(this.reportButton, () => this.report.Execute(this.Item));
+70:             this.reportButton.style.display = this.canReport(item) ? DisplayStyle.Flex : DisplayStyle.None;
+78:             this.reportButton.style.display = DisplayStyle.None;
+
+Assets/Scripts/UI/Social/ChatMessageRowView.cs
+15:         private readonly Button reportButton;
+30:             this.reportButton = new Button { name = "report", text = "Report" };
+32:             this.Root.Add(this.reportButton);
+38:             bindings.Clicked(this.reportButton, () => this.report.Execute(this.Item));
+46:             this.reportButton.style.display = this.canReport(item) ? DisplayStyle.Flex : DisplayStyle.None;
+52:             this.reportButton.style.display = DisplayStyle.None;
+
+Assets/UI/Social/Report/Resources/Social/ReportPlayer.uxml
+2:     <Style src="ReportPlayer.uss" />
+
+Assets/Scripts/DI/MainSceneInstaller.cs
+72:             builder.RegisterScreen<ShopViewModel, ShopView>(ShopView.AssetKey, ScreenOptions.Modal);
+77:             builder.RegisterScreen<InventoryViewModel, InventoryView>(InventoryView.AssetKey, ScreenOptions.Modal);
+88:             builder.RegisterScreen<LoginViewModel, LoginView>(LoginView.AssetKey, ScreenOptions.None);
+95:             builder.RegisterPopup<SecureAccountViewModel, SecureAccountView>(SecureAccountView.AssetKey);
+96:             builder.RegisterScreen<RecoverAccountViewModel, RecoverAccountView>(RecoverAccountView.AssetKey, ScreenOptions.None);
+98:             builder.RegisterScreen<SocialChatViewModel, SocialChatView>(SocialChatView.AssetKey, ScreenOptions.Modal);
+99:             builder.RegisterScreen<FriendsViewModel, FriendsView>(FriendsView.AssetKey, ScreenOptions.Modal);
+100:             builder.RegisterScreen<GuildViewModel, GuildView>(GuildView.AssetKey, ScreenOptions.Modal);
+111:             builder.RegisterScreen<PartyViewModel, PartyView>(PartyView.AssetKey, ScreenOptions.Modal);
+118:             // the NakamaReportPlayerClient adapter. The friends and chat ViewModels also read the
+120:             builder.RegisterScreen<ReportPlayerViewModel, ReportPlayerView>(ReportPlayerView.AssetKey, ScreenOptions.Modal);
+121:             builder.Register<ReportPlayerRpc>(Lifetime.Singleton);
+122:             builder.Register<NakamaReportPlayerClient>(Lifetime.Singleton).As<IReportPlayerClient>();
+129:             builder.RegisterScreen<MatchmakingViewModel, MatchmakingView>(MatchmakingView.AssetKey, ScreenOptions.Modal);
+144:             builder.RegisterScreen<CharacterPickerViewModel, CharacterPickerView>(CharacterPickerView.AssetKey, ScreenOptions.None);
+558:                 if (this.disposed || this.navigator.IsBusy || this.navigator.Top is SecureAccountViewModel) return;
+562:                     await this.navigator.PushAsync<SecureAccountViewModel>();
+571:                         $"[Account] secure account popup did not open ({exception.GetType().Name}).");
+
+docs/UI-ARCHITECTURE.md
+186:   `RegisterScreen<TViewModel, TView>(key)`, and are opened through `IScreenNavigator`
+223: with a fallback for an empty message) and `RegisterScreen<LoginViewModel, LoginView>(LoginView.AssetKey,
+291: `RegisterScreen<CharacterPickerViewModel, CharacterPickerView>(CharacterPickerView.AssetKey,
+362: `RegisterScreen<InventoryViewModel, InventoryView>(InventoryView.AssetKey, ScreenOptions.Modal)`
+434: `RegisterScreen<PartyViewModel, PartyView>(PartyView.AssetKey, ScreenOptions.Modal)`,
+439: **The P key.** `PartySceneDriver.Tick()` reads `Keyboard.current.pKey.wasPressedThisFrame` and
+446: logs any other failure once (`[Party] party screen did not open|close (<exception type>)`). No
+489: `Assets/UI/Social/Report/Resources/Social/ReportPlayer.uxml` + `ReportPlayer.uss` (Resources key
+490: `Social/ReportPlayer`, `ReportPlayerView.AssetKey`; no Addressables entry), `Assets/Scripts/UI/Social/Report/`
+491: (`ReportPlayerViewModel`, `ReportPlayerView`, `ReportPlayerRequest`, `IReportPlayerClient`,
+492: `ReportPlayerException`, `ReportPlayerFailure`, `ReportReason`, `ReportReasons`), the RPC caller in
+493: `Assets/Scripts/Nakama/Moderation/` (`ReportPlayerRpc`, `IModerationRpc`, `NakamaModerationRpc`,
+494: `ModerationRpcException`), the adapter `Assets/Scripts/DI/Moderation/NakamaReportPlayerClient.cs`, and the
+497: **Where it opens.** Two places push it, both with `PushAsync<ReportPlayerViewModel, ReportPlayerRequest>`
+507: ViewModels read the player's id from `IReportPlayerClient.UserId`; the `Report` command checks
+512: **MVVM.** `ReportPlayerViewModel : BaseScreenViewModel<ReportPlayerRequest>` holds the target line, the
+520: `IReportPlayerClient`. In MainScene that is `NakamaReportPlayerClient` over `ReportPlayerRpc`: the request
+526: (`NakamaReportPlayerClient.Map`):
+528: | Thrown by `ReportPlayerRpc` | Becomes | The screen shows |
+530: | `ModerationRpcException` gRPC 3 (a field blank or too long, or the target is the caller) | `ReportPlayerFailure.InvalidArgument` | `InvalidArgumentText` |
+531: | `ModerationRpcException` gRPC 8 (burst of 3, then one per minute) | `ReportPlayerFailure.RateLimited` | `RateLimitedText` |
+532: | `ModerationRpcException` gRPC 16 (no session user) | `ReportPlayerFailure.Unauthenticated` | `UnauthenticatedText` |
+533: | `ModerationRpcException` with any other code; `InvalidOperationException` (no session, outage, 5xx, reply without `report_id`) | `ReportPlayerFailure.Unavailable` | `UnavailableText` |
+539: `RegisterScreen<ReportPlayerViewModel, ReportPlayerView>(ReportPlayerView.AssetKey, ScreenOptions.Modal)`,
+540: `ReportPlayerRpc` (scene singleton; its `[Inject]` constructor takes `NakamaSessionService`) and
+541: `NakamaReportPlayerClient` as <identity> (scene singleton). `FriendsViewModel` and
+542: `SocialChatViewModel` resolve the same `IReportPlayerClient`.
+545: `ReportPlayerViewModelTests` for the screen; `Assets/Tests/Editor/Social/` (assembly
+546: `NDC.Tests.Editor.Social`) `ReportPlayerRpcTests` for the payload, the reply and the error contract, and
+548: own-row action. The adapter's mapping (`NakamaReportPlayerClient.Map` / `ToFailure`) is public and static
+549: so it can be tested without a session; `NakamaReportPlayerClientTests` (assembly
+557: reason list cannot reach it; only `ReportPlayerViewModel.Validate` called directly does.
+636: `RegisterScreen<MatchmakingViewModel, MatchmakingView>(MatchmakingView.AssetKey, ScreenOptions.Modal)`,

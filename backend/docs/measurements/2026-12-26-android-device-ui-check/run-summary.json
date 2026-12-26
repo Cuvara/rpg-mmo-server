@@ -1,0 +1,19 @@
+{
+  "run_id": "ui-check-20261226-51968822133",
+  "start_utc": "2026-12-26T17:41:00Z",
+  "end_utc": "2026-12-26T17:46:21.802Z",
+  "hard_stop_utc": "2026-12-26T18:10:00Z",
+  "deployment_freeze_since_utc": "2026-12-26T17:40:00Z",
+  "window_seconds": 321.802,
+  "verdicts": {
+    "login": {"verdict": "FAIL", "cause": "Startup asset-pack exception and social TLS exceptions during guest login; guest tap reaches picker"},
+    "hud": {"verdict": "FAIL", "cause": "Revealed status bar covers Level/Mana; account touch target lies inside navigation region; social TLS errors continue"},
+    "settings": {"verdict": "FAIL-blocked", "cause": "No visible settings control found; Escape and Menu do not open settings"},
+    "report_from_friends": {"verdict": "FAIL-blocked", "cause": "Social service disconnected; F reaches driver but friends screen is refused"},
+    "report_from_chat": {"verdict": "FAIL-blocked", "cause": "Social service disconnected; T reaches driver but chat screen is refused"},
+    "matchmaking": {"verdict": "FAIL", "cause": "M reaches driver; InvalidKeyException: no location for Social/Matchmaking; KeyNotFoundException reported"}
+  },
+  "counts": {"PASS": 0, "FAIL": 3, "FAIL-blocked": 3, "screenshots": 11},
+  "cleanup": {"only_tested_package_force_stopped": true, "app_pid_absent": true, "original_stay_awake": "7", "restored_stay_awake": "7", "reports_submitted": 0, "queues_started": 0},
+  "limits": ["One low-end phone", "One portrait resolution", "Existing guest account", "Report forms, settings controls and queue/cancel unreachable", "Host/device timestamps approximate within about one second"]
+}

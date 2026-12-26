@@ -1,0 +1,8 @@
+Device clock UTC+7; 2026-12-27 00:44:54 <= timestamp < 00:45:29.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 00:44:57.362 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:45:02.758 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:45:08.179 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:45:13.577 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:45:18.984 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:45:24.357 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED

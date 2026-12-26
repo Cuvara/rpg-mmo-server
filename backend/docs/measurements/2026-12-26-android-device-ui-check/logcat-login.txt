@@ -1,0 +1,23 @@
+Device clock UTC+7; 2026-12-27 00:41:52 <= timestamp < 00:42:55.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 00:41:52.889 23375 23395 E Unity   : java.lang.ClassNotFoundException: Didn't find class "com.google.android.play.core.assetpacks.AssetPackManager" on path: DexPathList[[zip file "/data/app/~~O2miCU4p_VW4zy9MKqWm_w==/com.cuvara.indierpgmmo-73-B9ZTmtlPYg4XU_GP6_A==/base.apk"],nativeLibraryDirectories=[/data/app/~~O2miCU4p_VW4zy9MKqWm_w==/com.cuvara.indierpgmmo-73-B9ZTmtlPYg4XU_GP6_A==/lib/arm, /data/app/~~O2miCU4p_VW4zy9MKqWm_w==/com.cuvara.indierpgmmo-73-B9ZTmtlPYg4XU_GP6_A==/base.apk!/lib/armeabi-v7a, /system/lib, /system/system_ext/lib]]
+12-27 00:41:58.904 23375 23395 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-27 00:41:58.924 23375 23395 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+12-27 00:41:58.941 23375 23395 I Unity   : [transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+12-27 00:41:58.942 23375 23395 I Unity   : [transport-security] gateway → <address>: TLS, pinned to the baked certificate
+12-27 00:41:58.943 23375 23395 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-27 00:41:58.944 23375 23395 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-27 00:41:58.961 23375 23395 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-27 00:41:59.894 23375 23395 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=https://<address>:7350 map=map_01 device=<identity>
+12-27 00:41:59.898 23375 23395 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-27 00:41:59.955 23375 23395 I Unity   : [DOTSNet] login: waiting for the login screen
+12-27 00:42:02.133 23375 23395 W Unity   : Additional Lights Cookie Format (GrayscaleHigh) is not supported by the platform. Falling back to 32-bit format (RGBA8 UNorm)
+12-27 00:42:34.352 23375 23395 I Unity   : [Nakama] Authenticated as <identity> (username=<identity>)
+12-27 00:42:34.500 23375 23395 I Unity   : [DOTSNet] login: Guest chosen
+12-27 00:42:34.509 23375 23395 I Unity   : [DOTSNet] Authenticating device=<identity>
+12-27 00:42:34.511 23375 23395 I Unity   : [DOTSNet] Auth OK, user_id=<identity>
+12-27 00:42:34.518 23375 23395 I Unity   : [DOTSNet] character picker: waiting for the player
+12-27 00:42:35.940 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:42:41.366 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:42:46.695 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:42:52.137 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
