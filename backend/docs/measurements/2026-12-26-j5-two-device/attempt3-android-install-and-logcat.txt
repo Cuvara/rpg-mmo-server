@@ -1,0 +1,70 @@
+# J5 attempt 3: Android install transcript and filtered logcat (2026-12-26, all times UTC unless marked)
+# Device SM-A025F, Android 12 (SDK 31), 32-bit userland. adb from the Unity 6000.3.9f1 Android SDK platform-tools.
+# Redacted: VM address <vm-ip>, user/character ids, Nakama username, adb serial, local user name.
+
+## Pre-install state (16:51:49Z)
+adb devices -l: <adb-serial> device product:a02qnnxx model:SM_A025F device:a02q
+pm list packages | grep cuvara: package:com.cuvara.indierpgmmo   (attempt 2 build, versionCode 14, primaryCpuAbi armeabi-v7a)
+/sdcard/Android/data/com.cuvara.indierpgmmo/files/: il2cpp/ only (no backend.env, no PEM)
+
+## Install
+16:51:53Z adb install -r Android.apk (versionCode 16, sha256 2018e4759643e495b210a21e999952fd0fb10afcce25b761e0a8adb8a1958a70)
+  adb.exe: failed to install Android.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package com.cuvara.indierpgmmo signatures do not match previously installed version; ignoring!]
+16:52:09Z adb uninstall com.cuvara.indierpgmmo   (the attempt 2 copy of the app under test; no other package touched)
+  Success
+16:52:11Z adb install -r Android.apk
+  Performing Streamed Install
+  Success   (16:52:20Z; dumpsys: versionCode=16, primaryCpuAbi=armeabi-v7a)
+/sdcard/Android/data/com.cuvara.indierpgmmo: No such file or directory (nothing pushed)
+
+## Launch and input
+16:52:28Z adb logcat -c; adb shell monkey -p com.cuvara.indierpgmmo -c android.intent.category.LAUNCHER 1
+16:52:48Z adb shell input tap 360 760        (Play as guest)
+16:53:45Z adb shell input tap 389 800        (character name field)
+16:53:47Z adb shell input text J5Android; adb shell input keyevent 111 (Escape, closes the keyboard)
+16:54:05Z adb shell input tap 360 822        (Create; character created, picker shows Play)
+16:54:52Z adb shell input tap 360 844        (Play)
+17:05:29Z adb shell am force-stop com.cuvara.indierpgmmo
+
+## Filtered logcat of the app process (device clock is UTC+7: 23:52 device = 16:52Z)
+## Filter: Unity tag lines that start with a [Tag] or name an exception type; stack frames removed.
+23:52:29.858 I Unity   : ApplicationInfo 'com.cuvara.indierpgmmo', Version '0.5.0', Min API Level '26', Target API Level '36'
+23:52:29.858 I Unity   : Built from '6000.6/staging' branch, Version '6000.6.7f1 (b22767f04f04)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'armeabi-v7a', Stripping 'Enabled'
+23:52:29.858 I Unity   : Device Model 'samsung SM-A025F', OS 'Android OS 12 (API 31)'
+23:52:32.146 I Unity   : Product Name: IndieRPGMMOAdventure
+23:52:36.659 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+23:52:36.683 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+23:52:36.706 I Unity   : [transport-security] Nakama (auth, meta) → <vm-ip>: https, pinned to the baked certificate
+23:52:36.706 I Unity   : [transport-security] gateway → <vm-ip>: TLS, pinned to the baked certificate
+23:52:36.707 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+23:52:36.708 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+23:52:36.734 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+23:52:37.763 I Unity   : [DOTSNet] backend gateway=<vm-ip>:8000 nakama=https://<vm-ip>:7350 map=map_01 device=<machine>
+23:52:37.765 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+23:52:37.816 I Unity   : [DOTSNet] login: waiting for the login screen
+23:52:48.706 I Unity   : [Nakama] Authenticated as <android-user-id> (username=<android-username>)
+23:52:48.848 I Unity   : [DOTSNet] login: Guest chosen
+23:52:48.856 I Unity   : [DOTSNet] Authenticating device=<machine>
+23:52:48.857 I Unity   : [DOTSNet] Auth OK, user_id=<android-user-id>
+23:52:48.863 I Unity   : [DOTSNet] character picker: waiting for the player
+23:52:50.290 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+23:52:50.290 E Unity   : Rethrow as AuthenticationException: Authentication failed, see inner exception.
+23:52:50.290 E Unity   : Rethrow as SocialTransportException: Authentication failed, see inner exception.
+23:52:50.290 E Unity   : Rethrow as SocialException: Authentication failed, see inner exception.
+23:54:51.601 I Unity   : [DOTSNet] character picker: created 'J5Android' (<android-character-id>)
+23:54:51.602 I Unity   : [DOTSNet] character: J5Android (id=<android-character-id>, created)
+23:54:51.612 I Unity   : [DOTSNet] State -> Authenticating
+23:54:53.249 I Unity   : [Net] authenticated with the gateway as '<android-user-id>'
+23:54:53.253 I Unity   : [DOTSNet] State -> Assigning
+23:54:53.438 I Unity   : [Net] map 'map_01' assigned to <vm-ip>:9000 over KCP/UDP
+23:54:53.455 I Unity   : [DOTSNet] State -> Joining
+23:54:54.080 I Unity   : [Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+23:54:54.158 I Unity   : [Net] joined <vm-ip>:9000 as '<android-user-id>'
+23:54:54.159 I Unity   : [DOTSNet] State -> InWorld
+23:54:54.161 I Unity   : [DOTSNet] IN WORLD as <android-user-id>
+23:54:54.203 I Unity   : [DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+23:54:54.204 I Unity   : [DotsWorldBridge] Session began: view generation 2, binder and predictor reset.
+23:54:54.230 W Unity   : [Economy] initial catalog load failed: could not fetch http://127.0.0.1:9101/content: Cannot connect to destination host
+23:54:54.231 W Unity   : [Content] could not fetch http://127.0.0.1:9101/content: Cannot connect to destination host
+
+## Exception counts in the dump (16:52:28Z-17:05:29Z): 140 "TlsException ... UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED" lines and 140 "Rethrow as SocialException" lines, about 11 per minute from 16:52:50Z (the Nakama social socket retrying; stack frames name Cuvara.Netcode.Social.Nakama.NakamaSdkSocialSocket.ConnectAsync); 'Curl error' or 'Server key invalid' lines: 0
