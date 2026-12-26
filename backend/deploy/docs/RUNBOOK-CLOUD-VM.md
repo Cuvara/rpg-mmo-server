@@ -843,6 +843,26 @@ has exit code `0`; `75` means another maintenance run held the lock and the step
 configuration. For prune, exit `4` means pruning completed but free space remains below the hygiene alert threshold;
 CD records a warning and continues. The install step treats other nonzero exits as failures.
 
+The install step accepts a checkout made under the Ubuntu default umask `0002` with user-private groups. The
+source directory, its `.git` and every ancestor the source account owns must not be writable by others. Group
+write (`775`, also `2775`) is accepted only when the entry's group is the source account's user-private group:
+its primary group, a group of the same name with no members, not the primary group of any other account, and
+neither the primary group of `gha-runner` nor one of its groups. Root-owned ancestors and
+`/etc/rpg-mmo/host-maint.env` must not be writable by group or others at all. The wrapper still checks that
+`gha-runner` cannot write any of these paths (this also catches ACLs), and a failed account lookup refuses with
+exit `2`. Any other group- or other-writable source fails with `source is writable by group or others` or
+`ancestor is writable by group or others`.
+
+The wrapper never updates itself, so a fixed `rpg-host-maint` reaches the VM only when an operator reruns
+`sudo ./host/install-disk-hygiene.sh` from a merged checkout (human-gated). Until then, an operator with a
+wrapper that predates this rule can make the checkout pass the old check without loosening anything:
+
+```bash
+chmod g-w <source-checkout> <source-checkout>/.git
+```
+
+Git restores no directory modes, so this holds until the checkout is recreated.
+
 **Incident, 2026-12-17.** The root filesystem of the cloud test VM (29 GB, at the
 free-tier limit; growing it costs money) reached 100% with 54 MB free. The run lead freed
 2.9 GB with `docker builder prune -f` and a journal vacuum. Measured consumers before the
