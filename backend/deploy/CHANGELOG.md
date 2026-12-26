@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- CD now builds the realtime images before stopping services, preventing a runner disk-full build failure from
+  taking down the running stack (fix for run 51913884276). A pre-deploy free-space check uses
+  `vars.CD_MIN_FREE_GB` (default `6`) and stops the run when available space is below the configured minimum.
+- After a successful deploy on `develop`, the optional host-maintenance job runs when
+  `vars.HOST_MAINT_ENABLED` is `true`. It installs host scripts from the deployed commit through the root-owned
+  `rpg-host-maint` wrapper, then prunes with `rpg-disk-hygiene --scope cd`. Each hygiene run considers superseded
+  CD images for removal when `DISK_HYGIENE_SUPERSEDED=1` (the default), while retaining in-use and rollback images.
+- The one-time `install-disk-hygiene.sh` setup installs `rpg-host-maint` and its restricted sudoers rule; CD does
+  not install or update these entry points until that human-gated setup is done. See the cloud VM runbook's
+  "CD host maintenance" section.
 - Disk hygiene install env and image keep rules (s31 follow-up to the VM disk-hygiene window). A fresh
   `install-disk-hygiene.sh` left `DISK_HYGIENE_TENANT_STATE_DIRS` at a default path that did not exist on the test VM
   and `DISK_HYGIENE_CONTROL_PLANE_REPOS` empty, so the timer kept neither the per-tenant previous release nor the
@@ -26,6 +36,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (timer)" and `host/disk-hygiene.env.example`. Installing or applying on the VM stays a human-gated step.
 
 ### Added
+- A gated CD host-maintenance job and the `rpg-host-maint` wrapper for installing host scripts and pruning
+  superseded CD images after deployment. The operator enables it with `HOST_MAINT_ENABLED=true` only after the
+  one-time root installation; details and exit codes are in `RUNBOOK-CLOUD-VM.md`.
 - Drill record `docs/drills/2026-12-26-vm-disk-capacity.md`: second and third windows. Second: the disk was full
   after a failed CD build. disk-hygiene was installed from `b1c4faeb` and the system-daemon build cache of the failed
   build pruned (2.877 GB), taking free space from 0.41 GiB to 3.21 GiB. The queue could not drain under the old
