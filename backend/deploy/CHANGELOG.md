@@ -47,6 +47,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ahead of the rootless step. Tests: `tests/test_disk_hygiene.py` (fence, above threshold, timeout, knob 0, dry run,
   failing prune, pgrep error, surviving listener, invalid knobs). Docs: `RUNBOOK-CLOUD-VM.md` "Rootless runner
   daemons", `host/disk-hygiene.env.example`.
+  Fix round: the deploy hold is re-read in every poll round of the fence wait; a hold that appears meanwhile gives
+  the stopped units back and skips the prune (`rootless_fence_held=1`, not a failed step). The rootless
+  `volume prune -f` runs only when the rootless daemon reports Docker major version >= 23 (`docker version`); an older
+  or unreadable version skips it and counts `rootless_volume_prune_skipped_old` (both keys appended at the end of the
+  summary line). The fence includes the CD runner (`gha-runner`), so CD deploys wait up to
+  `DISK_HYGIENE_ROOTLESS_FENCE_WAIT` seconds during the fence window. `runners_fenced` also counts the units the
+  fence restarts.
 - Drill record `docs/drills/2026-12-25-disk-hygiene-apply.md`: the s31 disk hygiene follow-up installed and run once with
   `--apply` on the cloud test VM after a dry run and a keep-set gate (2 CD images removed, step failures 0, about
   103 MiB freed, disk still at 90%), plus the capacity and CI flake follow-ups.

@@ -58,6 +58,11 @@ case "$1" in
     esac ;;
   builder) [[ -e $F/builder_fail ]] && exit 1; exit 0 ;;
   volume) [[ -e $F/volume_fail ]] && exit 1; exit 0 ;;
+  version)
+    # docker version --format {{.Server.Version}}: 27.3.1 unless a test sets docker_version.txt.
+    [[ -e $F/version_fail ]] && exit 1
+    if [[ -e $F/docker_version.txt ]]; then cat "$F/docker_version.txt"; else echo 27.3.1; fi
+    exit 0 ;;
   buildx)
     case "$2" in
       du)
@@ -128,6 +133,10 @@ exit 1
     "sleep": r'''#!/usr/bin/env bash
 echo "sleep|$*" >> "$FAKE_LOG"
 n=$(cat "$FAKE_DIR/sleep.count" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_DIR/sleep.count"
+# A deploy hold appears while the fence waits: the test names the hold file in sleep.hold_target.
+if [[ -e $FAKE_DIR/sleep.hold_target ]]; then
+  printf 'expires=2099-01-01T00:00:00Z\n' > "$(cat "$FAKE_DIR/sleep.hold_target")"
+fi
 ''',
     "systemctl": r'''#!/usr/bin/env bash
 echo "systemctl|$*" >> "$FAKE_LOG"
@@ -670,15 +679,17 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(all(c[1].startswith("unix://") and c[1].endswith("/1002/docker.sock") for c in rootless))
         self.assertEqual(sorted(c[2] for c in rootless), sorted([
             "builder prune -f --filter until=72h", "builder prune -f --max-used-space 1gb",
-            "image prune -a -f --filter until=24h", "volume prune -f", r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"]))
+            "image prune -a -f --filter until=24h", "volume prune -f", "version --format {{.Server.Version}}",
+            r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"]))
         self.assertTrue([c for c in self.calls() if c[0] == "runuser" and c[1].startswith("-u ghrunner -- ")])
         # Unused images go before the build cache on the rootless daemon too.
         order = [c[2].split(" -f")[0] for c in rootless]
         self.assertEqual(order[0], "image prune -a")
-        # Then the anonymous-volume prune, then the build cache.
-        self.assertEqual(order[1], "volume prune")
-        self.assertEqual(order[2:4], ["builder prune", "builder prune"])
-        self.assertTrue(order[4].startswith("buildx ls"))
+        # Then the Docker version read, the anonymous-volume prune, then the build cache.
+        self.assertEqual(order[1], "version --format {{.Server.Version}}")
+        self.assertEqual(order[2], "volume prune")
+        self.assertEqual(order[3:5], ["builder prune", "builder prune"])
+        self.assertTrue(order[5].startswith("buildx ls"))
 
     def test_rootless_dry_run_calls_nothing_on_the_rootless_daemon(self):
         self.full_scenario()
@@ -730,6 +741,32 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
         _, kv = self.summary(proc)
         self.assertEqual(kv["step_failures"], "1")
+
+    def test_the_rootless_volume_prune_runs_only_on_docker_23_or_newer(self):
+        host = self.make_rootless_socket()
+        for version, runs in (("27.3.1\n", True), ("23.0.0\n", True), ("20.10.24\n", False),
+                              ("22.9.9\n", False), ("", False), ("garbage\n", False)):
+            with self.subTest(version=version):
+                self.log.unlink(missing_ok=True)
+                (self.fake / "docker_version.txt").write_text(version, encoding="utf-8", newline="\n")
+                _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+                args = self.docker_args(host)
+                self.assertIn("version --format {{.Server.Version}}", args)
+                self.assertEqual([a for a in args if "volume" in a], [self.ROOTLESS_VOLUME_PRUNE] if runs else [])
+                self.assertEqual((kv["rootless_volumes_pruned"], kv["rootless_volume_prune_skipped_old"],
+                                  kv["step_failures"]), (("1", "0", "0") if runs else ("0", "1", "0")))
+                # The rest of the prune still runs, and the version is read on the rootless daemon only.
+                self.assertIn(self.ROOTLESS_PRUNE_A, args)
+                self.assertIn("builder prune -f --max-used-space 1gb", args)
+                self.assertFalse([a for a in self.docker_args("") if a.startswith("version")])
+
+    def test_an_unreadable_docker_version_skips_the_rootless_volume_prune(self):
+        host = self.make_rootless_socket()
+        (self.fake / "version_fail").write_text("", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual([a for a in self.docker_args(host) if "volume" in a], [])
+        self.assertEqual((kv["rootless_volumes_pruned"], kv["rootless_volume_prune_skipped_old"],
+                          kv["step_failures"]), ("0", "1", "0"))
 
     def test_a_dry_run_runs_no_volume_prune_and_reports_the_would_key(self):
         self.make_rootless_socket()
@@ -927,6 +964,29 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(self.docker_args(host), [])
         self.assertEqual((kv["rootless_fenced"], kv["rootless_fence_timeout"], kv["rootless_pruned"],
                           kv["step_failures"]), ("0", "1", "0", "0"))
+
+    def test_a_deploy_hold_appearing_during_the_wait_restarts_the_units_and_skips_the_prune(self):
+        host = self.fence_setup()
+        self.make_runner("runner2", self.UNIT2)
+        (self.fake / "sleep.hold_target").write_text(posix(self.hold), encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.FENCE_ENV))
+        # runner2 is idle and gets fenced; runner1's worker runs on. The first sleep creates the hold.
+        self.assertEqual(self.unit_calls(), [f"stop {self.UNIT2}", f"start {self.UNIT2}"])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual(self.calls().count(["sleep", "5"]), 1)
+        self.assertEqual((kv["rootless_fence_held"], kv["rootless_fenced"], kv["rootless_fence_timeout"],
+                          kv["rootless_pruned"], kv["step_failures"], kv["runner_restart_failed"]),
+                         ("1", "0", "0", "0", "0", "0"))
+        # The summary keeps the run-start view of the hold.
+        self.assertEqual((kv["held"], kv["hold_expired"]), ("0", "0"))
+        # The unit came back before the rest of the run (journal vacuum) and nothing else was stopped.
+        self.assertLess(self.call_index("systemctl", f"start {self.UNIT2}"),
+                        self.call_index("journalctl", "--vacuum"))
+
+    def test_a_fence_without_a_hold_reports_no_hold(self):
+        self.fence_setup(idle_after_sleeps=1)
+        _, kv = self.ok(self.run_script("--apply", env=self.FENCE_ENV))
+        self.assertEqual((kv["rootless_fence_held"], kv["rootless_fenced"]), ("0", "1"))
 
     def test_a_fence_knob_of_zero_disables_the_fence(self):
         host = self.fence_setup(idle_after_sleeps=1)
@@ -1149,7 +1209,8 @@ class DiskHygieneTests(unittest.TestCase):
                 "dangling_mode", "dangling_removed", "dangling_kept", "dangling_rm_failed",
                 "disk_alert", "disk_alert_reason",
                 "unused_images_kept_rollback", "rootless_skipped_busy", "rootless_pruned",
-                "rootless_fenced", "rootless_fence_timeout", "rootless_volumes_pruned"]
+                "rootless_fenced", "rootless_fence_timeout", "rootless_volumes_pruned",
+                "rootless_fence_held", "rootless_volume_prune_skipped_old"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))

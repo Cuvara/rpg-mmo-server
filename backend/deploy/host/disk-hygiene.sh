@@ -45,7 +45,14 @@
 #     the idle path (never a system prune, never a killed process, a volume command only the
 #     rootless `volume prune -f` below) and restarts the units right after it, also when a
 #     prune fails. A timeout restarts the units without a prune (rootless_fence_timeout). A dry
-#     run only reports rootless_would_fence. A deploy hold and the run lock apply as always;
+#     run only reports rootless_would_fence. A deploy hold and the run lock apply as always, and
+#     the hold is re-read in every poll round: a hold that appears during the wait gives the units
+#     back and skips the prune (rootless_fence_held=1, not a failed step). The fence covers every
+#     runner in DISK_HYGIENE_RUNNER_DIRS, the CD runner (gha-runner) included, so a CD deploy
+#     queues for the fence window (at most DISK_HYGIENE_ROOTLESS_FENCE_WAIT seconds). The rootless
+#     `volume prune -f` runs only when `docker version` of that rootless daemon reports a server
+#     major version >= 23 (anonymous volumes only); an older or unreadable version skips it
+#     (rootless_volume_prune_skipped_old). runners_fenced also counts the units this path restarts;
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
 #   - fences job acceptance while a runner is cleaned: stops the systemd unit of an idle runner
 #     only (stopping a unit cancels a running job), re-checks, cleans, restarts it, also on error
@@ -78,12 +85,13 @@ the image a container uses or its rollback image), old unused images of every ot
 kept per repository, never an image any container uses nor its rollback image), the build cache
 of the system daemon, the buildx docker-container builders and the rootless daemons (only while
 no Runner.Worker process runs: unused images older than DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS,
-default 24, 0 = dangling images only, then `volume prune -f` (no -a: unused anonymous volumes
-only, named volumes stay), then the build cache with its size cap; never a volume on the system
+default 24, 0 = dangling images only, then `volume prune -f` (Docker 23+ only; no -a: unused
+anonymous volumes only, named volumes stay), then the build cache with its size cap; never a volume on the system
 daemon;
 when a worker runs and free space is below DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE, default 10G,
-0 = off, the runner listener units are stopped while the jobs finish, the daemons are pruned
-and the units restarted at once),
+0 = off, the runner listener units (the CD runner included, so CD deploys wait up to
+DISK_HYGIENE_ROOTLESS_FENCE_WAIT seconds) are stopped while the jobs finish, the daemons are
+pruned and the units restarted at once; a deploy hold during the wait aborts it),
 truncates container json logs over
 DISK_HYGIENE_CONTAINER_LOG_MAX, cleans idle runner _work and _diag and vacuums the journal.
 Both modes estimate the bytes freed; a dry run prints one "would free about" line with the total.
@@ -311,6 +319,10 @@ rootless_fenced=0
 rootless_fence_timeout=0
 # Rootless daemons that got (dry run: would get) the anonymous volume prune.
 rootless_volumes_pruned=0
+# A deploy hold that appeared while the fence waited, and the rootless daemons whose volume prune
+# was skipped because the daemon is older than Docker 23 or its version could not be read.
+rootless_fence_held=0
+rootless_volume_prune_skipped_old=0
 
 # Byte estimates: a plain integer once known, '?' while unknown. They are filled in before the
 # step that deletes the matching data, in both modes, and never make the run fail.
@@ -462,8 +474,10 @@ print_summary() {
   printf ' disk_alert=%s disk_alert_reason=%s' "$disk_alert" "$disk_alert_reason"
   printf ' unused_images_kept_rollback=%s rootless_skipped_busy=%s %s=%s' \
     "$unused_images_kept_rollback" "$rootless_skipped_busy" "$rootless_key" "$rootless_pruned"
-  printf ' %s=%s rootless_fence_timeout=%s %s=%s\n' "$fenced_key" "$rootless_fenced" \
+  printf ' %s=%s rootless_fence_timeout=%s %s=%s' "$fenced_key" "$rootless_fenced" \
     "$rootless_fence_timeout" "$volumes_key" "$rootless_volumes_pruned"
+  printf ' rootless_fence_held=%s rootless_volume_prune_skipped_old=%s\n' \
+    "$rootless_fence_held" "$rootless_volume_prune_skipped_old"
 }
 
 # node-exporter textfile metrics (--apply only, DISK_HYGIENE_TEXTFILE set). Written to a temp
@@ -547,6 +561,19 @@ check_holds() {
       hold_expired=$((hold_expired + 1))
     fi
   done
+}
+
+# True (0) when a deploy hold is in force NOW. The run-start check is not enough for the rootless
+# fence, which waits for minutes. Same rules as check_holds; `held` and hold_expired keep their
+# run-start values so the summary does not change.
+hold_active_now() {
+  local saved_expired=$hold_expired now_held
+  held=0
+  check_holds
+  now_held=$held
+  held=0
+  hold_expired=$saved_expired
+  ((now_held))
 }
 
 check_holds
@@ -1496,12 +1523,12 @@ fence_wanted() {
 # runner dir to fence (nothing to do, not a failure).
 FENCE_ALL=0
 fence_poll() {
-  local runner real unit seen=0
+  local runner real unit n_runners=0
   FENCE_ALL=1
   for runner in ${runner_arr[@]+"${runner_arr[@]}"}; do
     [[ -d $runner ]] || continue
     real=$(realpath -e -- "$runner" 2>/dev/null) || continue
-    seen=$((seen + 1))
+    n_runners=$((n_runners + 1))
     unit=$(runner_unit "$real")
     if [[ -n $unit ]] && "$SYSTEMCTL" is-active -q "$unit" >/dev/null 2>&1; then
       if runner_busy "$runner"; then
@@ -1524,18 +1551,25 @@ fence_poll() {
       FENCE_ALL=0
     fi
   done
-  ((seen > 0)) || return 2
+  ((n_runners > 0)) || return 2
   return 0
 }
 
 # Fences the runners one by one as their jobs end and waits, at most FENCE_WAIT seconds, until
 # every runner is fenced and no Runner.Worker runs. Returns 0 with the fenced units still
 # stopped (the caller prunes, then restarts them); returns 1 after it has restarted the units it
-# stopped, when the fence failed or the wait timed out (rootless_fence_timeout). A pgrep error
-# counts as a busy worker (fail closed).
+# stopped, when the fence failed, the wait timed out (rootless_fence_timeout) or a deploy hold
+# appeared meanwhile (rootless_fence_held: the units are given back, no prune; the ci-runner-gate
+# pauses the runners itself under a hold). The hold is re-read at the start of every poll round,
+# before any further unit is stopped. A pgrep error counts as a busy worker (fail closed).
 rootless_fence() {
   local rc waited=0 step
   while :; do
+    if hold_active_now; then
+      rootless_fence_held=1
+      restart_stopped
+      return 1
+    fi
     rc=0
     fence_poll || rc=$?
     if ((rc == 1)); then
@@ -1562,6 +1596,18 @@ rootless_fence() {
     "$SLEEP" "$step" >/dev/null 2>&1 || true
     waited=$((waited + step))
   done
+}
+
+# True (0) when the rootless daemon of user $1 (uid $2) reports a server major version >= 23, where
+# `volume prune -f` removes only unused anonymous volumes. An unreadable or odd version is false
+# (fail closed). ROOTLESS_HOME is set by the caller.
+rootless_volume_prune_safe() { # user uid
+  local ver major
+  ver=$(rootless_docker "$1" "$2" version --format '{{.Server.Version}}' 2>/dev/null) || return 1
+  ver=${ver%%$'\n'*}
+  major=${ver%%.*}
+  [[ $major =~ ^[0-9]+$ ]] || return 1
+  ((10#$major >= 23))
 }
 
 rootless_step() {
@@ -1610,9 +1656,14 @@ rootless_step() {
     else
       rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
     fi
-    # No -a/--all: Docker 23+ removes only unused anonymous volumes, named volumes stay.
-    rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
-    rootless_docker "$user" "$uid" volume prune -f >/dev/null 2>&1 || fail_step
+    # No -a/--all: Docker 23+ removes only unused anonymous volumes, named volumes stay. Before 23
+    # `volume prune -f` removes every unused volume, so an older or unreadable daemon is skipped.
+    if rootless_volume_prune_safe "$user" "$uid"; then
+      rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
+      rootless_docker "$user" "$uid" volume prune -f >/dev/null 2>&1 || fail_step
+    else
+      rootless_volume_prune_skipped_old=$((rootless_volume_prune_skipped_old + 1))
+    fi
     rootless_docker "$user" "$uid" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
     rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
     if [[ -n $ROOTLESS_HOME ]]; then

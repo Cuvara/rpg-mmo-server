@@ -983,10 +983,20 @@ runners and hold build images only (on the test VM the home `.local` of `ghrunne
   before it is stopped, and the EXIT/INT/TERM trap restarts it on any other exit. On a wait timeout the units stopped so far are restarted without a prune
   (`rootless_fence_timeout`, not a failed step). It never runs a system
   prune and never kills a process; the only volume command is the rootless anonymous-volume
-  prune above. The deploy hold and the run lock apply as before. Summary
-  keys: `rootless_fenced` (in dry run `rootless_would_fence`) and `rootless_fence_timeout`, at
-  the end of the line. A runner stays without a listener for up to the wait: raise the free
-  space threshold only when that cost is acceptable.
+  prune above. The run lock applies as before, and the deploy hold is checked at run start AND
+  again in every poll round of the wait: a hold that appears meanwhile stops the fence, gives
+  back the units stopped so far the way the run gives runners back today (the CI runner gate
+  pauses the runners itself under a hold), runs no prune and counts `rootless_fence_held=1`
+  (not a failed step). The volume prune runs only when `docker version --format
+  '{{.Server.Version}}'` of that rootless daemon reports a major version >= 23, where `volume prune -f`
+  removes only anonymous volumes; an older or unreadable version skips it and counts
+  `rootless_volume_prune_skipped_old` (fail closed). Summary keys: `rootless_fenced` (in dry run
+  `rootless_would_fence`), `rootless_fence_timeout`, `rootless_fence_held` and
+  `rootless_volume_prune_skipped_old`, at the end of the line; `runners_fenced` also counts the units
+  this fence restarts. **The fence includes the CD runner (`gha-runner`):** it is one of the
+  `RUNNER_DIRS`, so CD deploys wait too during the fence window, at most `ROOTLESS_FENCE_WAIT`
+  seconds. A runner stays without a listener for up to the wait: raise the free space threshold
+  only when that cost is acceptable.
 
 **Dangling step.** The dangling step honours the keep set. When no dangling (untagged) ID is
 in use or in the keep set, it runs the bulk `docker image prune -f --filter until=<age>`
