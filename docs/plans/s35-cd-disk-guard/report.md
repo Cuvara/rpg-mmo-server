@@ -1,4 +1,4 @@
-PASS: https://github.com/Cuvara/rpg-mmo-server/pull/679, CI green (15 of 15 checks pass on 19d349ab)
+QA PASS: round 3 gate READY_FOR_PR; PR delivery and current-head CI pending.
 
 # Run report - s35-cd-disk-guard / server (integration, round 1 then round 2)
 
@@ -163,3 +163,105 @@ Command: `factory-pipeline.py gate <plan>`   Result: READY (Gate: READY_FOR_PR, 
 - Tokens: not recorded
 
 VERDICT (round 2 QA): PASS
+
+---
+
+# Round 3 - rootless-prune
+
+QA PASS: resume gate READY_FOR_PR at c626dbf8. The run lead committed the inherited report draft, and the cross-model review blocker is cleared. Current-head CI is pending PR creation.
+
+PR scope: develop already contains rounds 1 and 2. Round 3 carries 7c8f1eb0, 16952fe6, 98124b43 and merge 7fd749a4, plus any future run-report commit.
+
+Root cause: the rootless step was inside the scope-all block, so the CD wrapper (--scope cd) never detected rootless daemons. The second defect was the host-wide Runner.Worker busy gate, which skipped all rootless daemons while the CD runner itself was busy. The fix runs rootless maintenance in both scopes and checks each daemon owner before pruning; unrelated users no longer block an idle daemon.
+
+Review: claude-sonnet-5-5 cross-model PASS at 98124b431d02bfbccd537e35a0be3071833e3229 is recorded. Four nonblocking documentation/comment nits remain: RUNBOOK-CLOUD-VM.md:1035, :1304, :1403 and disk-hygiene.sh:1522 (load_workers comment). The earlier Codex review and QA were SAME_MODEL; integration QA PASS at 7fd749a4 remains recorded and was reused on resume as instructed.
+
+# QA report - s35-cd-disk-guard / server (integration, round 3)
+
+Candidate SHA: 7fd749a4baa174f571348b9a8acec3f002340039 (`git rev-parse HEAD`: equal)
+QA agent: codex, gpt-6.1-sol medium. Implementers: cd-disk-guard codex; host-maint-source-fix claude; rootless-prune codex.
+Review and QA for round 3: SAME_MODEL. Independent fresh integrator session; no subagents.
+Tree: fix-deploy-s35-cd-disk-guard, branch fix/deploy/s35-cd-disk-guard.
+
+## Acceptance criteria
+| Task | Criterion | State | Evidence |
+|---|---|---|---|
+| cd-disk-guard | images build before services stop | PASS | cd.yml:1433 build precedes stop at 1470; test_build_precedes_service_changes |
+| cd-disk-guard | early df check | PASS | cd.yml:738 checks before sync/service changes; threshold, Docker/df failure, missing directory tests in test_cd_disk_guard |
+| cd-disk-guard | post-deploy prune | PASS | cd.yml:1964 invokes fixed wrapper; rpg-host-maint:67 passes --apply --scope cd with EnvironmentFile |
+| cd-disk-guard | host scripts installed by CD | PASS | cd.yml:1954; test_host_maint checks verified archive, idempotence, operator env preservation, no activation |
+| host-maint-source-fix | private-group writable source accepted; runner-writable source refused | PASS | rpg-host-maint:122,149 trust checks; test_private_group_writable_checkout_is_accepted_and_installs (4 cases); test_unsafe_group_or_other_write_is_refused (16 cases against source and git) |
+| host-maint-source-fix | prune precedes free-space check | PASS | cd.yml:725 before 738; test_prune_then_disk_check_follow_hold_recheck_for_all_modes |
+| host-maint-source-fix | tests cover both | PASS | test_host_maint and test_cd_disk_guard included in full Linux discover; wrapper suite separately 23 tests OK |
+| rootless-prune | rootless_daemons=0 root cause named | PASS | Base 0954685b places rootless_step inside scope-all block; host-wide any_worker_running uses pgrep -a -x Runner.Worker. CD wrapper uses --scope cd. Current lines 1344,1476 move rootless_step outside scope-all; lines 1370,1438,1448 check daemon owner. test_cd_scope_prunes_the_default_rootless_user_and_its_buildx_cache and test_another_users_worker_does_not_block_the_rootless_daemon_in_either_scope reproduce both causes |
+| rootless-prune | default daemon unused images pruned; busy runner skipped | PASS | Default ROOTLESS_USERS=ghrunner, age=24; image prune -a -f --filter until=24h. test_cd_scope_prunes_the_default_rootless_user_and_its_buildx_cache and test_cd_scope_skips_the_daemon_when_its_user_has_a_worker |
+| rootless-prune | detection, prune, busy skip tests | PASS | Above plus missing socket, pgrep failure, dry run, both scopes, API 1.42 volume safety and buildx HOME tests in test_disk_hygiene |
+
+## Checks
+| Tier | Check | State | Evidence |
+|---|---|---|---|
+| fast | server.ci/python-compile | PASS | run-checks.py --repo server --repo-path <integration checkout> --tier fast --paths .github/workflows/cd.yml backend/deploy/host/disk-hygiene.sh backend/deploy/host/rpg-host-maint backend/deploy/tests/test_disk_hygiene.py; exit 0 |
+| fast | runner/canonical-checkout-guard | PASS | Canonical checkout unchanged; evidence server-20261226T194943-12040-1330e22f.json |
+| plan | actionlint | PASS | actionlint .github/workflows/cd.yml; exit 0, no diagnostics |
+| plan | deploy unittest discover | PASS | WSL Ubuntu, archive of exact candidate; python3 -B -m unittest discover -s backend/deploy/tests -p test_*.py; 843 tests, 830 passed, 13 skipped, 0 failures/errors, 103.348s. Includes test_disk_hygiene, test_disk_hygiene_install, test_host_maint, test_cd_disk_guard and test_cd_deploy |
+| plan | host-maint explicit run | PASS | 23 tests, 0 failures/errors, 4.115s |
+| regression | ci_runner_gate_test.sh | PASS | 7 scenarios, 39 assertions, RESULT=PASS |
+| external | server.ci/ci-run and plan CI green | HUMAN_REQUIRED | Runner external check; authorized PR delivery follows gate, then current-head CI must pass before final PASS report |
+
+## Regressions
+- Full deploy suite includes unrelated deploy, bootstrap, configuration and monitoring contracts: 843 tests total.
+- git diff --check: exit 0.
+- Failing at base: none observed. Fixed known failures: none claimed.
+
+## Edge and failure cases
+- Missing socket: no daemon commands; owner busy: no prune; other owner busy: prune proceeds.
+- pgrep errors 2 and 3: daemon skipped, fail closed; repeated owner check before mutation.
+- Dry run: no mutations. Rootless volume prune pins API 1.42; old or unreadable Docker version skips volume prune.
+- df/docker failures, invalid or zero thresholds, exact threshold, new deploy directory, pre-check prune exits 0/4/75/1/2 covered.
+- Private-group mode 775 and 2775 accepted; other-write, shared groups, runner membership, malformed lookups refused.
+
+## NOT_RUN
+- Current-head CI: gh pr checks <pr> --watch, performed after gate and push as required by delivery order.
+- Live VM verification: next CD after owner merge in a granted window; no VM access or local Docker used.
+- 13 unittest skips are suite-declared platform/tool limitations; no test filter excluded a deploy suite.
+
+## Findings
+- No blocking findings. Full suite emitted one non-fatal ResourceWarning about an unclosed test file handle.
+- No tests/run-all.sh process was started. Both started Linux test commands have exited; no run-all slot names this checkout.
+
+VERDICT: PASS
+
+
+## Gate
+
+Command: factory-pipeline.py gate <plan>. Resume result: READY_FOR_PR at c626dbf8, exit 0.
+
+- Blockers: none. Run lead committed the inherited report draft at c626dbf8.
+- Previous rootless-prune cross-model blocker: cleared by recorded Claude review PASS.
+- Resume fast checks at c626dbf8: python-compile PASS (exit 0); canonical-checkout-guard PASS. Evidence: server-20261226T200020-7328-24719d1c.json. External ci-run remains HUMAN_REQUIRED until PR CI completes.
+- Gate confirms QA at 7fd749a4 covers c626dbf8 because only run lead files changed.
+- Delivery commands: git push -u origin fix/deploy/s35-cd-disk-guard; gh pr create --base develop --head fix/deploy/s35-cd-disk-guard --body-file docs/plans/s35-cd-disk-guard/report.md; gh pr checks <pr> --watch. The task explicitly selects develop instead of the gate's pinned base SHA.
+- Resume verified HEAD equals the specified candidate; deploy suites were not rerun, as instructed by the run lead. The recorded integration QA covers 843 tests: 830 passed, 13 skipped, 0 failures/errors.
+- NOTE server: ci-run HUMAN_REQUIRED.
+- NOTE host-maint-source-fix: SAME_MODEL (fallback: codex unavailable).
+- NOTE host-maint-source-fix: subtask cd-precheck-prune SAME_MODEL (single verify).
+- NOTE host-maint-source-fix: subtask private-group-source SAME_MODEL (single verify).
+
+## PR
+
+- URL: pending creation after this report commit and topic push.
+- Title: fix(deploy): prune idle rootless runner images during CD maintenance
+- Base: develop. Head: fix/deploy/s35-cd-disk-guard.
+- Owner retains merge control; no merge is authorized.
+
+## CI
+
+Current-head CI pending PR creation. Run gh pr checks <pr> --watch until settled and record every result here. Historical CI above does not validate round 3.
+
+## Cost
+
+- Sessions: one integration QA session plus one resumed integration session, no subagents.
+- Models: Codex integration and original verification; claude-sonnet-5-5 cross-model review PASS.
+- Tokens: not recorded.
+
+VERDICT: QA PASS; delivery pending

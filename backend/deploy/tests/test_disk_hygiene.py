@@ -120,6 +120,14 @@ if [[ -e $F/pgrep.worker_after_stop && -e $F/systemctl.stopped ]]; then
   cat "$F/pgrep.worker_after_stop"; exit 0
 fi
 n=$(cat "$F/pgrep.count" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$F/pgrep.count"
+# User-specific fixtures model pgrep -u without changing the host-wide runner fixtures.
+if [[ $1 == -u ]]; then
+  [[ -e $F/pgrep.$2.rc ]] && exit "$(cat "$F/pgrep.$2.rc")"
+  if [[ -e $F/pgrep.$2.txt ]]; then
+    if [[ -s $F/pgrep.$2.txt ]]; then cat "$F/pgrep.$2.txt"; exit 0; fi
+    exit 1
+  fi
+fi
 if [[ -e $F/pgrep.busy_from ]] && (( n >= $(cat "$F/pgrep.busy_from") )); then
   cat "$F/pgrep.busy.txt"; exit 0
 fi
@@ -278,7 +286,7 @@ class DiskHygieneTests(unittest.TestCase):
                 "aaaaaaaaaa true 1.2GB 4 days ago\nbbbbbbbbbb true 300MB 5 days ago\n"
                 "Reclaimable: 1.5GB\nTotal: 1.5GB\n", encoding="utf-8", newline="\n")
 
-    def run_script(self, *args, env=None, runners=True):
+    def run_script(self, *args, env=None, runners=True, default_rootless=False):
         self.flush_fixtures()
         environ = {k: v for k, v in os.environ.items() if not k.startswith("DISK_HYGIENE_")}
         environ["PATH"] = os.pathsep.join([str(self.bin), *self.tool_dirs(), environ.get("PATH", "")])
@@ -299,6 +307,8 @@ class DiskHygieneTests(unittest.TestCase):
             FAKE_HOME=posix(self.home_dir),
             HOME=posix(self.root),
         )
+        if default_rootless:
+            environ.pop("DISK_HYGIENE_ROOTLESS_USERS")
         environ.update(env or {})
         return subprocess.run([BASH, posix(SCRIPT), *args], cwd=self.root, env=environ,
                               capture_output=True, text=True)
@@ -413,7 +423,7 @@ class DiskHygieneTests(unittest.TestCase):
                 self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
                 self.assertEqual(self.calls(), [])
 
-    def test_cd_scope_runs_only_cd_images_dangling_and_system_cache(self):
+    def test_cd_scope_runs_cd_images_dangling_system_cache_and_idle_rootless(self):
         runner, workspace = self.full_scenario()
         (runner / ".service").write_text(UNIT + "\n", encoding="utf-8")
         log = self.make_log(1, 256)
@@ -434,18 +444,23 @@ class DiskHygieneTests(unittest.TestCase):
                 self.assertTrue(workspace.exists())
                 self.assertEqual(log.stat().st_size, 256)
                 self.assertEqual(self.systemctl_calls(), [])
-                skipped = {"journalctl", "pgrep", "getent", "runuser", "id"}
+                skipped = {"journalctl"}
                 self.assertFalse([c for c in self.calls() if c[0] in skipped])
-                args = self.docker_args()
+                args = self.docker_args("")
                 self.assertFalse([a for a in args if a.startswith(("buildx ls", "buildx prune", "volume"))])
                 self.assertFalse([a for a in args if "LogPath" in a or "other/app:old" in a])
-                self.assertFalse([c for c in self.calls() if c[0] == "docker" and c[1]])
+                self.assertEqual(kv["rootless_daemons"], "1")
+                self.assertTrue(all(c[1] == "-u ghrunner -x Runner.Worker"
+                                    for c in self.worker_pgrep_calls()))
                 if mode == "--apply":
+                    self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(self.rootless_host()))
                     self.assertIn("image prune -f --filter until=24h", args)
                     self.assertIn("builder prune -f --filter until=72h", args)
                     self.assertIn("builder prune -f --max-used-space 1gb", args)
                     self.assertTrue([c for c in self.calls() if c[0] == "flock"])
                 else:
+                    self.assertEqual(kv["rootless_would_prune"], "1")
+                    self.assertEqual(self.rootless_calls(), [])
                     self.assertEqual(self.mutating(), [])
 
     def test_help_exits_zero_and_changes_nothing(self):
@@ -815,6 +830,67 @@ class DiskHygieneTests(unittest.TestCase):
     def worker_pgrep_calls(self):
         return [c for c in self.calls() if c[0] == "pgrep" and "Runner.Worker" in c[1]]
 
+    def test_cd_scope_prunes_the_default_rootless_user_and_its_buildx_cache(self):
+        host = self.make_rootless_socket()
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "ci-builder\tdocker-container\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script("--apply", "--scope", "cd", default_rootless=True))
+        self.assertEqual((kv["rootless_daemons"], kv["rootless_pruned"], kv["step_failures"]),
+                         ("1", "1", "0"))
+        self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+        self.assertIn("builder prune -f --filter until=72h", self.docker_args(host))
+        self.assertIn("builder prune -f --max-used-space 1gb", self.docker_args(host))
+        self.assertIn("buildx prune --builder ci-builder -f --filter until=72h", self.docker_args(host))
+        self.assertIn("buildx prune --builder ci-builder -f --max-used-space 1gb", self.docker_args(host))
+        self.assertEqual(self.volume_prune_api_versions(), ["1.42"])
+        self.assertFalse([a for a in self.docker_args("") if a.startswith(("buildx ls", "buildx prune", "volume"))])
+        self.assertEqual([c[1] for c in self.worker_pgrep_calls()],
+                         ["-u ghrunner -x Runner.Worker"] * 2)
+
+    def test_another_users_worker_does_not_block_the_rootless_daemon_in_either_scope(self):
+        host = self.make_rootless_socket()
+        (self.fake / "pgrep.txt").write_text("4242 Runner.Worker\n", encoding="utf-8")
+        (self.fake / "pgrep.gha-runner.txt").write_text("4242\n", encoding="utf-8")
+        (self.fake / "pgrep.ghrunner.txt").write_text("", encoding="utf-8")
+        for scope in ("all", "cd"):
+            with self.subTest(scope=scope):
+                self.log.unlink(missing_ok=True)
+                _, kv = self.ok(self.run_script("--apply", "--scope", scope, default_rootless=True))
+                self.assertEqual((kv["rootless_pruned"], kv["rootless_skipped_busy"]), ("1", "0"))
+                self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+                self.assertEqual([c[1] for c in self.worker_pgrep_calls()],
+                                 ["-u ghrunner -x Runner.Worker"] * 2)
+
+    def test_cd_scope_skips_the_daemon_when_its_user_has_a_worker(self):
+        self.make_rootless_socket()
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        for mode, key in (("--apply", "rootless_pruned"), ("--dry-run", "rootless_would_prune")):
+            with self.subTest(mode=mode):
+                self.log.unlink(missing_ok=True)
+                _, kv = self.ok(self.run_script(mode, "--scope", "cd", default_rootless=True))
+                self.assertEqual((kv["rootless_daemons"], kv["rootless_skipped_busy"], kv[key]),
+                                 ("1", "1", "0"))
+                self.assertEqual(self.rootless_calls(), [])
+
+    def test_cd_scope_user_pgrep_errors_fail_closed(self):
+        self.make_rootless_socket()
+        for rc in ("2", "3"):
+            with self.subTest(rc=rc):
+                self.log.unlink(missing_ok=True)
+                (self.fake / "pgrep.ghrunner.rc").write_text(rc, encoding="utf-8")
+                _, kv = self.ok(self.run_script("--apply", "--scope", "cd", default_rootless=True))
+                self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "0"))
+                self.assertEqual(self.rootless_calls(), [])
+
+    def test_cd_scope_dry_run_counts_the_default_rootless_daemon_without_pruning(self):
+        self.make_rootless_socket()
+        _, kv = self.ok(self.run_script("--scope", "cd", default_rootless=True))
+        self.assertEqual((kv["rootless_daemons"], kv["rootless_would_prune"], kv["rootless_skipped_busy"]),
+                         ("1", "1", "0"))
+        self.assertEqual(self.rootless_calls(), [])
+        self.assertEqual(self.mutating(), [])
+        self.assertFalse([c for c in self.calls() if c[0] == "docker" and "prune" in c[2]])
+
     def test_an_idle_rootless_daemon_gets_the_aged_all_images_prune_and_the_capped_cache_prune(self):
         host = self.make_rootless_socket()
         _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
@@ -824,7 +900,7 @@ class DiskHygieneTests(unittest.TestCase):
             "builder prune -f --max-used-space 1gb"])
         self.assertEqual((kv["rootless_daemons"], kv["rootless_pruned"], kv["rootless_skipped_busy"],
                           kv["step_failures"]), ("1", "1", "0", "0"))
-        # Gate for the step, then the re-check right before the daemon's prune.
+        # Per-user gate, then the per-user re-check right before the daemon's prune.
         self.assertEqual(len(self.worker_pgrep_calls()), 2)
         # The system daemon never gets an all-images prune.
         self.assertFalse([a for a in self.docker_args("") if re.search(r"prune.*(^| )(-a|--all)( |$)", a)])
@@ -916,7 +992,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertRegex(image_prunes[0], r" -a( |$)")
         self.assertIn("--filter until=24h", image_prunes[0])
 
-    def test_a_running_worker_skips_every_rootless_daemon_in_both_modes(self):
+    def test_a_running_worker_of_the_user_skips_its_rootless_daemon_in_both_modes(self):
         self.make_rootless_socket()
         (self.fake / "pgrep.txt").write_text(
             "4242 /home/ghrunner/actions-runner-1/bin/Runner.Worker spawnclient 3 4\n", encoding="utf-8")

@@ -4,7 +4,8 @@
 # repositories, oversized container json logs, stale runner workspaces and oversized journals.
 # Runs as root from systemd, or after CD with --scope cd.
 # --scope cd runs only hold/lock/keep checks, CD images, dangling images, system build cache
-# and the disk alert/summary; it never touches runner units, logs, rootless daemons or journals.
+# plus idle rootless runner daemons and the disk alert/summary; it never touches runner units,
+# logs or journals.
 #
 # Dry run by default; --apply performs the deletions. Safety rules, all enforced here:
 #   - skipped while a deploy hold is in force (hold files are parsed as data, never sourced);
@@ -33,9 +34,9 @@
 #     all-images prune with one documented exception: the rootless runner daemons (DISK_HYGIENE_ROOTLESS_USERS) get
 #     `image prune -a --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (0 = dangling only, as before),
 #     never on the system daemon. That daemon holds CI build images only; docker itself never
-#     prunes an image a container uses. The whole rootless step runs only while no Runner.Worker
-#     process exists (a running worker or a pgrep error skips every rootless daemon, fail closed,
-#     counted as rootless_skipped_busy), and is re-checked right before each daemon's prune.
+#     prunes an image a container uses. Each rootless daemon is skipped while its owner's
+#     Runner.Worker runs or pgrep fails (fail closed, counted as rootless_skipped_busy), with
+#     the per-user check repeated right before that daemon's prune. Other users do not block it.
 #     Each idle rootless daemon also gets `docker volume prune -f` (no -a/--all: unused anonymous
 #     volumes only, named volumes stay) when `docker version` of that daemon reports a server
 #     major version >= 23; an older or unreadable version skips it
@@ -69,8 +70,8 @@ Usage: rpg-disk-hygiene [--apply | --dry-run] [--scope all|cd] [--help]
 
 Dry run is the default: the script reads state and prints what it would remove.
 --scope all is the default. --scope cd runs only hold/lock/keep checks, CD images, dangling
-images, system build cache (age and size cap), then the disk alert and summary. It skips other
-repositories, buildx builders, container logs, rootless daemons, runner dirs and journald,
+images, system build cache (age and size cap), idle rootless daemons, then the disk alert and
+summary. It skips other repositories, system buildx builders, container logs, runner dirs and journald,
 and never stops or starts a systemd unit.
 DISK_HYGIENE_SUPERSEDED=1 (default) removes CD images older than the newest image of the same
 repository a container uses, regardless of age and keep count; in-use, rollback, tenant,
@@ -80,7 +81,8 @@ the image a container uses or its rollback image), old unused images of every ot
 (DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS, default 1, 0 = off; newest DISK_HYGIENE_UNUSED_IMAGE_KEEP
 kept per repository, never an image any container uses nor its rollback image), the build cache
 of the system daemon, the buildx docker-container builders and the rootless daemons (only while
-no Runner.Worker process runs: unused images older than DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS,
+no Runner.Worker process runs as that daemon's owner; pgrep errors skip that daemon:
+unused images older than DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS,
 default 24, 0 = dangling images only, then `volume prune -f` (Docker 23+ only; no -a: unused
 anonymous volumes only, named volumes stay), then the build cache with its size cap; never a
 volume on the system daemon),
@@ -1227,7 +1229,6 @@ if is_apply; then
 fi
 
 # --- 5b. buildx docker-container builders -----------------------------------------------
-if [[ $SCOPE == all ]]; then
 # The system build cache prune only reaches the default builder. A docker-container builder
 # keeps its own cache in a volume of its own; `buildx prune --builder` reaches it. A builder is
 # never removed. The listing is `<name>\t<driver>` per row (`{{.DriverEndpoint}}` is the driver
@@ -1274,6 +1275,7 @@ buildx_step() { # docker command prefix...
   done
 }
 system_docker() { "$DOCKER" "$@"; }
+if [[ $SCOPE == all ]]; then
 buildx_step system_docker
 
 # --- 5c. container json logs over the cap ------------------------------------------------
@@ -1339,12 +1341,13 @@ container_log_step() {
   est_container_logs=$logs_sum
 }
 container_log_step
+fi # scope all: system buildx builders and container logs
 
 # --- 6. rootless runner daemons: unused images, build cache and buildx builders ------------
 # These daemons belong to the CI runners (DISK_HYGIENE_ROOTLESS_USERS) and hold build images
-# only. The step runs only while no Runner.Worker process exists: a running worker, or pgrep
-# failing (rc > 1), skips every rootless daemon (fail closed, rootless_skipped_busy counts the
-# daemons skipped), and the check is repeated right before each daemon's prune. For an idle
+# only. Both scopes run this step. A Runner.Worker owned by a daemon's user, or pgrep failing
+# (rc other than 0 or 1), skips that daemon (fail closed, rootless_skipped_busy counts the
+# daemons skipped); the per-user check is repeated right before each daemon's prune. For an idle
 # daemon --apply runs `image prune -a -f --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (docker
 # never prunes an image a container uses; ROOTLESS_IMAGE_AGE_HOURS=0 keeps the dangling-only
 # prune with IMAGE_AGE_DAYS), then the build cache by age and by size cap, then the buildx
@@ -1363,10 +1366,11 @@ load_workers() {
   WORKER_LINES=$("$PGREP" -a -x Runner.Worker 2>/dev/null) || WORKER_RC=$?
 }
 
-# True (0) when any Runner.Worker process runs or pgrep cannot tell (rc other than 1 = none).
-any_worker_running() {
-  load_workers
-  ((WORKER_RC != 1))
+# True (0) when user $1 owns a Runner.Worker or pgrep cannot tell (only rc 1 means idle).
+rootless_user_busy() {
+  local rc=0
+  "$PGREP" -u "$1" -x Runner.Worker >/dev/null 2>&1 || rc=$?
+  ((rc != 1))
 }
 
 ROOTLESS_HOME=''
@@ -1428,21 +1432,20 @@ rootless_step() {
     uids+=("$uid")
   done
   ((${#users[@]})) || return 0
-  # Gate for the whole step: with a worker running (or pgrep failing) no daemon is touched.
-  if any_worker_running; then
-    rootless_skipped_busy=${#users[@]}
-    return 0
-  fi
   for ((i = 0; i < ${#users[@]}; i++)); do
     user=${users[i]}
     uid=${uids[i]}
+    if rootless_user_busy "$user"; then
+      rootless_skipped_busy=$((rootless_skipped_busy + 1))
+      continue
+    fi
     if ! is_apply; then
       rootless_pruned=$((rootless_pruned + 1))
       rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
       continue
     fi
     # Re-check right before this daemon's prune: a job may have started meanwhile.
-    if any_worker_running; then
+    if rootless_user_busy "$user"; then
       rootless_skipped_busy=$((rootless_skipped_busy + 1))
       continue
     fi
@@ -1473,6 +1476,7 @@ rootless_step() {
 rootless_step
 
 # --- 7. runner work dirs ----------------------------------------------------------------
+if [[ $SCOPE == all ]]; then
 # Revision 2: a runner listener can accept a job between the last Runner.Worker check and the
 # removal. So an apply run fences the runner first: it stops the runner's systemd unit (the
 # units run with KillMode=process, so only the listener stops and a running worker survives),
@@ -1733,7 +1737,7 @@ if command -v "$JOURNALCTL" >/dev/null 2>&1; then
   fi
 fi
 
-fi # scope all: steps 5b through 8 (including runner restart traps)
+fi # scope all: runner dirs and journald (including runner restart traps)
 
 # --- 9. df after and summary ------------------------------------------------------------
 read_df
