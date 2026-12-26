@@ -31,7 +31,7 @@ cloud test stack on the test VM and each sees the other player on screen.
 | Client repo / sha | IndieRPGMMOAdventure `develop` @ `3ea529d90934560fc2be8708582f75d553c3337e` (merge of client PR #199) |
 | Client pins at that sha | `com.cuvara.netcode` v0.57.1 (`WireProtocolVersion.Current = 3`), `com.cuvara.dots` v0.35.1, `com.cuvara.uitoolkit` v0.12.0, Shared.GameLogic `sgl-v0.14.0` |
 | Baked backend profile | `BuildConfig/cloud-test.json`: profile `cloud-test`, Nakama https, gateway TLS with pinned certs, sealed session, map `map_01`, `expectedSglId` `sgl1-sha256:b76e7df6...f07ef9d`. Hosts baked from repository variables at build time (not recorded here) |
-| Android build | workflow `10-build-development.yml` run `51787837927` (2026-12-25 12:50Z, `environment: cloud-test`, `BUILD_BACKEND_PROFILE=cloud-test`), artifact `IndieRPGMMOAdventure_0.5.0_8_development_android_apk`, application id `com.cuvara.indierpgmmo.cloudtest` |
+| Android build | workflow `10-build-development.yml` run `51787837927` (2026-12-25 12:50Z, `environment: cloud-test`, `BUILD_BACKEND_PROFILE=cloud-test`), artifact `IndieRPGMMOAdventure_0.5.0_8_development_android_apk`. Application id in the APK: `com.cuvara.indierpgmmo` (`aapt dump badging`, versionCode 8, versionName 0.5.0, label `IndieRPGMMOAdventure`). `BuildConfig/cloud-test.json` intends `com.cuvara.indierpgmmo.cloudtest`; the APK carries the `base.json` value, a further symptom of cause 1 (section 4.1) |
 | Windows build | workflow `10-build-development.yml` run `51761321632` (2026-12-25 09:15Z, `environment: cloud-test`), artifact `IndieRPGMMOAdventure_0.5.0_7_development_windows` |
 | Android device | Samsung SM-A025F (Galaxy A02s class), Android 12 (SDK 31), 720x1600, low-end; adb serial recorded only on the owner PC |
 | Windows host | owner PC (i5-14600KF), shared with other agents' processes |
@@ -63,6 +63,7 @@ All times UTC, 2026-12-26. No test-cloud VM step was taken, so no deploy hold wa
 | 09:09:18 | Windows window capture | [`windows-login-screen-20261226T090918Z.png`](2026-12-26-j5-two-device/windows-login-screen-20261226T090918Z.png): login screen, window title `IndieRPGMMOAdventure` (not the cloud-test product name `IndieRPGMMOAdventure [CLOUD TEST]`) |
 | 09:09:58 | Windows player stopped by its own PID (close window); PID confirmed gone; lock released | `Player.log` saved redacted: [`windows-Player.log`](2026-12-26-j5-two-device/windows-Player.log) |
 | 09:10:13 | `adb install -r Android.apk` | `Failure [INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]`. No package installed, so no launch, no tap, no screencap of the game and no logcat of the app was possible. Transcript: [`android-install.txt`](2026-12-26-j5-two-device/android-install.txt) |
+| 09:17:15 | Review fix: `aapt dump badging Android.apk` on the same download (sha256 re-checked, unchanged) | `package: name='com.cuvara.indierpgmmo'`, versionCode 8, `native-code: 'arm64-v8a'`. The application id first recorded here (`com.cuvara.indierpgmmo.cloudtest`) was the `cloud-test.json` value, not a reading of the APK; corrected in sections 2 and 4.1 |
 
 "Play as guest" was not pressed on Windows: with loopback defaults there is no server to reach on this PC, and the
 log already shows where the client would connect. No `adb shell input tap` was used: the app never installed.
@@ -86,8 +87,18 @@ Evidence: [`build-log-excerpts.txt`](2026-12-26-j5-two-device/build-log-excerpts
   zero `[BuildEnv]` lines.
 - Client `develop` was still on `#v5.2.0` at the time of this run (`c2d4189`), so a fresh dispatch from develop
   would produce the same unbaked players.
-- Side effect seen on the Windows build: the product name is `IndieRPGMMOAdventure`, not the `productName` in
-  `BuildConfig/cloud-test.json`. Not investigated further.
+- Further symptoms in both players: the identity fields carry the `BuildConfig/base.json` values, not the
+  `cloud-test.json` overlay (both files read at client `3ea529d`):
+  - Windows: product name and window title `IndieRPGMMOAdventure` (`base.json`), not `IndieRPGMMOAdventure [CLOUD TEST]`
+    (`cloud-test.json` `productName`).
+  - Android: `aapt dump badging` (build-tools 36.0.0 from the Unity 6000.3.9f1 Android SDK) on the downloaded APK
+    (sha256 `3c0d6f76...d34fb6af`) reports `package: name='com.cuvara.indierpgmmo' versionCode='8' versionName='0.5.0'`,
+    label `IndieRPGMMOAdventure` and `native-code: 'arm64-v8a'`. `base.json` sets `applicationId`
+    `com.cuvara.indierpgmmo`; `cloud-test.json` intends `com.cuvara.indierpgmmo.cloudtest`.
+
+  This is consistent with the overlay not being selected at all, which is what a missing `BUILD_BACKEND_PROFILE`
+  would cause. The record does not trace how the build scripts pick the overlay, so the link to cause 1 is an
+  inference from the matching values, not a traced code path.
 
 ### 4.2 Why the APK does not install (cause 2)
 
