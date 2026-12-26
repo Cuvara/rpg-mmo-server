@@ -54,6 +54,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   summary line). The fence includes the CD runner (`gha-runner`), so CD deploys wait up to
   `DISK_HYGIENE_ROOTLESS_FENCE_WAIT` seconds during the fence window. `runners_fenced` also counts the units the
   fence restarts.
+  Fix round 2: the rootless `volume prune -f` is pinned to `DOCKER_API_VERSION=1.42` in that one call's env (any
+  inherited value is overridden), because below API 1.42 the daemon adds `all=true` and would prune named volumes;
+  an older server rejects the request and counts a failed step. A job accepted between the last idle check and the
+  unit stop is cancelled by the stop (no local mechanism stops a runner listener from accepting a job without
+  stopping it; `ci-runner-gate` and the step-7 fence have the same check-then-stop window, sub-second, at most one
+  stop per runner per run, about twice a day). The idle check now sits right before `systemctl stop`, and the race is
+  detected: a `Runner.Worker` or a `pgrep` error right after the stop counts the new summary key
+  `rootless_fence_job_race` (appended at the end of the line), restarts every unit stopped so far, runs no prune,
+  ends the fence for the run and fails the step. Tests: API pin with an inherited `1.41`, rejected pinned request,
+  job race (attributable and unattributable worker).
 - Drill record `docs/drills/2026-12-25-disk-hygiene-apply.md`: the s31 disk hygiene follow-up installed and run once with
   `--apply` on the cloud test VM after a dry run and a keep-set gate (2 CD images removed, step failures 0, about
   103 MiB freed, disk still at 90%), plus the capacity and CI flake follow-ups.

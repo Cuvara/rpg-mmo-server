@@ -990,10 +990,21 @@ runners and hold build images only (on the test VM the home `.local` of `ghrunne
   (not a failed step). The volume prune runs only when `docker version --format
   '{{.Server.Version}}'` of that rootless daemon reports a major version >= 23, where `volume prune -f`
   removes only anonymous volumes; an older or unreadable version skips it and counts
-  `rootless_volume_prune_skipped_old` (fail closed). Summary keys: `rootless_fenced` (in dry run
-  `rootless_would_fence`), `rootless_fence_timeout`, `rootless_fence_held` and
-  `rootless_volume_prune_skipped_old`, at the end of the line; `runners_fenced` also counts the units
-  this fence restarts. **The fence includes the CD runner (`gha-runner`):** it is one of the
+  `rootless_volume_prune_skipped_old` (fail closed). That one call also sets
+  `DOCKER_API_VERSION=1.42` in its own env, overriding any inherited value: with an effective API
+  version below 1.42 the daemon adds `all=true` to `volume prune` and would remove named volumes
+  too (buildx builder state), so an older server rejects the pinned request (a failed step,
+  nothing pruned). **Residual race:** a runner listener has no pause API (the job-started hook
+  runs inside `Runner.Worker`, after the job is accepted), so a job accepted between the last
+  idle check and the unit stop is cancelled by the stop. `ci-runner-gate` and the step-7 fence
+  have the same check-then-stop window. It is kept minimal (the idle check sits right before
+  `systemctl stop`; sub-second, at most one stop per runner per run, twice a day) and it is
+  detected and reported: a `Runner.Worker` (attributable or not) or a `pgrep` error right after a
+  stop counts `rootless_fence_job_race`, restarts every unit stopped so far, runs no prune, ends
+  the fence for that run and fails the step (exit 3). The cancelled job is re-run from GitHub.
+  Summary keys: `rootless_fenced` (in dry run `rootless_would_fence`), `rootless_fence_timeout`,
+  `rootless_fence_held`, `rootless_volume_prune_skipped_old` and `rootless_fence_job_race`, at the
+  end of the line; `runners_fenced` also counts the units this fence restarts. **The fence includes the CD runner (`gha-runner`):** it is one of the
   `RUNNER_DIRS`, so CD deploys wait too during the fence window, at most `ROOTLESS_FENCE_WAIT`
   seconds. A runner stays without a listener for up to the wait: raise the free space threshold
   only when that cost is acceptable.

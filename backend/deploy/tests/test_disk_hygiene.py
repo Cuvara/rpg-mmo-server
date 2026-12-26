@@ -20,6 +20,7 @@ FAKES = {
     "docker": r'''#!/usr/bin/env bash
 echo "docker|${DOCKER_HOST:-}|$*" >> "$FAKE_LOG"
 echo "dockerhome|${HOME:-}|$*" >> "$FAKE_LOG"
+echo "dockerapi|${DOCKER_API_VERSION:-unset}|$*" >> "$FAKE_LOG"
 F="$FAKE_DIR"
 case "$1" in
   info) [[ -e $F/docker_down ]] && exit 1; exit 0 ;;
@@ -742,6 +743,36 @@ class DiskHygieneTests(unittest.TestCase):
         _, kv = self.summary(proc)
         self.assertEqual(kv["step_failures"], "1")
 
+    def volume_prune_api_versions(self):
+        return [c[1] for c in self.calls() if c[0] == "dockerapi" and c[2] == self.ROOTLESS_VOLUME_PRUNE]
+
+    def test_the_rootless_volume_prune_pins_api_1_42_whatever_the_run_env_sets(self):
+        self.make_rootless_socket()
+        for inherited in (None, "1.41", "1.40", "1.50"):
+            with self.subTest(inherited=inherited):
+                self.log.unlink(missing_ok=True)
+                env = dict(self.ROOTLESS_ENV)
+                if inherited:
+                    env["DOCKER_API_VERSION"] = inherited
+                _, kv = self.ok(self.run_script("--apply", env=env, runners=False))
+                self.assertEqual(self.volume_prune_api_versions(), ["1.42"])
+                self.assertEqual(kv["rootless_volumes_pruned"], "1")
+                # The pin is for that one call: the other rootless calls keep the inherited value.
+                others = {c[1] for c in self.calls() if c[0] == "dockerapi" and c[2] != self.ROOTLESS_VOLUME_PRUNE}
+                self.assertEqual(others, {inherited or "unset"})
+
+    def test_a_server_that_rejects_api_1_42_fails_the_step_and_prunes_nothing_else_wrong(self):
+        host = self.make_rootless_socket()
+        # An engine older than API 1.42 rejects the pinned request (the fake volume command fails).
+        (self.fake / "volume_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={**self.ROOTLESS_ENV, "DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE": "0"},
+                               runners=False)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual(kv["step_failures"], "1")
+        self.assertEqual(self.volume_prune_api_versions(), ["1.42"])
+        self.assertIn("builder prune -f --max-used-space 1gb", self.docker_args(host))
+
     def test_the_rootless_volume_prune_runs_only_on_docker_23_or_newer(self):
         host = self.make_rootless_socket()
         for version, runs in (("27.3.1\n", True), ("23.0.0\n", True), ("20.10.24\n", False),
@@ -1038,6 +1069,35 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(self.docker_args(host), [])
         self.assertEqual((kv["rootless_fenced"], kv["rootless_pruned"]), ("0", "0"))
 
+    def test_a_job_accepted_between_the_idle_check_and_the_stop_is_detected_and_ends_the_fence(self):
+        host = self.fence_setup(idle_after_sleeps=1)
+        runner = self.runners[0]
+        # No worker on the idle check; a worker of that runner exists right after the stop.
+        (self.fake / "pgrep.worker_after_stop").write_text(self.worker_line(runner), encoding="utf-8")
+        proc = self.run_script("--apply", env=self.FENCE_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        line, kv = self.summary(proc)
+        self.assertEqual(self.unit_calls(), [f"stop {UNIT}", f"start {UNIT}"])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fence_job_race"], kv["rootless_fenced"], kv["rootless_pruned"],
+                          kv["rootless_fence_timeout"], kv["runner_restart_failed"]), ("1", "0", "0", "0", "0"))
+        self.assertEqual(kv["step_failures"], "1")
+        # The fence ends for this run: one stop only, no retry in a later poll round.
+        self.assertEqual(len([c for c in self.unit_calls() if c.startswith("stop")]), 1)
+        # The key is appended at the very end of the summary line.
+        self.assertTrue(line.endswith(" rootless_fence_job_race=1"), line)
+
+    def test_an_unattributable_worker_right_after_the_stop_is_a_job_race(self):
+        host = self.fence_setup(idle_after_sleeps=1)
+        (self.fake / "pgrep.worker_after_stop").write_text(
+            "4242 /somewhere/else/bin/Runner.Worker spawnclient 3 4\n", encoding="utf-8")
+        proc = self.run_script("--apply", env=self.FENCE_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual(self.unit_calls(), [f"stop {UNIT}", f"start {UNIT}"])
+        self.assertEqual(self.docker_args(host), [])
+        self.assertEqual((kv["rootless_fence_job_race"], kv["rootless_pruned"]), ("1", "0"))
+
     def test_invalid_fence_knobs_are_usage_errors(self):
         for name, value in (("DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE", "10GB"),
                             ("DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE", "x"),
@@ -1210,7 +1270,7 @@ class DiskHygieneTests(unittest.TestCase):
                 "disk_alert", "disk_alert_reason",
                 "unused_images_kept_rollback", "rootless_skipped_busy", "rootless_pruned",
                 "rootless_fenced", "rootless_fence_timeout", "rootless_volumes_pruned",
-                "rootless_fence_held", "rootless_volume_prune_skipped_old"]
+                "rootless_fence_held", "rootless_volume_prune_skipped_old", "rootless_fence_job_race"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))

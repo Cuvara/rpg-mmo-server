@@ -52,7 +52,19 @@
 #     queues for the fence window (at most DISK_HYGIENE_ROOTLESS_FENCE_WAIT seconds). The rootless
 #     `volume prune -f` runs only when `docker version` of that rootless daemon reports a server
 #     major version >= 23 (anonymous volumes only); an older or unreadable version skips it
-#     (rootless_volume_prune_skipped_old). runners_fenced also counts the units this path restarts;
+#     (rootless_volume_prune_skipped_old). That one call also sets DOCKER_API_VERSION=1.42 in its
+#     own env, overriding any inherited value: below API 1.42 the daemon adds all=true and would
+#     prune named volumes too, so an older server rejects the request (a failed step, nothing
+#     pruned). runners_fenced also counts the units this path restarts.
+#     Residual race: no local mechanism stops a runner listener from accepting a job without
+#     stopping it (the runner has no pause API; the job-started hook runs inside Runner.Worker,
+#     after acceptance), so a job accepted between the last idle check and the unit stop is
+#     cancelled by the stop. ci-runner-gate and the step-7 fence have the same check-then-stop
+#     window. It is kept minimal (the idle check sits right before `systemctl stop`; sub-second,
+#     at most one stop per runner per run, about twice a day) and it is detected: a Runner.Worker
+#     (attributable or not) or a pgrep error right after the stop counts rootless_fence_job_race,
+#     restarts every unit stopped so far, skips the prune, ends the fence for this run and fails
+#     the step (exit 3);
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
 #   - fences job acceptance while a runner is cleaned: stops the systemd unit of an idle runner
 #     only (stopping a unit cancels a running job), re-checks, cleans, restarts it, also on error
@@ -323,6 +335,9 @@ rootless_volumes_pruned=0
 # was skipped because the daemon is older than Docker 23 or its version could not be read.
 rootless_fence_held=0
 rootless_volume_prune_skipped_old=0
+# A job that was accepted between the last idle check and the unit stop (the stop cancelled it):
+# a Runner.Worker, unattributable or not, or a pgrep error right after the stop.
+rootless_fence_job_race=0
 
 # Byte estimates: a plain integer once known, '?' while unknown. They are filled in before the
 # step that deletes the matching data, in both modes, and never make the run fail.
@@ -476,8 +491,8 @@ print_summary() {
     "$unused_images_kept_rollback" "$rootless_skipped_busy" "$rootless_key" "$rootless_pruned"
   printf ' %s=%s rootless_fence_timeout=%s %s=%s' "$fenced_key" "$rootless_fenced" \
     "$rootless_fence_timeout" "$volumes_key" "$rootless_volumes_pruned"
-  printf ' rootless_fence_held=%s rootless_volume_prune_skipped_old=%s\n' \
-    "$rootless_fence_held" "$rootless_volume_prune_skipped_old"
+  printf ' rootless_fence_held=%s rootless_volume_prune_skipped_old=%s rootless_fence_job_race=%s\n' \
+    "$rootless_fence_held" "$rootless_volume_prune_skipped_old" "$rootless_fence_job_race"
 }
 
 # node-exporter textfile metrics (--apply only, DISK_HYGIENE_TEXTFILE set). Written to a temp
@@ -1482,13 +1497,29 @@ any_worker_running() {
 }
 
 ROOTLESS_HOME=''
+# ROOTLESS_API_VERSION, when set, is exported as DOCKER_API_VERSION to the one call that runs next
+# (the caller sets it before and clears it after): it overrides any value inherited from the run env.
+ROOTLESS_API_VERSION=''
 rootless_docker() { # user uid args...
   local user=$1 uid=$2
   local -a envs
   shift 2
   envs=("XDG_RUNTIME_DIR=$RUN_USER_DIR/$uid" "DOCKER_HOST=unix://$RUN_USER_DIR/$uid/docker.sock")
   [[ -z $ROOTLESS_HOME ]] || envs+=("HOME=$ROOTLESS_HOME")
+  [[ -z $ROOTLESS_API_VERSION ]] || envs+=("DOCKER_API_VERSION=$ROOTLESS_API_VERSION")
   "$RUNUSER" -u "$user" -- env "${envs[@]}" "$DOCKER" "$@"
+}
+
+# Anonymous-volume prune of one rootless daemon. The request is pinned to API 1.42: below it the
+# daemon adds all=true to `volume prune` and would remove named volumes too (buildx builder state),
+# whatever the server version check says or DOCKER_API_VERSION the run inherited. A daemon older
+# than API 1.42 rejects the request, so nothing is pruned and the caller counts a failed step.
+rootless_volume_prune() { # user uid
+  local rc=0
+  ROOTLESS_API_VERSION=1.42
+  rootless_docker "$1" "$2" volume prune -f >/dev/null 2>&1 || rc=$?
+  ROOTLESS_API_VERSION=''
+  return "$rc"
 }
 
 user_home() { # prints the home directory of user $1 when it is an absolute existing directory
@@ -1520,10 +1551,13 @@ fence_wanted() {
 # happens next. A runner with no active unit and no listener of its own counts as fenced.
 # Sets FENCE_ALL=1 when every runner dir is fenced after the pass, else 0. Returns 0, or 1 when a
 # stop failed or a listener still runs after its unit stopped (failure), or 2 when there is no
-# runner dir to fence (nothing to do, not a failure).
+# runner dir to fence (nothing to do, not a failure), or 3 when a job was accepted between the
+# idle check and the stop (rootless_fence_job_race: units restarted, step failed, no prune).
+# Residual race: the same check-then-stop window as ci-runner-gate and step 7 (sub-second, one
+# stop per runner per run); it is detected and reported, never prevented.
 FENCE_ALL=0
 fence_poll() {
-  local runner real unit n_runners=0
+  local runner real unit added n_runners=0
   FENCE_ALL=1
   for runner in ${runner_arr[@]+"${runner_arr[@]}"}; do
     [[ -d $runner ]] || continue
@@ -1531,20 +1565,32 @@ fence_poll() {
     n_runners=$((n_runners + 1))
     unit=$(runner_unit "$real")
     if [[ -n $unit ]] && "$SYSTEMCTL" is-active -q "$unit" >/dev/null 2>&1; then
+      # Record the unit first, so that nothing but the idle check sits in front of the stop. The
+      # record is dropped again when the runner turns out busy (nothing was stopped).
+      added=0
+      if ! in_list "$unit" ${SYSTEMCTL_UNITS_STOPPED[@]+"${SYSTEMCTL_UNITS_STOPPED[@]}"}; then
+        SYSTEMCTL_UNITS_STOPPED+=("$unit")
+        added=1
+      fi
       if runner_busy "$runner"; then
+        if ((added)); then
+          unset 'SYSTEMCTL_UNITS_STOPPED[${#SYSTEMCTL_UNITS_STOPPED[@]}-1]'
+        fi
         FENCE_ALL=0
         continue
       fi
-      in_list "$unit" ${SYSTEMCTL_UNITS_STOPPED[@]+"${SYSTEMCTL_UNITS_STOPPED[@]}"} || SYSTEMCTL_UNITS_STOPPED+=("$unit")
       "$SYSTEMCTL" stop "$unit" >/dev/null 2>&1 || return 1
       if listener_running "$runner"; then
         return 1
       fi
       if runner_busy "$runner"; then
-        # A job slipped in between the check and the stop: give every unit back, retry next pass.
+        # A job was accepted between the idle check and the stop (the stop cancelled it): no local
+        # mechanism keeps a listener from accepting a job without stopping it, so detect and report
+        # it. Give every unit back, end the fence for this run (no prune) and fail the step.
+        rootless_fence_job_race=$((rootless_fence_job_race + 1))
         restart_stopped
-        FENCE_ALL=0
-        return 0
+        fail_step
+        return 3
       fi
     elif listener_running "$runner"; then
       # No active unit, yet a listener of this runner runs outside it: it cannot be fenced.
@@ -1578,6 +1624,9 @@ rootless_fence() {
       return 1
     elif ((rc == 2)); then
       restart_stopped
+      return 1
+    elif ((rc == 3)); then
+      # Job race: the units are back already and the step is failed (rootless_fence_job_race).
       return 1
     fi
     if ((FENCE_ALL)); then
@@ -1660,7 +1709,7 @@ rootless_step() {
     # `volume prune -f` removes every unused volume, so an older or unreadable daemon is skipped.
     if rootless_volume_prune_safe "$user" "$uid"; then
       rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
-      rootless_docker "$user" "$uid" volume prune -f >/dev/null 2>&1 || fail_step
+      rootless_volume_prune "$user" "$uid" || fail_step
     else
       rootless_volume_prune_skipped_old=$((rootless_volume_prune_skipped_old + 1))
     fi
