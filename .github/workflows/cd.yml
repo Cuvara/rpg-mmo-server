@@ -761,7 +761,7 @@ jobs:
             check_disk "$docker_root"
           fi
 
-      # FIRST thing after the checkout, and deliberately before the bundle sync:
+      # After the read-only disk check, and deliberately before the bundle sync:
       # everything below this point writes to the deploy directory or claims a
       # port, and neither is reversible once another environment's stack has
       # been taken over. dev, staging and production are stacks on ONE host
@@ -1923,7 +1923,8 @@ jobs:
   # The root wrapper and its sudoers rule are installed by
   # backend/deploy/host/install-disk-hygiene.sh (manual/bootstrap, human gated).
   # It installs only commits on origin/develop from a checkout gha-runner cannot
-  # write, and it restarts no runner.
+  # write, and it restarts no runner. HOST_MAINT_ENABLED is a repository variable;
+  # this job has no environment and adds no environment approval gate.
   host-maintenance:
     name: Host disk maintenance
     needs: [resolve, deploy]

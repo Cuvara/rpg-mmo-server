@@ -826,11 +826,15 @@ cd <merged-checkout>/backend/deploy
 sudo ./host/install-disk-hygiene.sh
 ```
 
-Check `/etc/rpg-mmo/host-maint.env` and confirm the host configuration is correct. Then set the repository or
-environment variable `HOST_MAINT_ENABLED` to `true`. CD runs the host-maintenance job only after a successful deploy
+Check `/etc/rpg-mmo/host-maint.env` and confirm the host configuration is correct. Then set the repository
+variable `HOST_MAINT_ENABLED` to `true`. CD runs the host-maintenance job only after a successful deploy
 on `develop` with that variable enabled. The job installs the host scripts from the deployed commit through
-`/usr/local/sbin/rpg-host-maint`, then runs `rpg-disk-hygiene --scope cd`; it does not stop services or touch runner
-daemons. Superseded CD images are pruned on every hygiene run by default (`DISK_HYGIENE_SUPERSEDED=1`), while
+`/usr/local/sbin/rpg-host-maint`, then runs `rpg-disk-hygiene --apply --scope cd` through `systemd-run --wait --pipe`
+with the timer's `/etc/rpg-mmo/disk-hygiene.env` configuration and scheduling properties. Missing or unreadable
+configuration refuses pruning with exit `2`. Operator settings, including tenant rollback protection, deploy holds
+and `DISK_HYGIENE_SUPERSEDED=0`, apply to CD as well as the timer. The job has no GitHub environment and uses only
+the repository variable for this gate. It does not stop services or touch runner daemons.
+Superseded CD images are pruned on every hygiene run by default (`DISK_HYGIENE_SUPERSEDED=1`), while
 images in use and rollback images remain protected.
 
 In the GitHub Actions run, open **Host disk maintenance** and read the install and prune steps. A successful step

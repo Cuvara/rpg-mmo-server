@@ -10,8 +10,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   taking down the running stack (fix for run 51913884276). A pre-deploy free-space check uses
   `vars.CD_MIN_FREE_GB` (default `6`) and stops the run when available space is below the configured minimum.
 - After a successful deploy on `develop`, the optional host-maintenance job runs when
-  `vars.HOST_MAINT_ENABLED` is `true`. It installs host scripts from the deployed commit through the root-owned
-  `rpg-host-maint` wrapper, then prunes with `rpg-disk-hygiene --scope cd`. Each hygiene run considers superseded
+  the repository variable `HOST_MAINT_ENABLED` is `true`. It installs host scripts from the deployed commit through
+  the root-owned `rpg-host-maint` wrapper, then prunes with `rpg-disk-hygiene --apply --scope cd` through `systemd-run`.
+  CD requires the timer's `/etc/rpg-mmo/disk-hygiene.env` configuration, preserving operator settings and rollback
+  protection; a missing or unreadable file exits `2` without pruning. Each hygiene run considers superseded
   CD images for removal when `DISK_HYGIENE_SUPERSEDED=1` (the default), while retaining in-use and rollback images.
 - The one-time `install-disk-hygiene.sh` setup installs `rpg-host-maint` and its restricted sudoers rule; CD does
   not install or update these entry points until that human-gated setup is done. See the cloud VM runbook's
@@ -37,7 +39,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - A gated CD host-maintenance job and the `rpg-host-maint` wrapper for installing host scripts and pruning
-  superseded CD images after deployment. The operator enables it with `HOST_MAINT_ENABLED=true` only after the
+  superseded CD images after deployment. The operator sets the repository variable `HOST_MAINT_ENABLED=true` after the
   one-time root installation; details and exit codes are in `RUNBOOK-CLOUD-VM.md`.
 - Drill record `docs/drills/2026-12-26-vm-disk-capacity.md`: second and third windows. Second: the disk was full
   after a failed CD build. disk-hygiene was installed from `b1c4faeb` and the system-daemon build cache of the failed

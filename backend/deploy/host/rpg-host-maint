@@ -47,8 +47,16 @@ else
 fi
 
 if [[ $action == prune ]]; then
+  hygiene_config="$root/etc/rpg-mmo/disk-hygiene.env"
+  [[ -f $hygiene_config && -r $hygiene_config && ! -L $hygiene_config ]] \
+    || fail 2 'missing or unreadable disk hygiene configuration'
+  # Match the timer's configuration and scheduling without parsing shell input.
+  # The required EnvironmentFile also fails closed if it disappears before start.
   # Do not let inherited Docker/Git/shell settings redirect the root helper.
   exec env -i PATH="$PATH" HOME=/root LANG=C \
+    systemd-run --wait --pipe --collect --quiet \
+    --property="EnvironmentFile=$hygiene_config" \
+    --property=Nice=10 --property=IOSchedulingClass=idle \
     "$root/usr/local/sbin/rpg-disk-hygiene" --apply --scope cd
 fi
 

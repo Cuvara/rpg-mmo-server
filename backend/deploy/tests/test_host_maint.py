@@ -56,6 +56,7 @@ class HostMaintTests(unittest.TestCase):
         self.log = self.base / "git.log"
         self.service_log = self.base / "systemctl.log"
         self.runuser_log = self.base / "runuser.log"
+        self.systemd_run_log = self.base / "systemd-run.log"
         self.archive = self.base / "source.tar"
         self.fetch_status = self.base / "fetch-status"
         self.ancestor_status = self.base / "ancestor-status"
@@ -86,6 +87,11 @@ case "$3" in
 esac''')
         self.shim("systemctl", f'printf "%s\\n" "$*" >> {quote(self.service_log)}\nexit 93')
         self.shim("runuser", f'printf "%s\\n" "$*" >> {quote(self.runuser_log)}\nexit 94')
+        # Record the transient unit contract without starting any host service.
+        self.shim("systemd-run", f'''printf '%s\\t' "$@" >> {quote(self.systemd_run_log)}
+printf '\\n' >> {quote(self.systemd_run_log)}
+while [[ ${{1:-}} == --* ]]; do shift; done
+exec "$@"''')
         self.archive_files = {}
         for name in ("install-disk-hygiene.sh", "rpg-host-maint", "host-maint.env.example",
                      "disk-hygiene.env.example"):
@@ -310,15 +316,59 @@ esac''')
     def test_prune_passes_exit_codes_and_exact_arguments_through(self):
         # prune is independent of the Git checkout and install configuration.
         self.config.unlink()
+        operator_env = self.root / "etc/rpg-mmo/disk-hygiene.env"
+        settings = ("DISK_HYGIENE_TENANT_STATE_DIRS=/srv/tenants/state\n"
+                    "DISK_HYGIENE_HOLD_FILES=/run/operator.hold\n"
+                    "DISK_HYGIENE_IMAGE_REPOS=operator/gateway\n"
+                    "DISK_HYGIENE_ALERT_MIN_FREE=9G\n"
+                    "DISK_HYGIENE_CONTROL_PLANE_REPOS=operator/control-plane\n"
+                    "DISK_HYGIENE_SUPERSEDED=0\n")
+        self.write(operator_env, settings)
         helper = self.root / "usr/local/sbin/rpg-disk-hygiene"
         helper.parent.mkdir(parents=True)
+        expected = ["--wait", "--pipe", "--collect", "--quiet",
+                    "--property=EnvironmentFile=" + posix(operator_env),
+                    "--property=Nice=10", "--property=IOSchedulingClass=idle",
+                    posix(helper), "--apply", "--scope", "cd"]
         for status in (0, 1, 2, 3, 4):
             with self.subTest(status=status):
-                self.write(helper, f'#!/bin/bash\n[[ "$*" == "--apply --scope cd" ]] || exit 97\nexit {status}\n')
+                self.write(helper, '#!/bin/bash\n'
+                                   '[[ "$*" == "--apply --scope cd" ]] || exit 97\n'
+                                   '[[ -z ${DOCKER_HOST+x} && -z ${DISK_HYGIENE_SUPERSEDED+x} ]] || exit 98\n'
+                                   f'exit {status}\n')
                 helper.chmod(0o755)
-                result = self.run_wrapper("prune")
+                result = self.run_wrapper("prune", DOCKER_HOST="unix:///untrusted.sock",
+                                          DISK_HYGIENE_SUPERSEDED="1")
                 self.assertEqual(result.returncode, status, result.stderr)
+                calls = self.systemd_run_log.read_text().splitlines()
+                self.assertEqual(calls[-1].rstrip("\t").split("\t"), expected)
+                self.assertEqual(len(calls), status + 1)
+                self.assertEqual(operator_env.read_text(), settings)
                 self.assertEqual(self.calls(), [])
+        self.assert_no_services()
+
+    def test_prune_missing_environment_file_refuses_without_starting_prune(self):
+        result = self.run_wrapper("prune")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("missing or unreadable disk hygiene configuration", result.stderr)
+        self.assertFalse(self.systemd_run_log.exists())
+        self.assertEqual(self.calls(), [])
+        self.assert_no_services()
+
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() != 0,
+                         "requires POSIX read permissions without root bypass")
+    def test_prune_unreadable_environment_file_refuses_without_starting_prune(self):
+        operator_env = self.root / "etc/rpg-mmo/disk-hygiene.env"
+        self.write(operator_env, "DISK_HYGIENE_SUPERSEDED=0\n")
+        operator_env.chmod(0o000)
+        try:
+            result = self.run_wrapper("prune")
+        finally:
+            operator_env.chmod(0o600)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("missing or unreadable disk hygiene configuration", result.stderr)
+        self.assertFalse(self.systemd_run_log.exists())
+        self.assertEqual(self.calls(), [])
         self.assert_no_services()
 
     def test_lock_contention_exits_seventy_five_without_work(self):
