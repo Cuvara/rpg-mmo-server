@@ -26,44 +26,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (timer)" and `host/disk-hygiene.env.example`. Installing or applying on the VM stays a human-gated step.
 
 ### Added
-- Disk hygiene low-disk fence-and-prune for the rootless runner daemons (s34 vm-disk-capacity). On the cloud VM some
-  `Runner.Worker` is always busy, so the rootless prune was skipped on every run (2026-12-25 drill:
-  `rootless_skipped_busy=1`, about 7 GB of rootless docker data never pruned). `rpg-disk-hygiene --apply` now stops
-  the listener unit of each `DISK_HYGIENE_RUNNER_DIRS` runner, one by one and only while no `Runner.Worker` of that
-  runner runs (stopping a unit cancels its running job, so a busy runner is never stopped; an unattributable worker
-  or a `pgrep` error stops nothing), polls at most `DISK_HYGIENE_ROOTLESS_FENCE_WAIT` seconds (600) until every
-  runner is fenced and no `Runner.Worker` runs, runs the same per-daemon prune and restarts the units right away,
-  but only when the rootless step was skipped as busy (a `pgrep` error stays fail closed) and free space is below
-  the new `DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE` (10G, `0` = off). A wait timeout restarts the units stopped so far
-  without a prune. Never a system prune, a volume command on the system daemon or a killed process. New knobs
-  `DISK_HYGIENE_ROOTLESS_FENCE_MIN_FREE`, `DISK_HYGIENE_ROOTLESS_FENCE_WAIT`, `DISK_HYGIENE_ROOTLESS_FENCE_POLL`,
-  `DISK_HYGIENE_SLEEP`; new summary keys `rootless_fenced` (`rootless_would_fence` in dry run),
-  `rootless_fence_timeout` and `rootless_volumes_pruned` (`rootless_volumes_would_prune` in dry run), appended at
-  the end of the line. Both the idle and the fence path now also run `docker volume prune -f` WITHOUT `-a`/`--all`
-  on each rootless daemon, between the image and the cache prune (Docker 23+ removes only unused anonymous volumes;
-  named volumes such as buildx builder state stay; never on the system daemon, never in a dry run, a failure counts
-  as a failed step). The aged rootless `image prune -a --filter until=24h` is what removes the large unused CI images
-  such as the playwright image once no job holds them. The runner fence helpers and the restart trap moved
-  ahead of the rootless step. Tests: `tests/test_disk_hygiene.py` (fence, above threshold, timeout, knob 0, dry run,
-  failing prune, pgrep error, surviving listener, invalid knobs). Docs: `RUNBOOK-CLOUD-VM.md` "Rootless runner
-  daemons", `host/disk-hygiene.env.example`.
-  Fix round: the deploy hold is re-read in every poll round of the fence wait; a hold that appears meanwhile gives
-  the stopped units back and skips the prune (`rootless_fence_held=1`, not a failed step). The rootless
-  `volume prune -f` runs only when the rootless daemon reports Docker major version >= 23 (`docker version`); an older
-  or unreadable version skips it and counts `rootless_volume_prune_skipped_old` (both keys appended at the end of the
-  summary line). The fence includes the CD runner (`gha-runner`), so CD deploys wait up to
-  `DISK_HYGIENE_ROOTLESS_FENCE_WAIT` seconds during the fence window. `runners_fenced` also counts the units the
-  fence restarts.
-  Fix round 2: the rootless `volume prune -f` is pinned to `DOCKER_API_VERSION=1.42` in that one call's env (any
-  inherited value is overridden), because below API 1.42 the daemon adds `all=true` and would prune named volumes;
-  an older server rejects the request and counts a failed step. A job accepted between the last idle check and the
-  unit stop is cancelled by the stop (no local mechanism stops a runner listener from accepting a job without
-  stopping it; `ci-runner-gate` and the step-7 fence have the same check-then-stop window, sub-second, at most one
-  stop per runner per run, about twice a day). The idle check now sits right before `systemctl stop`, and the race is
-  detected: a `Runner.Worker` or a `pgrep` error right after the stop counts the new summary key
-  `rootless_fence_job_race` (appended at the end of the line), restarts every unit stopped so far, runs no prune,
-  ends the fence for the run and fails the step. Tests: API pin with an inherited `1.41`, rejected pinned request,
-  job race (attributable and unattributable worker).
+- Disk hygiene rootless anonymous-volume prune and drained-CI window (s34 vm-disk-capacity). `rpg-disk-hygiene
+  --apply` now also runs `docker volume prune -f` WITHOUT `-a`/`--all` on each idle rootless runner daemon, between the
+  image and the build cache prune: unused anonymous volumes only, named volumes such as buildx builder state stay. It
+  runs only when `docker version` of that rootless daemon reports a server major version >= 23 (an older or unreadable
+  version skips it and counts `rootless_volume_prune_skipped_old`) and sets `DOCKER_API_VERSION=1.42` in that one call's
+  env, overriding any inherited value, because below API 1.42 the daemon adds `all=true` and would prune named volumes
+  too (an older server rejects the request: a failed step, nothing pruned). Never on the system daemon, never in a dry
+  run, a failure counts as a failed step. New summary keys `rootless_volumes_pruned` (`rootless_volumes_would_prune` in
+  dry run) and `rootless_volume_prune_skipped_old`, appended at the end of the line. The rootless step is unchanged
+  otherwise: it still runs only while no `Runner.Worker` process exists. A low-disk fence-and-prune that would stop the
+  runner listeners to get that window was considered and dropped, because a runner listener cannot refuse jobs locally
+  and stopping its unit cancels a job it just accepted (the same race exists in `ci-runner-gate`); a label-based
+  acceptance block through the GitHub API is a follow-up. Tests: `tests/test_disk_hygiene.py` (no `-a`, never the
+  system daemon, API pin with an inherited `1.41`, rejected pinned request, Docker 23 gate, unreadable version, dry run,
+  failing prune, image prune `-a` with 24h, empty `DISK_HYGIENE_HOLD_FILES` disables the hold check). Docs:
+  `RUNBOOK-CLOUD-VM.md` "Rootless runner daemons" with the drained-CI window sequence (deploy hold 30+ min ahead, no
+  `Runner.Worker`, dry run and apply through `systemd-run` with `-E DISK_HYGIENE_HOLD_FILES=`, clear the hold, confirm
+  the gate restarted the runners), `host/disk-hygiene.env.example`.
 - Drill record `docs/drills/2026-12-25-disk-hygiene-apply.md`: the s31 disk hygiene follow-up installed and run once with
   `--apply` on the cloud test VM after a dry run and a keep-set gate (2 CD images removed, step failures 0, about
   103 MiB freed, disk still at 90%), plus the capacity and CI flake follow-ups.

@@ -852,10 +852,9 @@ below 80%. Design:
 6. On the rootless Docker daemon of each `ROOTLESS_USERS` user (`ghrunner`, the CI runner
    daemon), when its socket exists, and only while no `Runner.Worker` process runs: prunes
    unused images older than `ROOTLESS_IMAGE_AGE_HOURS` (24) with `docker image prune -a`,
-   then `volume prune -f` (no `-a`: unused anonymous volumes only), then the build cache
-   (age, then the cap) and the buildx builders as in step 5. Below `ROOTLESS_FENCE_MIN_FREE`
-   with a worker running, it fences the runners as their jobs end first. See "Rootless runner
-   daemons" below.
+   then `volume prune -f` (no `-a`: unused anonymous volumes only, Docker 23+), then the build
+   cache (age, then the cap) and the buildx builders as in step 5. Never a volume command on
+   the system daemon. See "Rootless runner daemons" below.
 7. Truncates to zero every container `json-file` log larger than `CONTAINER_LOG_MAX`
    (200M), only at the exact path `<DOCKER_ROOT>/containers/<id>/<id>-json.log`, and only
    for a regular file that is not a symlink. Rotated files and other paths are untouched.
@@ -959,55 +958,57 @@ runners and hold build images only (on the test VM the home `.local` of `ghrunne
 - Between the image prune and the cache prune each rootless daemon gets `docker volume prune -f`
   WITHOUT `-a`/`--all`: Docker 23+ then removes only unused anonymous volumes, and named volumes
   (for example buildx builder state) stay. It is never run on the system daemon and never in a
-  dry run; a failure counts as a failed step. `rootless_volumes_pruned` counts the daemons that
-  got it (in dry run `rootless_volumes_would_prune`), at the end of the summary line.
+  dry run; a failure counts as a failed step. It runs only when `docker version --format
+  '{{.Server.Version}}'` of that rootless daemon reports a major version >= 23; an older or
+  unreadable version skips it and counts `rootless_volume_prune_skipped_old` (fail closed). The
+  call also sets `DOCKER_API_VERSION=1.42` in its own env, overriding any inherited value: with
+  an effective API version below 1.42 the daemon adds `all=true` to `volume prune` and would
+  remove named volumes too, so an older server rejects the pinned request (a failed step,
+  nothing pruned). `rootless_volumes_pruned` counts the daemons that got it (in dry run
+  `rootless_volumes_would_prune`); both keys are at the end of the summary line.
 - The aged `image prune -a --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` is also what removes the
-  large unused CI images (for example the playwright image) once no job holds them and they are
-  older than the age.
+  large unused CI images (for example the playwright image) once no job holds them and they
+  are older than the age.
 - `rootless_pruned` counts the daemons pruned (in dry run `rootless_would_prune`: the idle
   daemons an `--apply` run would prune). A dry run changes nothing. The rootless image prune
   is not part of the `est_*` estimate.
-- **Low-disk fence-and-prune.** On the VM some `Runner.Worker` is always busy, so the gate above
-  skipped the rootless daemons on every run (2026-12-25 drill: `rootless_skipped_busy=1`, about
-  7 GB of rootless docker data never pruned). Rule: only in `--apply`, only when the step was
-  skipped because a worker really runs (a `pgrep` error stays fail closed and never fences) AND
-  free space on `/` is below `ROOTLESS_FENCE_MIN_FREE` (default `10G`; `0` disables), the run
-  polls the runners in `RUNNER_DIRS` and stops a runner's listener unit (name from
-  `<runner dir>/.service`) only while no `Runner.Worker` of that runner runs. Stopping a unit
-  makes its listener cancel the job it runs (see "What the CI runner gate does under a hold"),
-  so a busy runner is never stopped; an unattributable worker or a `pgrep` error counts as
-  every runner busy and stops nothing. A runner with no active unit and no listener counts as
-  fenced. When every runner is fenced and no `Runner.Worker` runs (waiting at most
-  `ROOTLESS_FENCE_WAIT` seconds, default 600), it runs the same per-daemon prune as the idle
-  path and restarts the units right after it, also when a prune failed. Each unit is recorded
-  before it is stopped, and the EXIT/INT/TERM trap restarts it on any other exit. On a wait timeout the units stopped so far are restarted without a prune
-  (`rootless_fence_timeout`, not a failed step). It never runs a system
-  prune and never kills a process; the only volume command is the rootless anonymous-volume
-  prune above. The run lock applies as before, and the deploy hold is checked at run start AND
-  again in every poll round of the wait: a hold that appears meanwhile stops the fence, gives
-  back the units stopped so far the way the run gives runners back today (the CI runner gate
-  pauses the runners itself under a hold), runs no prune and counts `rootless_fence_held=1`
-  (not a failed step). The volume prune runs only when `docker version --format
-  '{{.Server.Version}}'` of that rootless daemon reports a major version >= 23, where `volume prune -f`
-  removes only anonymous volumes; an older or unreadable version skips it and counts
-  `rootless_volume_prune_skipped_old` (fail closed). That one call also sets
-  `DOCKER_API_VERSION=1.42` in its own env, overriding any inherited value: with an effective API
-  version below 1.42 the daemon adds `all=true` to `volume prune` and would remove named volumes
-  too (buildx builder state), so an older server rejects the pinned request (a failed step,
-  nothing pruned). **Residual race:** a runner listener has no pause API (the job-started hook
-  runs inside `Runner.Worker`, after the job is accepted), so a job accepted between the last
-  idle check and the unit stop is cancelled by the stop. `ci-runner-gate` and the step-7 fence
-  have the same check-then-stop window. It is kept minimal (the idle check sits right before
-  `systemctl stop`; sub-second, at most one stop per runner per run, twice a day) and it is
-  detected and reported: a `Runner.Worker` (attributable or not) or a `pgrep` error right after a
-  stop counts `rootless_fence_job_race`, restarts every unit stopped so far, runs no prune, ends
-  the fence for that run and fails the step (exit 3). The cancelled job is re-run from GitHub.
-  Summary keys: `rootless_fenced` (in dry run `rootless_would_fence`), `rootless_fence_timeout`,
-  `rootless_fence_held`, `rootless_volume_prune_skipped_old` and `rootless_fence_job_race`, at the
-  end of the line; `runners_fenced` also counts the units this fence restarts. **The fence includes the CD runner (`gha-runner`):** it is one of the
-  `RUNNER_DIRS`, so CD deploys wait too during the fence window, at most `ROOTLESS_FENCE_WAIT`
-  seconds. A runner stays without a listener for up to the wait: raise the free space threshold
-  only when that cost is acceptable.
+
+**Freeing the rootless daemons: drained-CI window.** On the VM some `Runner.Worker` is almost
+always busy, so the timer run skips the rootless step (2026-12-25 drill:
+`rootless_skipped_busy=1`, about 7 GB of rootless docker data never pruned). The script has no
+automatic way around that: a runner listener cannot refuse a job locally, and stopping its unit
+cancels a job it just accepted. Free the space by hand in a window where CI is drained
+(`ci-runner-gate`, see "What the CI runner gate does under a hold"):
+
+1. Set a deploy hold with an `expires=` at least 30 minutes ahead (run plus margin), with
+   `deploy-hold.sh set` (see "Measurement deploy hold"). The queue drains and the gate pauses
+   the runners as their jobs end.
+2. Wait until no `Runner.Worker` runs: `pgrep -x Runner.Worker` prints nothing and exits 1
+   (`deploy-hold.sh set` prints `runner_worker_running=`). Do not go on while one runs.
+3. A run under the hold skips as a whole ("skipped, deploy hold present"). The hold is yours, so
+   disable the hold check for these two runs only, through the transient unit (it loads the same
+   env file as the service; the `-` makes the file optional like the unit does). The env file must
+   not set `DISK_HYGIENE_HOLD_FILES` (an env file value wins over `-E`; the installer never adds
+   it). Dry run first, read the summary (`rootless_would_prune=` and
+   `rootless_volumes_would_prune=` must be above 0, `rootless_skipped_busy=0`), then apply:
+
+   ```bash
+   sudo systemd-run --pipe --wait -p EnvironmentFile=-/etc/rpg-mmo/disk-hygiene.env \
+     -E DISK_HYGIENE_HOLD_FILES= /usr/local/sbin/rpg-disk-hygiene
+   sudo systemd-run --pipe --wait -p EnvironmentFile=-/etc/rpg-mmo/disk-hygiene.env \
+     -E DISK_HYGIENE_HOLD_FILES= /usr/local/sbin/rpg-disk-hygiene --apply
+   ```
+
+   `-E DISK_HYGIENE_HOLD_FILES=` sets the variable to the empty string, and the script keeps an
+   empty value (`${DISK_HYGIENE_HOLD_FILES-default}`), so the hold check is off; a unit test
+   covers this (`test_an_empty_hold_files_value_disables_the_hold_check_for_that_run`). Never
+   do this under another task's hold.
+4. Read the apply summary: `rootless_pruned`, `rootless_volumes_pruned`, `step_failures=0`, and
+   `df -h /` for the space freed.
+5. Clear the hold (`sudo -u gha-runner rm -f -- "$hold_file"`, or the path `deploy-hold.sh set`
+   printed), then confirm the gate restarted the runner units:
+   `systemctl list-units 'actions.runner.*' --state=active` lists every runner unit again (the
+   gate timer runs every 20 s; `sudo systemctl start ci-runner-gate.service` runs it at once).
 
 **Dangling step.** The dangling step honours the keep set. When no dangling (untagged) ID is
 in use or in the keep set, it runs the bulk `docker image prune -f --filter until=<age>`

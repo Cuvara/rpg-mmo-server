@@ -110,10 +110,16 @@ killed. No secret, host name or IP was printed.
 
 ## Follow-ups
 
-- Durable rule, in this PR: the disk-hygiene script fences each runner as its own job ends, prunes the rootless data
-  when all runners are idle, waits up to 600 s, and retries on every timer run. Tests are in
-  `backend/deploy/tests/test_disk_hygiene.py`.
-- After merge: install the script on the VM (`install-disk-hygiene.sh`, human-gated window) and let the timer retry.
-- Second window to confirm at least 10 GB free. Better with CI drained first (a deploy hold set 30 min or more ahead
-  with the new per-runner gate installed, or the owner pausing the queue).
+- Durable rule, in this PR: the disk-hygiene rootless step also runs `docker volume prune -f` without `-a` on the
+  rootless runner daemons, pinned to `DOCKER_API_VERSION=1.42` and only on Docker 23 or newer. Unused anonymous
+  volumes go and named volumes stay. Tests are in `backend/deploy/tests/test_disk_hygiene.py`.
+- Dropped: a low-disk fence-and-prune rule (stop each runner listener as its own job ends, then prune) was written
+  and then removed after review. A runner listener cannot refuse jobs locally: stopping its unit cancels a job it
+  has just accepted, and a job cancelled during the stop cannot always be detected afterwards. ci-runner-gate has
+  the same check-then-stop race (out of scope here). Follow-up: block acceptance before the fence through the
+  GitHub API (for example by removing the runner labels), which needs a token and its own plan.
+- After merge: install the script on the VM (`install-disk-hygiene.sh`, human-gated window).
+- Second window, with CI drained first, to reach and confirm at least 10 GB free. Set a deploy hold 30 min or more
+  ahead, so ci-runner-gate pauses the runners as their jobs end. Then run the rootless prune by the operator
+  sequence in `RUNBOOK-CLOUD-VM.md` and clear the hold.
 - Capacity still needs its own decision (disk growth costs money; human gate) if the prune does not reach 10 GB.
