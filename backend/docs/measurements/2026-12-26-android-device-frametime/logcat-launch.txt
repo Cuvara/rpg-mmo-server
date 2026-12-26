@@ -1,0 +1,15 @@
+12-27 00:17:57.257 21539 21560 E Unity   : java.lang.ClassNotFoundException: Didn't find class "com.google.android.play.core.assetpacks.AssetPackManager" on path: DexPathList[[zip file "/data/app/~~mRVN4duXvfyJadAB6CqCXw==/com.cuvara.indierpgmmo-WCEd39PAHoHUOhfBoOViBA==/base.apk"],nativeLibraryDirectories=[/data/app/~~mRVN4duXvfyJadAB6CqCXw==/com.cuvara.indierpgmmo-WCEd39PAHoHUOhfBoOViBA==/lib/arm, /data/app/~~mRVN4duXvfyJadAB6CqCXw==/com.cuvara.indierpgmmo-WCEd39PAHoHUOhfBoOViBA==/base.apk!/lib/armeabi-v7a, /system/lib, /system/system_ext/lib]]
+12-27 00:17:57.267 21539 21560 I Unity   : ApplicationInfo 'com.cuvara.indierpgmmo', Version '0.5.0', Min API Level '26', Target API Level '36'
+12-27 00:17:57.267 21539 21560 I Unity   : Built from '6000.6/staging' branch, Version '6000.6.7f1 (b22767f04f04)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'armeabi-v7a', Stripping 'Enabled'
+12-27 00:17:57.267 21539 21560 I Unity   : Device Model 'samsung SM-A025F', OS 'Android OS 12 (API 31)'
+12-27 00:17:59.043 21539 21560 I Unity   : Product Name: IndieRPGMMOAdventure
+12-27 00:18:03.267 21539 21560 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-27 00:18:03.286 21539 21560 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+12-27 00:18:03.298 21539 21560 I Unity   : [transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+12-27 00:18:03.299 21539 21560 I Unity   : [transport-security] gateway → <address>: TLS, pinned to the baked certificate
+12-27 00:18:03.300 21539 21560 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-27 00:18:03.301 21539 21560 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-27 00:18:03.313 21539 21560 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-27 00:18:04.198 21539 21560 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=https://<address>:7350 map=map_01 device=<identity>
+12-27 00:18:04.199 21539 21560 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-27 00:18:04.250 21539 21560 I Unity   : [DOTSNet] login: waiting for the login screen

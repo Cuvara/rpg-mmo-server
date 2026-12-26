@@ -1,0 +1,9 @@
+{
+  "arm": "control",
+  "start_utc": "2026-12-26T17:18:31.167+00:00",
+  "cadence_seconds": 30,
+  "samples_requested": 6,
+  "layer": "Background for SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#0",
+  "frames_source": "SurfaceFlinger actual-present timestamps (second column)",
+  "note": "Ring-buffer point samples; no cross-sample interval is calculated."
+}
