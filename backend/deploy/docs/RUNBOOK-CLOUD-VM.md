@@ -833,7 +833,10 @@ on `develop` with that variable enabled. The job installs the host scripts from 
 with the timer's `/etc/rpg-mmo/disk-hygiene.env` configuration and scheduling properties. Missing or unreadable
 configuration refuses pruning with exit `2`. Operator settings, including tenant rollback protection, deploy holds
 and `DISK_HYGIENE_SUPERSEDED=0`, apply to CD as well as the timer. The job has no GitHub environment and uses only
-the repository variable for this gate. It does not stop services or touch runner daemons.
+the repository variable for this gate. It does not stop services or runner units. The `cd` scope includes rootless
+runner-daemon pruning. The previous `rootless_daemons=0` in CD run `51945282382` was caused by the rootless step
+being inside the `all` scope block. The rootless user setting defaults to `ghrunner` when unset, so a commented-out
+`DISK_HYGIENE_ROOTLESS_USERS` line is valid.
 Superseded CD images are pruned on every hygiene run by default (`DISK_HYGIENE_SUPERSEDED=1`), while
 images in use and rollback images remain protected.
 
@@ -903,7 +906,7 @@ below 80%. Design:
    the default-builder prune does not reach. A builder and its volume are pruned, never
    removed.
 6. On the rootless Docker daemon of each `ROOTLESS_USERS` user (`ghrunner`, the CI runner
-   daemon), when its socket exists, and only while no `Runner.Worker` process runs: prunes
+   daemon), when its socket exists, and only while that user's `Runner.Worker` process is absent: prunes
    unused images older than `ROOTLESS_IMAGE_AGE_HOURS` (24) with `docker image prune -a`,
    then `volume prune -f` (no `-a`: unused anonymous volumes only, Docker 23+), then the build
    cache (age, then the cap) and the buildx builders as in step 5. Never a volume command on
@@ -997,11 +1000,14 @@ update"). The same applies to `TENANT_STATE_DIRS` and `--tenant-state-dirs`.
 
 **Rootless runner daemons.** The rootless Docker daemons of `ROOTLESS_USERS` belong to the CI
 runners and hold build images only (on the test VM the home `.local` of `ghrunner` held
-7.3 GB). The step runs only while no `Runner.Worker` process exists:
+7.3 GB). The step runs for both `--scope all` and `--scope cd`. If `DISK_HYGIENE_ROOTLESS_USERS`
+is unset or commented out, it defaults to `ghrunner`:
 
-- With any worker running, or when `pgrep` fails (fail closed), no rootless daemon is
-  touched. Each daemon skipped counts in `rootless_skipped_busy`. The check is repeated right
-  before each daemon's prune, because a job may start meanwhile.
+- For each configured user, `pgrep -u <user> -x Runner.Worker` checks only that user's worker.
+  Exit `0` means busy, `1` means idle, and any other result fails closed and skips that user's
+  daemon. Each daemon skipped counts in `rootless_skipped_busy`. The check is repeated right
+  before each daemon's prune, because a job may start meanwhile. A busy worker for one user
+  does not block an idle user's daemon.
 - For an idle daemon `--apply` runs `docker image prune -a -f --filter
   until=<ROOTLESS_IMAGE_AGE_HOURS>h` (default 24): unused images older than that. Docker
   never prunes an image a container uses. With `ROOTLESS_IMAGE_AGE_HOURS=0` the step keeps
@@ -1418,8 +1424,9 @@ run there, are human-gated steps. A worker session must not run them.
 - A CI job can start between the `Runner.Worker` re-check and the rootless prune. `image prune
   -a` never removes an image a container uses, but an image that was pulled and not yet run
   can be removed; the job pulls it again.
-- The rootless image prune does not enter the `est_*` estimates, and it is skipped whenever any
-  `Runner.Worker` runs, so a host with permanently busy runners never gets it.
+- The rootless image prune does not enter the `est_*` estimates. A daemon is skipped while its
+  configured user's `Runner.Worker` runs or when that user's worker check fails; a host with
+  permanently busy workers for every configured rootless user never gets that daemon pruned.
 - The tests (`tests/test_disk_hygiene.py`, `tests/test_disk_hygiene_install.py`) are
   Linux-only: they run the shell scripts. On Windows run them in WSL.
 - The probe lists sizes; it does not free anything, and `.local` is not part of the timer's

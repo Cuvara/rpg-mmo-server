@@ -85,6 +85,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Installing or applying on the VM stays a human-gated step.
 
 ### Fixed
+- Rootless runner pruning now runs for both `--scope all` and `--scope cd`, fixing CD summaries that reported
+  `rootless_daemons=0` because the rootless step was inside the all-scope block. The busy check is per configured
+  rootless user (`pgrep -u <user> -x Runner.Worker`), fails closed on errors, and is repeated immediately before each
+  daemon prune; a busy runner no longer blocks pruning on a different idle user's daemon. Unset
+  `DISK_HYGIENE_ROOTLESS_USERS` still defaults to `ghrunner`, so a commented env line is sufficient. Existing keep
+  rules remain: `image prune -a` uses `DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS` (default 24; `0` means dangling only),
+  does not remove images used by containers, and build cache and supported anonymous-volume pruning remain. Docs:
+  `RUNBOOK-CLOUD-VM.md` and `host/disk-hygiene.env.example`.
 - `rpg-host-maint install` refused a source checkout made under the Ubuntu default umask `0002` with user-private
   groups (CD run 51934422101, job "Host disk maintenance", exit `2`: `source is writable by group or others`). The
   checkout and its `.git` were `775`. Other-write is still always refused. Group-write is now accepted only on an
