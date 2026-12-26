@@ -1,0 +1,29 @@
+# J5 attempt 3: build-log excerpts (read 2026-12-26 ~16:47Z with gh run view <id> --log)
+# Client IndieRPGMMOAdventure develop @ 2a7932826b103febab3d854a16f32552dd806316 (PR #205), environment cloud-test, toolkit v7.6.0
+# Lines filtered for: Exported/[BuildEnv]/[SglIdentityBuildCheck]/[BackendProfileBaker]/[BackendProfileBuildHook]/install_build_package.
+# Job and step prefix columns removed. No secret value appears in these lines (the baker logs booleans only).
+
+== android run 51968822133 (attempt 2)
+2026-12-26T16:14:02.9965496Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-26T16:14:05.0953658Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-26T16:21:06.4009320Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-26T16:21:06.4092423Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-26T16:21:06.4166603Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-26T16:21:06.4771403Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T16:29:23.6005206Z [BuildEnv] reading the build env file from GITHUB_WORKSPACE/.toolkit-build-env
+2026-12-26T16:29:23.6029183Z [BuildEnv] loaded 6 variable(s) from the build env file: BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST, CUVARA_BUILD_NAKAMA_KEY, CUVARA_BUILD_TRANSPORT_KEY, CUVARA_BUILD_TLS_PIN_PEM_B64
+2026-12-26T16:30:36.9894495Z [SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.
+2026-12-26T16:30:39.5120736Z [BackendProfileBaker] Environment cloud-test; fields set: backend.expectedSglId, backend.gatewayHost, backend.gatewayPort, backend.gatewayTls, backend.gatewayTlsCertFile, backend.mapId, backend.nakamaHost, backend.nakamaPort, backend.nakamaScheme, backend.nakamaTlsCertFile, backend.profileName, backend.sealed; local overlay present: False; gateway host from env: True; nakama host from env: True; server key supplied: True; transport key supplied: False; TLS pin supplied: True
+2026-12-26T16:30:39.5220394Z [BackendProfileBuildHook] Baked backend profile cloud-test (build not started by PlayerBuilder)
+
+== windows run 51968826287 (attempt 1)
+2026-12-26T15:48:04.9060987Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-26T15:56:38.5338416Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-26T15:56:38.5402797Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-26T15:56:38.5461025Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-26T15:56:38.5947382Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T15:59:26.2062740Z [BuildEnv] reading the build env file from GITHUB_WORKSPACE/.toolkit-build-env
+2026-12-26T15:59:26.2078346Z [BuildEnv] loaded 6 variable(s) from the build env file: BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST, CUVARA_BUILD_NAKAMA_KEY, CUVARA_BUILD_TRANSPORT_KEY, CUVARA_BUILD_TLS_PIN_PEM_B64
+2026-12-26T16:00:05.6043714Z [SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.
+2026-12-26T16:00:09.2437720Z [BackendProfileBaker] Environment cloud-test; fields set: backend.expectedSglId, backend.gatewayHost, backend.gatewayPort, backend.gatewayTls, backend.gatewayTlsCertFile, backend.mapId, backend.nakamaHost, backend.nakamaPort, backend.nakamaScheme, backend.nakamaTlsCertFile, backend.profileName, backend.sealed; local overlay present: False; gateway host from env: True; nakama host from env: True; server key supplied: True; transport key supplied: False; TLS pin supplied: True
+2026-12-26T16:00:09.2505451Z [BackendProfileBuildHook] Baked backend profile cloud-test (build not started by PlayerBuilder)

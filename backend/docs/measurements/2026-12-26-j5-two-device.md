@@ -1,6 +1,6 @@
 # J5 two-device run: Android phone + Windows PC on the cloud test stack (2026-12-26)
 
-**Result: attempt 1 J5 FAIL; attempt 2 J5 FAIL (section "Attempt 2": the `343ddad` builds bake the `cloud-test` profile and the APK installs on the armv7 phone, but both clients fail login on the missing certificate pin, and with the pin copied by hand on `Server key invalid`).** Attempt 1: neither client reached the cloud test stack, for two independent causes that sit in the
+**Result: attempt 1 J5 FAIL; attempt 2 J5 FAIL (section "Attempt 2": the `343ddad` builds bake the `cloud-test` profile and the APK installs on the armv7 phone, but both clients fail login on the missing certificate pin, and with the pin copied by hand on `Server key invalid`); attempt 3 J5 PASS (section "Attempt 3": the `2a79328` builds bake the server key and the TLS pin; both clients join `map_01`, each sees the other, `/status` shows `players_online: 2`; the Windows login click was the owner's, so the predeclared 120 s join bound of A2 is NOT_RUN and the A2 line is PASS for the join only; the J5 claim, both clients join and each sees the other, does not include that bound).** Attempt 1: neither client reached the cloud test stack, for two independent causes that sit in the
 builds, not in the server:
 
 1. **Neither build has a baked backend profile.** Both runs were dispatched with `environment: cloud-test`, but the
@@ -326,3 +326,156 @@ server-side evidence. Evidence: [`attempt2-status-and-cert.txt`](2026-12-26-j5-t
   lane, or record that cloud-test players share the release identity.
 - Ops: give the run a way to read `/status` (the content-site host name) or a standing read-only log path, so C1 can
   be met without a security-group change.
+
+## Attempt 3
+
+Third run of J5, with cloud-test builds that bake the Nakama server key and the TLS pin (client task
+`client-build-secrets`, client PR #205). Attempts 1 and 2 above are kept as recorded. Strict leg only: nothing is
+copied to either device (no PEM, no `backend.env`), no command-line backend flag and no dev override.
+
+### A3.1 Expected values (written before the window, 2026-12-26 16:50Z)
+
+Pre-use checks, read from the downloaded artifacts and the build logs before any device or VM step:
+
+| Check | Expected |
+|-------|----------|
+| P1 Build runs | Android run `51968822133` (attempt 2 of that run) and Windows run `51968826287` (`10-build-development.yml`, `environment: cloud-test`) both conclude `success` at client `develop` `2a7932826b103febab3d854a16f32552dd806316` |
+| P2 APK ABIs | `aapt dump badging` `native-code` lists `armeabi-v7a`; `lib/armeabi-v7a` present |
+| P3 Baked profile and secrets | Both build logs: `[BuildEnv] loaded` lines that name `CUVARA_BUILD_NAKAMA_KEY` and `CUVARA_BUILD_TLS_PIN_PEM_B64`, `[SglIdentityBuildCheck] match` (not `skipped`) and the baker line `server key supplied: True; transport key supplied: False; TLS pin supplied: True` (transport key off on purpose: the stack's `TRANSPORT_KEY` is empty). Each player logs `[Backend] baked profile 'cloud-test'` and loads both pins from the baked profile, with no certificate-file load error |
+| P4 Wire and SGL | Client `com.cuvara.netcode` pin `WireProtocolVersion.Current` inside `[MinSupportedProtocolVersion, WireProtocolVersion]` of `backend/shared/messages` at the deployed server sha; client `expectedSglId` equals `SglIdentity.Id` at that sha |
+
+Acceptance lines (as in section 3; C1 refined to the access granted for this attempt):
+
+| Line | Expected |
+|------|----------|
+| A1 Android client joins | `adb install -r` succeeds; launched with `monkey`, nothing pushed; "Play as guest" logs in through Nakama (no `Curl error 60`, no `Server key invalid`), passes the gateway and the join token, and reaches the in-world state on `map_01` within 180 s of the tap. Logcat shows the baked profile `cloud-test`, both pins from the baked profile and a sealed session |
+| A2 Windows client joins | Player started with display flags only; same login and join path; in world on `map_01` within 120 s of the click. `Player.log` shows the same profile, pin and sealed-session lines |
+| B1 Android sees Windows | While both are in world, an Android screenshot shows a second player avatar or name besides its own |
+| B2 Windows sees Android | While both are in world, a Windows screenshot shows a second player avatar or name besides its own |
+| C1 Server-side evidence | `GET https://<content-host>/status` over public HTTPS 443 with the content-site host name as SNI (RUNBOOK-CLOUD-VM section 8; the host resolves to the test VM) returns 200 and `players_online >= 2` while both clients are in world, inside the window. Read-only; no SSH, no port probe, no certificate read on another port, no security-group or other infra change |
+| C2 Evidence recorded | Screenshots, filtered logs and the `/status` reading under [`2026-12-26-j5-two-device/`](2026-12-26-j5-two-device/) with an `attempt3-` prefix; IPs, host names, account and user ids, adb serial and the local user name redacted; no secret (server key, PEM content) in any file |
+
+Prediction: P1 to P4 pass (P1 to P3 read before this table was finished, see A3.3). The two blockers of attempt 2
+(certificate pin, server key) are baked now, so the login is expected to pass. The first step not exercised by any
+earlier attempt is the gameplay hop (gateway TLS with the baked pin, join token, KCP/UDP, sealed session); if J5
+fails this time it is expected to fail there. The build identity (APK id, product name) is still expected to be the
+`base.json` value, as in attempt 2; it is not an acceptance line.
+
+### A3.2 Objects
+
+| Object | Value |
+|--------|-------|
+| Client repo / sha | IndieRPGMMOAdventure `develop` @ `2a7932826b103febab3d854a16f32552dd806316` (client PR #205, task `client-build-secrets`), toolkit v7.6.0, `com.company.build-pipeline` `#v7.5.0`. Pins: `com.cuvara.netcode` v0.57.1 (`WireProtocolVersion.Current = 3`, `MinimumServerVersion = 2`), `com.cuvara.dots` v0.35.1, `com.cuvara.uitoolkit` v0.14.0, Shared.GameLogic `sgl-v0.14.0` |
+| Android build | `10-build-development.yml` run `51968822133`, attempt 2 (`environment: cloud-test`, success), artifact `IndieRPGMMOAdventure_0.5.0_16_development_android_apk`. `Android.apk` sha256 `2018e4759643e495b210a21e999952fd0fb10afcce25b761e0a8adb8a1958a70`. `aapt dump badging` (build-tools 36.0.0): package `com.cuvara.indierpgmmo`, versionCode 16, versionName 0.5.0, label `IndieRPGMMOAdventure`, `native-code: 'arm64-v8a' 'armeabi-v7a'` (6 + 6 libraries) |
+| Windows build | run `51968826287`, attempt 1 (`environment: cloud-test`, success), artifact `IndieRPGMMOAdventure_0.5.0_17_development_windows`. sha256: `StandaloneWindows64.exe` `9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2` (stock launcher, as before), `UnityPlayer.dll` `38db99e19730fad74e8cc21758c87ffe7387b7774ebd9a14405c62ae481f2550`, `StandaloneWindows64_Data/Managed/Assembly-CSharp.dll` `0693ccf946dbb3a8e29b9838eec8021184c36f793a93f3eba0ab5a0795c0c0f6`, `StandaloneWindows64_Data/resources.assets` `6ce49926dbf0312111730f2cdc1a5c8a2d7c586d1adad64762a911ab34871867`. `app.info`: `Cuvara` / `IndieRPGMMOAdventure` |
+| Download | `gh run download --repo Cuvara/IndieRPGMMOAdventure` of both artifacts into a new empty directory outside the repo, 16:46Z |
+| Server | cloud test stack on the test VM at rpg-mmo-server `develop` @ `f5b05e609e0db3f84978e1eaee01bcc908e58f99` (merge of PR #683), deployed by CD run `51964962519` (success, 15:00Z-15:15Z; deploy, post-deploy smoke and meta deploy jobs green). At that sha `backend/shared/messages`: `WireProtocolVersion = 3`, `MinSupportedProtocolVersion = 2`; no commit touched `backend/shared/proto` or `backend/shared/messages` between attempt 2's `0954685b` and `f5b05e60`. `SglIdentity.Id` = `sgl1-sha256:b76e7df6...f07ef9d` (`/status` reports SGL version `0.14.1`, same id) |
+| `/status` host | the TLS content site of `backend/deploy/docs/RUNBOOK-CLOUD-VM.md` section 8 (`content.<vm-ip-with-dashes>.sslip.io`, Caddy with a publicly trusted certificate, proxies `/content` and `/status` only). The address in it matches the test VM address in the repository variables `CLOUD_TEST_GATEWAY_HOST` / `CLOUD_TEST_NAKAMA_HOST` and in the server's `test-cloud` environment (compared without recording them). Found from docs and config only; the VM was not touched |
+| Android device | same SM-A025F, Android 12 (SDK 31), 32-bit userland, 720x1600; adb from the Unity 6000.3.9f1 Android SDK; serial on the owner PC only |
+| Windows host | owner PC, 9.23 GB free of 31.78 GB RAM at 16:52Z (>= 4 GB); no other player or editor running; plan lock `unity-test.lock` taken 16:52:31Z, released 17:05:30Z |
+| Window | J5 START 16:51Z (GO from the task lead, acknowledged by the run lead; server merges frozen), J5 END 17:05:31Z: 14.5 minutes of the 45 allowed. Hard stop was 17:36Z |
+
+Evidence for attempt 3 (all under [`2026-12-26-j5-two-device/`](2026-12-26-j5-two-device/)):
+[`attempt3-build-log-excerpts.txt`](2026-12-26-j5-two-device/attempt3-build-log-excerpts.txt),
+[`attempt3-android-install-and-logcat.txt`](2026-12-26-j5-two-device/attempt3-android-install-and-logcat.txt),
+[`attempt3-windows-Player.log`](2026-12-26-j5-two-device/attempt3-windows-Player.log),
+[`attempt3-status.txt`](2026-12-26-j5-two-device/attempt3-status.txt) and six screenshots named in A3.4.
+
+### A3.3 Pre-use checks
+
+| Check | Reading | Verdict |
+|-------|---------|---------|
+| P1 Build runs | Both `success` at `2a79328`; Android is attempt 2 of its run, Windows attempt 1 | **PASS** |
+| P2 APK ABIs | `native-code: 'arm64-v8a' 'armeabi-v7a'`, `lib/armeabi-v7a` 6 files; on the phone `primaryCpuAbi=armeabi-v7a`, logcat `CPU 'armeabi-v7a'` | **PASS** |
+| P3 Baked profile and secrets | Both build logs: `[BuildEnv] loaded 6 variable(s) ... CUVARA_BUILD_NAKAMA_KEY, CUVARA_BUILD_TRANSPORT_KEY, CUVARA_BUILD_TLS_PIN_PEM_B64`, `[SglIdentityBuildCheck] match: ... sgl1-sha256:b76e7df6...f07ef9d`, `[BackendProfileBaker] ... server key supplied: True; transport key supplied: False; TLS pin supplied: True`, `[BackendProfileBuildHook] Baked backend profile cloud-test`. Each log also holds an earlier `[SglIdentityBuildCheck] skipped` line from the pre-build test step (16:14Z Android, 15:48Z Windows), before the toolkit exports the build env; the build step itself matches. Both players: `[Backend] baked profile 'cloud-test' ... fields set: ... nakamaServerKey, ... gatewayTlsPinPem, nakamaTlsPinPem, sealed`, `[transport-security] Nakama ... https, pinned to the baked certificate` and `gateway ... TLS, pinned to the baked certificate`; no certificate-file load error. Windows `resources.assets` holds one `cuvara-backend-profile` asset with `"profileName":"cloud-test"` | **PASS** |
+| P4 Wire and SGL | Client `WireProtocolVersion.Current = 3` inside server `[2, 3]`; client `expectedSglId` (build-log match) equals server `SglIdentity.Id` at `f5b05e60` | **PASS** |
+
+As predicted, the build identity is still the `base.json` value: APK id `com.cuvara.indierpgmmo`, label and Windows
+product name `IndieRPGMMOAdventure`, Android logcat `Build type 'Release'`. Not an acceptance line (A2.8 follow-up).
+
+### A3.4 Run (UTC, 2026-12-26)
+
+Strict leg only. Nothing was pushed or copied to either device (no PEM, no `backend.env`), no command-line backend
+flag, no override file and no `CUVARA_*` variable. No SSH, no port probe and no certificate read: the only VM reads
+are the two `/status` requests below.
+
+| Time | Step | Result |
+|------|------|--------|
+| 16:46-16:50 | Downloads, hashes, `aapt`, build-log reads, server sha and wire/SGL check, `/status` host lookup in docs; A3.1 written 16:50Z | A3.2, A3.3 |
+| 16:51:01 | `READY FOR J5 START` sent to the task lead | |
+| 16:51 | GO received: J5 START | |
+| 16:51:49 | `adb devices -l`; package list; app data folder | phone `device`; the attempt 2 build of `com.cuvara.indierpgmmo` (versionCode 14) still installed; its data folder held only `il2cpp/`, no `backend.env`, no PEM |
+| 16:51:53 | `adb install -r Android.apk` | `Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package com.cuvara.indierpgmmo signatures do not match previously installed version; ignoring!]`: the two CI builds are signed with different debug keys |
+| 16:52:09-16:52:20 | `adb uninstall com.cuvara.indierpgmmo` (the attempt 2 copy of the app under test only), then `adb install -r` | `Success`, versionCode 16; no app data folder, so nothing pre-seeded |
+| 16:52:28 | `adb logcat -c`; `monkey -p com.cuvara.indierpgmmo -c android.intent.category.LAUNCHER 1` | `[Backend] baked profile 'cloud-test'`, both pins from the baked certificate, `[DOTSNet] backend gateway=<vm-ip>:8000 nakama=https://<vm-ip>:7350 map=map_01`. Start screen: [`attempt3-android-start-20261226T165241Z.png`](2026-12-26-j5-two-device/attempt3-android-start-20261226T165241Z.png) |
+| 16:52:31 | Windows pre-checks (9.23 GB free; no player or editor running; persistent data path holds only `Player.log`, `Player-prev.log`, `TestResults.xml`, `Unity/`: no `backend.env`, no PEM; no `CUVARA_*` variable); lock taken | |
+| 16:52:36 | Windows player started, PID in the lock holder file, flags `-screen-fullscreen 0 -screen-width 1280 -screen-height 720` only | same profile, pin and target lines as Android; window title `IndieRPGMMOAdventure`. Login screen: [`attempt3-windows-login-20261226T165303Z.png`](2026-12-26-j5-two-device/attempt3-windows-login-20261226T165303Z.png) |
+| 16:52:48 | Android `adb shell input tap 360 760` ("Play as guest") | `[Nakama] Authenticated as <android-user-id>`, `[DOTSNet] Auth OK`: Nakama login passed with the baked pin and the baked server key (no `Curl error 60`, no `Server key invalid`). A new guest has no character, so the character picker opens ([`attempt3-android-character-picker-20261226T165335Z.png`](2026-12-26-j5-two-device/attempt3-android-character-picker-20261226T165335Z.png)) |
+| 16:52:50 onward | (both clients, background) | Nakama social socket: `TlsException ... UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED`, `Rethrow as SocialException`, about 11 times a minute until the clients stop (A3.6) |
+| 16:52:50-16:55:37 | Windows: synthetic input attempts to press "Play as guest" (cursor moves and clicks with `SetCursorPos`/`mouse_event`, Alt/Tab/Enter with `keybd_event`, posted `WM_LBUTTON*` messages) | none reached the player; another full-screen application on the owner PC held the pointer. `orca computer click` refused with `background_unavailable` (nothing sent). Asked the task lead at 16:56Z for an owner decision |
+| 16:53:45-16:54:05 | Android: tap name field (389, 800), `adb shell input text J5Android`, `keyevent 111`, tap "Create" (360, 822) | character `J5Android` created |
+| 16:54:52 | Android tap "Play" (360, 844) | `[Net] authenticated with the gateway`, `map 'map_01' assigned to <vm-ip>:9000 over KCP/UDP`, `sealed session established and the server's identity VERIFIED`, `joined`, **`IN WORLD`** at 16:54:54.2Z (126 s after the guest tap, including the character creation; 2.6 s after "Play") |
+| 16:56:27 | C1 read 1: `GET https://<content-host>/status` | HTTP 200, `players_online: 1`, `connections: 1`, the one KCP connection carries `<android-user-id>`. Android in world: [`attempt3-android-inworld-20261226T165627Z.png`](2026-12-26-j5-two-device/attempt3-android-inworld-20261226T165627Z.png) |
+| 16:56-17:05 | Owner decision (a), relayed by the task lead: the owner clicks in the Windows player themselves, no synthetic input. **Human step**: the owner pressed "Play as guest" and created a character in the Windows player. `Player.log` has no timestamps, so the click time is not known closer than this bracket | `[Nakama] Authenticated as <windows-user-id>`, `Auth OK`, character created, gateway, `map 'map_01' assigned ... over KCP/UDP`, `sealed session established and the server's identity VERIFIED`, **`IN WORLD`** (seen in `Player.log` at 17:05:04Z) |
+| 17:05:10 | C1 read 2, same request; screenshots on both clients | HTTP 200, **`players_online: 2`**, `connections: 2`, KCP connections for `<android-user-id>` and `<windows-user-id>`, `transport: kcp`, `sealed_cipher: chacha20-poly1305`. B1: [`attempt3-android-B1-sees-windows-20261226T170510Z.png`](2026-12-26-j5-two-device/attempt3-android-B1-sees-windows-20261226T170510Z.png): the local blue capsule in the centre and a green second player capsule left of it. B2: [`attempt3-windows-B2-sees-android-20261226T170510Z.png`](2026-12-26-j5-two-device/attempt3-windows-B2-sees-android-20261226T170510Z.png): blue and green player capsules side by side among the red enemies |
+| 17:05:29 | Logs saved; Android `am force-stop` | `pidof` empty |
+| 17:05:30 | Windows player closed by its own PID (`CloseMainWindow`), exited, PID gone; lock released | |
+| 17:05:31 | **J5 END 17:05:31Z** sent to the task lead | |
+
+### A3.5 Verdicts (attempt 3)
+
+| Line | Verdict | Cause / evidence |
+|------|---------|------------------|
+| P1-P4 pre-use | **PASS** | A3.3 |
+| A1 Android client joins | **PASS** | Installed (after removing the attempt 2 copy, A3.4), launched with `monkey`, nothing pushed; guest login, gateway, KCP join and verified sealed session; `IN WORLD` on `map_01` 126 s after the guest tap, inside 180 s. Logcat lines in A3.4 |
+| A2 Windows client joins (join part) | **PASS** | Display flags only; same login and join path, `IN WORLD` on `map_01` with a verified sealed session (`attempt3-windows-Player.log` lines 29-35, 42-46, 3854-3864). This verdict covers the join only; the complete A2 criterion predeclared in A3.1 also has the 120 s bound, graded on the next row |
+| A2t Windows 120 s join bound (part of A2 in A3.1) | **NOT_RUN** | A3.1 predeclared "in world on `map_01` within 120 s of the click". The click was the owner's, by hand (human step, A3.4), bracketed only as 16:56-17:05Z, and `Player.log` has no timestamps (`IN WORLD` seen at 17:05:04Z). Click time and join time are not measured, so the bound is neither met nor missed. A2 as predeclared in A3.1, join and bound together, is **not** PASS |
+| B1 Android sees Windows | **PASS** | Android screenshot 17:05:10Z shows a second player capsule besides its own; `/status` at the same second lists exactly two player connections |
+| B2 Windows sees Android | **PASS** | Windows screenshot 17:05:10Z shows two player capsules |
+| C1 Server-side evidence | **PASS** | `/status` over public HTTPS 443 by the content-site host name, inside the window: `players_online: 2` with the two user ids the clients logged (`attempt3-status.txt`) |
+| C2 Evidence recorded | **PASS** | A3.2 evidence list; IPs, host names, user and character ids, Nakama usernames, adb serial and the local user name redacted; no server key, PEM or other secret in any file (checked by search) |
+| J5 acceptance | **PASS** | A customer-like client on each platform (baked cloud-test build, nothing copied, no dev flags) joins the cloud test stack and each sees the other, confirmed by the server. This rests on the section 1 claim (both clients join and each sees the other), not on the 120 s bound of A2, which is NOT_RUN (row A2t) and is not part of that claim. Caveats in A3.6 |
+
+### A3.6 Limitations
+
+- The Windows login click and the Windows character creation were done by the owner by hand (owner decision (a)),
+  not by the harness. That is the customer path, but the A2 time bound (120 s, A3.1) is NOT_RUN (row A2t): the
+  click time is bracketed only as 16:56-17:05Z and `Player.log` has no timestamps.
+- The owner-click step breaks the owner rule that device runs need zero owner clicks (agents do all input). It
+  happened because synthetic input could not reach the Windows player, which ran windowed, while another
+  full-screen application on the owner PC held the pointer (see the next limitation); the human step is recorded,
+  not excused.
+- Synthetic Windows input failed while another full-screen application on the owner PC held the pointer. The failed
+  attempts moved the real cursor and sent Alt/Tab/Enter key events to the foreground; they sent nothing that changed
+  the player. Android taps used `adb shell input tap` and `input text`.
+- The attempt 2 copy of the app was uninstalled before the install (signature mismatch). The plan said `adb install -r`
+  only; the uninstall touched only the package under test.
+- Nakama social socket fails on both clients: every connect attempt ends in `TlsException ...
+  UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED` (140 on Android, 93 on Windows in this window). Login and gameplay are not
+  affected; chat, party and presence over the socket are not exercised and would not work.
+- Both clients fetch content from the loopback default `http://127.0.0.1:9101/content` and fail
+  (`[Economy] initial catalog load failed`, Windows `Curl error 7`): the baked profile carries no content or status
+  URL. The economy catalog is not loaded in world.
+- Transport key off on purpose: the gameplay datagrams are KCP without AES (`/status` `transport_posture: PLAINTEXT
+  ...`); the sealed session (`chacha20-poly1305`) still protects the payload.
+- B1 and B2 rest on one screenshot each with two capsules; the record does not label which capsule is which beyond the
+  camera centring on the local player.
+- One Android device, one Windows PC, one guest account per client. Two guest users and two characters
+  (`J5Android` and an owner-named one) now exist on the test stack.
+
+### A3.7 Follow-ups (not done here)
+
+- Client/Netcode: apply the baked TLS pin to the Nakama social socket as well as to the HTTP client
+  (`Cuvara.Netcode.Social.Nakama.NakamaSdkSocialSocket.ConnectAsync`).
+- Client/CI: bake the content and status URL (`https://<content-host>/content`) into the cloud-test profile so the
+  catalog loads without `-cuvara-content-url`.
+- Client/CI: sign cloud-test APKs with one stable key so `adb install -r` (and a customer update) works across builds.
+- Client: apply the `BuildConfig` overlay identity on the game-ci lane (carried over from A2.8).
+- Ops/owner: set `TRANSPORT_KEY` on the stack and the `CLOUD_TEST_TRANSPORT_KEY` secret together when the plaintext
+  datagram posture is no longer wanted.
+- Harness: a Windows input path that does not depend on the owner's pointer (for example a dedicated test session or
+  an in-player automation hook), so A2 can be timed.
+- Next device run (zero owner clicks): the player already ran windowed, so that alone does not fix it. Deliver input
+  without the shared pointer, for example a testlab autologin/guest flag or command that needs no click, or input
+  injected into the player window that does not depend on the foreground pointer. Record the A2 join time from
+  `Player.log` or a timestamped watcher, so the 120 s bound of A2 (row A2t, NOT_RUN here) can be graded.
