@@ -1,0 +1,39 @@
+# Attempt 2 build-log excerpts, IndieRPGMMOAdventure workflow 10-build-development.yml (gh run view <id> --log / --log-failed)
+# Fetched 2026-12-26 ~10:20Z. Lines are verbatim (job and step prefix dropped). Both runs: head sha a42849e32938753ea77966794a40d58e9e2db5e7, branch develop, environment cloud-test.
+
+## run 51931354746 (Android) - conclusion: failure
+2026-12-26T09:57:58.0842915Z [2026-12-26T09:57:58Z] [WARN]  resolve-build-flow: RUNNER_LABELS is empty, so no runner is named: falling back to github-hosted + docker (RUNNER_TYPE='self-hosted', BUILD_ENGINE='local' ignored). [...]
+2026-12-26T10:09:26.3461560Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-26T10:09:26.3547069Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-26T10:09:26.3619961Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-26T10:09:26.4106208Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T10:15:25.0576975Z Available memory:        15982 MB
+2026-12-26T10:15:31.1090565Z Initialize engine version: 6000.6.7f1 (b22767f04f04)
+2026-12-26T10:16:02.7149099Z Available memory:        15982 MB
+2026-12-26T10:16:04.3842708Z Initialize engine version: 6000.6.7f1 (b22767f04f04)
+2026-12-26T10:16:05.3476742Z Killed
+2026-12-26T10:16:05.3525304Z Build failed, with exit code 137
+2026-12-26T10:16:06.0616450Z Available memory:        15982 MB
+2026-12-26T10:16:10.6698008Z ##[error]Build failed with exit code 137
+2026-12-26T10:16:31.0656836Z ##[error]Pipeline failed at 03 BUILD ARTIFACTS / Android (failure). See the matching job logs.
+[BuildEnv] lines in the failed-job log: 0
+[SglIdentityBuildCheck] lines in the failed-job log: 0 (the player build never reached the preprocess step)
+Artifacts of the run: log-summary, unity-tests-All, pipeline-result-build-Android, apk-manifest, apk-logs. No APK artifact.
+
+## run 51931359645 (Windows) - conclusion: success
+2026-12-26T10:10:48.1813289Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-26T10:10:48.1908158Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-26T10:10:48.1997232Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-26T10:10:48.2426329Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T10:16:46.2426176Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-26T10:17:21.0296333Z Build Finished, Result: Success.
+[BuildEnv] lines in the whole log: 0
+
+## Windows artifact IndieRPGMMOAdventure_0.5.0_13_development_windows (gh run download into a new empty directory outside the repo)
+StandaloneWindows64_Data/app.info: Cuvara / IndieRPGMMOAdventure   (base.json productName; cloud-test.json intends 'IndieRPGMMOAdventure [CLOUD TEST]')
+grep -c -a 'cloud-test' StandaloneWindows64_Data/resources.assets: 0
+grep -l -a 'cuvara-backend-profile' StandaloneWindows64_Data/*.assets: no match
+9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2 *StandaloneWindows64.exe
+38db99e19730fad74e8cc21758c87ffe7387b7774ebd9a14405c62ae481f2550 *UnityPlayer.dll
+39dae233c44a5945e34283c07758bb43189375a50643fb64f6157da66e585a79 *StandaloneWindows64_Data/Managed/Assembly-CSharp.dll
+1dae739ae4cf73323dfcd1a192c93830612e3b4e54ff9fb4fe3ded01f48e4390 *StandaloneWindows64_Data/resources.assets

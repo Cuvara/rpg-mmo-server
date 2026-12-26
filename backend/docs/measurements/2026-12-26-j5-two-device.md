@@ -1,6 +1,6 @@
 # J5 two-device run: Android phone + Windows PC on the cloud test stack (2026-12-26)
 
-**Result: J5 FAIL.** Neither client reached the cloud test stack, for two independent causes that sit in the
+**Result: attempt 1 J5 FAIL; attempt 2 in progress (interim, section "Attempt 2": the `a42849e` builds are unbaked again and the Android build was killed, so no device step yet).** Attempt 1: neither client reached the cloud test stack, for two independent causes that sit in the
 builds, not in the server:
 
 1. **Neither build has a baked backend profile.** Both runs were dispatched with `environment: cloud-test`, but the
@@ -145,3 +145,61 @@ Evidence: [`build-log-excerpts.txt`](2026-12-26-j5-two-device/build-log-excerpts
   shows `[BuildEnv]` lines, `[SglIdentityBuildCheck]` matching and the baker's field list.
 - Client: add `ARMv7` to the cloud-test Android architectures, or record a 64-bit Android test device.
 - Decide how cloud-test devices get the certificate pins, then re-run J5.
+
+## Attempt 2
+
+Re-run of J5 after client PR #202 (ARMv7 + ARM64) merged into IndieRPGMMOAdventure `develop`. Attempt 1 above is
+kept as recorded.
+
+### A2.1 Expected values (written before the run, 2026-12-26 10:03Z)
+
+Pre-use checks on the downloaded builds, before any device step:
+
+| Check | Expected |
+|-------|----------|
+| P1 Build runs | Android run `51931354746` and Windows run `51931359645` (`10-build-development.yml`, `environment: cloud-test`) both conclude `success` at head sha `a42849e32938753ea77966794a40d58e9e2db5e7` |
+| P2 APK ABIs | APK `lib/` holds `armeabi-v7a` (and `arm64-v8a`); `aapt dump badging` `native-code` lists `armeabi-v7a` |
+| P3 Baked profile | Both build logs show `[BuildEnv]` lines and a `[SglIdentityBuildCheck]` line that compares and matches the expected id (not `skipped`). APK application id `com.cuvara.indierpgmmo.cloudtest` and label `IndieRPGMMOAdventure [CLOUD TEST]` (`BuildConfig/cloud-test.json`). Windows window title `IndieRPGMMOAdventure [CLOUD TEST]` and `Player.log` `[Backend] baked profile cloud-test` |
+| P4 Wire | Client `com.cuvara.netcode` pin `WireProtocolVersion.Current` inside the server window `[MinSupportedProtocolVersion, WireProtocolVersion]` of `backend/shared/messages` |
+
+Prediction written with these values: **P3 is expected to FAIL.** At client `a42849e` `Packages/manifest.json`
+still pins `com.company.build-pipeline` at unity-build-workflows `#v5.2.0`, the package without
+`BuildEnvironmentLoader` (attempt 1, cause 1). Between `3ea529d` and `a42849e` the build pin is untouched; the only change to the player target settings is
+`ProjectSettings.asset` `AndroidTargetArchitectures: 2 -> 3` (PR #202). Plan proposed to the task lead with this prediction and agreed before the
+run: if P3 fails, install the APK to check the ABI fix, record A1 and A2 as FAIL with that cause, take no VM
+read and set no deploy hold.
+
+Acceptance lines: A1, A2, B1, B2, C1 and C2 as in section 3, unchanged. C1 has a read-only VM window granted by
+the owner (gameserver and gateway logs and `/status` through the existing operator access only), used only if both
+clients reach the stack, inside a deploy hold the task lead relays to the run lead (`J5 START` / `J5 END`).
+
+### A2.2 Interim result on builds `51931354746` / `51931359645` (2026-12-26, before any device step)
+
+Both runs finished by 10:19Z. Evidence: [`attempt2-build-log-excerpts.txt`](2026-12-26-j5-two-device/attempt2-build-log-excerpts.txt).
+
+| Check | Reading | Verdict |
+|-------|---------|---------|
+| P1 Build runs | Windows `51931359645`: `success` at `a42849e`, artifact `IndieRPGMMOAdventure_0.5.0_13_development_windows`. Android `51931354746`: **`failure`** at `a42849e`. Job `Dev / Android / APK` ran on the github-hosted docker lane (the resolver logs `RUNNER_LABELS is empty ... falling back to github-hosted + docker`); inside the game-ci container Unity 6000.6.7f1 started, and about one second into the assembly reload the log shows `Killed` and `Build failed, with exit code 137` (10:16:05Z). The run has no APK artifact | **FAIL** (Android) |
+| P2 APK ABIs | No APK to read. The ARMv7 fix of PR #202 is not verified on a device by this run; no `adb install -r` was attempted | **NOT_RUN** |
+| P3 Baked profile | Windows: 0 `[BuildEnv]` lines; `[SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId` (10:16:46Z); `install_build_package` still reports the manifest pin. The downloaded player's `app.info` names `IndieRPGMMOAdventure` (`base.json`), `resources.assets` holds no `cloud-test` string and no `cuvara-backend-profile` asset. Android: the job died before the preprocess step, 0 `[BuildEnv]` lines, the same `install_build_package` line | **FAIL**, as predicted |
+| P4 Wire | Client `com.cuvara.netcode` `v0.57.1` (`WireProtocolVersion.Current = 3`, unchanged from attempt 1); server `WireProtocolVersion = 3`, `MinSupportedProtocolVersion = 2`; no commit touched `backend/shared/proto` or `backend/shared/messages` since attempt 1 | **PASS** |
+
+Artifact hashes (Windows, downloaded with `gh run download` into a new empty directory outside the repo):
+
+| File | sha256 |
+|------|--------|
+| `StandaloneWindows64.exe` | `9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2` (same as attempt 1: the stock Unity launcher) |
+| `UnityPlayer.dll` | `38db99e19730fad74e8cc21758c87ffe7387b7774ebd9a14405c62ae481f2550` |
+| `StandaloneWindows64_Data/Managed/Assembly-CSharp.dll` | `39dae233c44a5945e34283c07758bb43189375a50643fb64f6157da66e585a79` |
+| `StandaloneWindows64_Data/resources.assets` | `1dae739ae4cf73323dfcd1a192c93830612e3b4e54ff9fb4fe3ded01f48e4390` |
+
+Consequences, agreed with the task lead:
+
+- These builds are not used for the acceptance lines. The Windows player is unbaked, so it would start on the
+  loopback defaults exactly as in attempt 1; it was not launched. No device step, no `J5 START`, no VM read and no
+  deploy hold were taken.
+- Exit 137 is a SIGKILL of the Unity process. An out-of-memory kill on the hosted runner is the likely reading, but
+  the log does not name the killer, so the cause is not established here.
+- The run lead added client task `client-build-pipeline-pin` (`com.company.build-pipeline` `#v5.2.0 -> #v7.5.0`).
+  The final A1, A2, B1, B2 and C1 verdicts of attempt 2 are held for the builds dispatched after it merges; their
+  Android build must also get past the kill above for P2 to be checked.
