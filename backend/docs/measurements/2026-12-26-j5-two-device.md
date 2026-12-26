@@ -1,0 +1,136 @@
+# J5 two-device run: Android phone + Windows PC on the cloud test stack (2026-12-26)
+
+**Result: J5 FAIL.** Neither client reached the cloud test stack, for two independent causes that sit in the
+builds, not in the server:
+
+1. **Neither build has a baked backend profile.** Both runs were dispatched with `environment: cloud-test`, but the
+   Unity build process never saw `BUILD_BACKEND_PROFILE`, so nothing was baked. The Windows player starts on the
+   loopback defaults. Cause: the game-ci docker lane passes the toolkit's build variables only through
+   `BuildEnvironmentLoader` in `com.company.build-pipeline`, and the client pins that package at
+   unity-build-workflows `#v5.2.0` (package 2.2.5), which has no `BuildEnvironmentLoader` (section 4.1).
+2. **The Android APK cannot install on the test phone.** The APK carries only `arm64-v8a` libraries
+   (`BuildConfig` Android `architecture: ARM64`). The SM-A025F runs a 32-bit Android build (`abilist`
+   `armeabi-v7a,armeabi`, `zygote32`), so `adb install -r` fails with `INSTALL_FAILED_NO_MATCHING_ABIS`
+   (section 4.2).
+
+Cause 1 alone fails J5 for both platforms. Cause 2 would still block the Android leg on this phone after cause 1 is
+fixed.
+
+ClickUp J5 `86ez0e6bx`: a customer-like client connects without dev tooling.
+
+## 1. Claim
+
+An Android device and a Windows PC, both running the baked cloud-test builds of the
+Unity client (no `adb` `backend.env`, no command-line or file dev overrides), join the
+cloud test stack on the test VM and each sees the other player on screen.
+
+## 2. Objects
+
+| Object | Value |
+|--------|-------|
+| Client repo / sha | IndieRPGMMOAdventure `develop` @ `3ea529d90934560fc2be8708582f75d553c3337e` (merge of client PR #199) |
+| Client pins at that sha | `com.cuvara.netcode` v0.57.1 (`WireProtocolVersion.Current = 3`), `com.cuvara.dots` v0.35.1, `com.cuvara.uitoolkit` v0.12.0, Shared.GameLogic `sgl-v0.14.0` |
+| Baked backend profile | `BuildConfig/cloud-test.json`: profile `cloud-test`, Nakama https, gateway TLS with pinned certs, sealed session, map `map_01`, `expectedSglId` `sgl1-sha256:b76e7df6...f07ef9d`. Hosts baked from repository variables at build time (not recorded here) |
+| Android build | workflow `10-build-development.yml` run `51787837927` (2026-12-25 12:50Z, `environment: cloud-test`, `BUILD_BACKEND_PROFILE=cloud-test`), artifact `IndieRPGMMOAdventure_0.5.0_8_development_android_apk`, application id `com.cuvara.indierpgmmo.cloudtest` |
+| Windows build | workflow `10-build-development.yml` run `51761321632` (2026-12-25 09:15Z, `environment: cloud-test`), artifact `IndieRPGMMOAdventure_0.5.0_7_development_windows` |
+| Android device | Samsung SM-A025F (Galaxy A02s class), Android 12 (SDK 31), 720x1600, low-end; adb serial recorded only on the owner PC |
+| Windows host | owner PC (i5-14600KF), shared with other agents' processes |
+| Server | cloud test stack on the test VM, rpg-mmo-server `develop`. Server wire: `WireProtocolVersion = 3`, `MinSupportedProtocolVersion = 2` (`backend/shared/messages`); `SglIdentity.Id` on develop equals the client's `expectedSglId`. No commit touched `backend/shared/proto` or `backend/shared/messages` since 2026-12-24 |
+
+## 3. Expected values (written before the run)
+
+| Line | Expected |
+|------|----------|
+| A1 Android client joins | The APK installs with `adb install -r`, launches from `am start`/`monkey` with no `backend.env` pushed, logs in through Nakama, passes the gateway and reaches the in-world state on `map_01` within 180 s of launch (low-end device). Logcat shows the baked profile `cloud-test` and a sealed session |
+| A2 Windows client joins | The Windows player launches with no command-line backend flags and no override file, and reaches the in-world state on `map_01` within 120 s. `Player.log` shows the baked profile `cloud-test` and a sealed session |
+| B1 Android sees Windows | While both are in world, an Android screenshot shows a second player avatar or name besides its own |
+| B2 Windows sees Android | While both are in world, a Windows screenshot shows a second player avatar or name besides its own |
+| C1 Server-side evidence | Gameserver log shows two joins for two distinct user ids, or `/status` shows `players_online >= 2`, inside the run window. Needs a VM window granted by the run lead; NOT_RUN otherwise |
+| C2 Evidence recorded | Screenshots and filtered logs under [`2026-12-26-j5-two-device/`](2026-12-26-j5-two-device/), with IPs, host names and account names redacted |
+
+## 4. Run
+
+All times UTC, 2026-12-26. No test-cloud VM step was taken, so no deploy hold was set
+(README "Before a measurement on the test-cloud VM" does not apply: nothing ran on the VM).
+
+| Time | Step | Result |
+|------|------|--------|
+| 09:03 | adb device check | phone listed as `device`; SM-A025F, Android 12, SDK 31, 720x1600 |
+| ~09:04 | Protocol and SGL check (section 2) | client `WireProtocolVersion.Current = 3`, server `WireProtocolVersion = 3`, min 2: compatible. Client `expectedSglId` equals develop `SglIdentity.Id` |
+| ~09:05 | `gh run download` of both artifacts into a fresh directory outside the repo | Android `Android.apk` sha256 `3c0d6f76ecd31af116f6587194bf1f4fa8a5d4cca70c5d302497e136d34fb6af`; Windows `StandaloneWindows64.exe` sha256 `9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2` |
+| ~09:06 | Windows pre-checks | 11.29 GB free of 31.78 GB RAM; no Unity or player process running; player `persistentDataPath` held no `backend.env` and no PEM file; no `CUVARA_*` variable in the environment. Took the plan's `unity-test.lock` at 09:06:37 |
+| 09:06:45 | Windows player started (PID recorded in the lock holder file) with display flags only: `-screen-fullscreen 0 -screen-width 1280 -screen-height 720`. No backend flag | Login screen reached. `Player.log`: no `[Backend] baked profile` line; `[DOTSNet] backend gateway=<loopback>:8000 nakama=http://<loopback>:7350 map=map_01`; transport-security lines report plaintext loopback, no sealing up front |
+| 09:09:18 | Windows window capture | [`windows-login-screen-20261226T090918Z.png`](2026-12-26-j5-two-device/windows-login-screen-20261226T090918Z.png): login screen, window title `IndieRPGMMOAdventure` (not the cloud-test product name `IndieRPGMMOAdventure [CLOUD TEST]`) |
+| 09:09:58 | Windows player stopped by its own PID (close window); PID confirmed gone; lock released | `Player.log` saved redacted: [`windows-Player.log`](2026-12-26-j5-two-device/windows-Player.log) |
+| 09:10:13 | `adb install -r Android.apk` | `Failure [INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]`. No package installed, so no launch, no tap, no screencap of the game and no logcat of the app was possible. Transcript: [`android-install.txt`](2026-12-26-j5-two-device/android-install.txt) |
+
+"Play as guest" was not pressed on Windows: with loopback defaults there is no server to reach on this PC, and the
+log already shows where the client would connect. No `adb shell input tap` was used: the app never installed.
+
+### 4.1 Why the profile is missing (cause 1)
+
+Evidence: [`build-log-excerpts.txt`](2026-12-26-j5-two-device/build-log-excerpts.txt), from `gh run view <id> --log`.
+
+- Both runs resolve `environment=cloud-test` and the toolkit step logs
+  `Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST`.
+- The Unity build inside the game-ci container then logs, at 10:36:59Z (Windows) and 13:15:52Z (Android),
+  `[SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId`.
+  `PlayerBuilder` reads the same variable to decide whether to bake, so no `cuvara-backend-profile` resource was
+  written.
+- `game-ci/unity-builder` forwards a fixed list of names with `--env`; `BUILD_BACKEND_PROFILE` and the two host names
+  are not in it. Toolkit `docs/BUILD_ENV.md` (v7.5.0) says this lane relies on `BuildEnvironmentLoader` in
+  `com.company.build-pipeline` to read `.toolkit-build-env` from the mounted workspace.
+- The toolkit logs `[install_build_package] Packages/manifest.json references com.company.build-pipeline: not
+  installing.` The client manifest pins that package at `#v5.2.0` (package 2.2.5). `git grep BuildEnvironmentLoader`
+  finds nothing at `v5.2.0` and finds `Editor/BuildEnvironmentLoader.cs` at `v7.5.0` (package 2.5.0). Both logs hold
+  zero `[BuildEnv]` lines.
+- Client `develop` was still on `#v5.2.0` at the time of this run (`c2d4189`), so a fresh dispatch from develop
+  would produce the same unbaked players.
+- Side effect seen on the Windows build: the product name is `IndieRPGMMOAdventure`, not the `productName` in
+  `BuildConfig/cloud-test.json`. Not investigated further.
+
+### 4.2 Why the APK does not install (cause 2)
+
+- APK `lib/` holds `arm64-v8a` only (6 files). `BuildConfig/base.json` and `cloud-test.json` set Android
+  `architecture: ARM64` with `IL2CPP` in base.
+- The phone reports `ro.product.cpu.abi=armeabi-v7a`, `ro.product.cpu.abilist=armeabi-v7a,armeabi`, empty
+  `abilist64`, `ro.zygote=zygote32` (SoC platform `msm8953`). The hardware is 64-bit; the shipped Android image is
+  32-bit, so no 64-bit app can run on it.
+- Fix options, both outside this task: add `ARMv7` to the Android architectures of the cloud-test build, or name a
+  64-bit Android test device.
+
+## 5. Verdicts
+
+| Line | Verdict | Cause / evidence |
+|------|---------|------------------|
+| A1 Android client joins | **FAIL** | APK not installable on the test phone (cause 2). Even installed, it would carry no baked profile (cause 1, same toolkit lane and same log line) |
+| A2 Windows client joins | **FAIL** | No baked profile: the player resolves loopback for Nakama and the gateway (cause 1). It cannot reach the cloud test stack without a dev override, which J5 forbids |
+| B1 Android sees Windows | **FAIL** | Neither client joined |
+| B2 Windows sees Android | **FAIL** | Neither client joined |
+| C1 Server-side evidence | **NOT_RUN** | No client reached the server, so there was no join to look for. No VM window was requested or used |
+| C2 Evidence recorded | **PASS** | Windows screenshot and redacted `Player.log`, Android install transcript with device properties, build-log excerpts, all under [`2026-12-26-j5-two-device/`](2026-12-26-j5-two-device/) |
+| J5 acceptance | **FAIL** | Causes 1 and 2 above |
+
+## 6. Limitations
+
+- Certificate pins are a further step that this run did not reach. `cloud-test.json` sets
+  `gatewayTlsCertFile: gateway.pem` and `nakamaTlsCertFile: nakama.pem`; client `docs/BACKEND-PROFILE.md` says a
+  cloud-test player needs both PEM files in `Application.persistentDataPath` before it can connect. A correctly
+  baked player would still need that file copy on every device (on Android, `adb push`), unless the stack moves to a
+  publicly trusted certificate. Whether that copy counts as "dev tooling" for J5 is a product decision; it is not
+  tested here.
+- The stack itself was not exercised. Its readiness (deployed revision, `players_online`, gateway and game server
+  health) is not recorded.
+- The Windows player was not driven past the login screen; the loopback target is read from `Player.log`, not from
+  a failed connection attempt.
+- One Android device only. The ABI cause is specific to this phone's 32-bit firmware.
+- Host names, IPs, account names and the adb serial are left out of this record and its evidence folder. The local
+  user name in `Player.log` paths is replaced by `<user>`, loopback by `<loopback>`.
+
+## 7. Follow-ups (not done here)
+
+- Client: move `com.company.build-pipeline` to a toolkit tag that ships `BuildEnvironmentLoader` (v7.5.0 has it, in
+  line with the `unity-pipeline.yml@v7.5.0` workflow ref), re-dispatch cloud-test builds, and confirm the build log
+  shows `[BuildEnv]` lines, `[SglIdentityBuildCheck]` matching and the baker's field list.
+- Client: add `ARMv7` to the cloud-test Android architectures, or record a 64-bit Android test device.
+- Decide how cloud-test devices get the certificate pins, then re-run J5.
