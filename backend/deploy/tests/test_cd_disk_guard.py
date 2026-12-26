@@ -76,6 +76,7 @@ class WorkflowOrderTests(unittest.TestCase):
         self.assertLess(check, names.index("Sync bundle into the deploy directory"))
         self.assertLess(check, names.index("Stop host-mode realtime services"))
         self.assertNotIn("if", step("Check free disk space"))
+        self.assertFalse(step("Check free disk space").get("continue-on-error", False))
         self.assertEqual(step("Check free disk space")["env"]["CD_MIN_FREE_GB"],
                          "${{ vars.CD_MIN_FREE_GB || '6' }}")
 
@@ -229,6 +230,23 @@ sudo() {
                     self.assertIn("continuing to the disk check" if status == 75 else "the disk check decides",
                                   result.stdout)
                 self.assertNotIn("/", result.stdout + result.stderr)
+
+    def test_disk_gate_decides_after_every_prune_outcome(self):
+        script = (step("Prune superseded CD images before the disk check")["run"]
+                  + "\n" + step("Check free disk space")["run"])
+        for status in (0, 4, 75, 1, 2):
+            for gib in (5, 6):
+                with self.subTest(prune_status=status, free_gib=gib):
+                    result, _, calls = self.run_step(script, {
+                        "SUDO_STATUS": str(status), "FREE_BYTES": str(gib * 1024**3),
+                    })
+                    self.assertEqual(result.returncode, 0 if gib == 6 else 1,
+                                     result.stdout + result.stderr)
+                    self.assertEqual(calls.splitlines()[0],
+                                     "sudo -n /usr/local/sbin/rpg-host-maint prune")
+                    self.assertEqual(calls.count("df -P -B1"), 1)
+                    if gib == 5:
+                        self.assertIn("::error::Insufficient disk space", result.stdout)
 
     def test_maintenance_exit_codes_and_arguments(self):
         for name, operation in (
