@@ -31,6 +31,11 @@ case "$1" in
     fi
     cat "$F/ps.txt" 2>/dev/null; exit 0 ;;
   inspect)
+    if [[ $3 == '{{.State.Running}}' ]]; then
+      [[ -e $F/stale_running_fail ]] && exit 1
+      awk -v c="$4" '$1 == c { print $2; f = 1 } END { exit !f }' "$F/stale_running.txt"
+      exit $?
+    fi
     if [[ $3 == '{{.Created}}' ]]; then
       [[ -e $F/stale_inspect_fail ]] && exit 1
       awk -v c="$4" '$1 == c { print substr($0, length($1) + 2); f = 1 } END { exit !f }' "$F/stale_created.txt"
@@ -92,8 +97,23 @@ case "$1" in
         [[ -e $F/buildx_ls_fail ]] && exit 1
         suffix=system; [[ -n ${DOCKER_HOST:-} ]] && suffix=rootless
         f="$F/buildx_ls_$suffix.txt"; [[ -e $f ]] || f="$F/buildx_ls.txt"
-        if [[ -e $f ]]; then cat "$f"; else printf 'default\tdocker\ndefault\tdefault\n'; fi ;;
-      prune) [[ -e $F/buildx_prune_fail ]] && exit 1 ;;
+        if [[ -e $f ]]; then
+          if [[ -e $F/buildx_ls_stale_once && -s $F/buildx_removed.txt ]]; then
+            cat "$f"; rm "$F/buildx_ls_stale_once"
+          else
+            awk 'FILENAME == ARGV[1] { removed[$1] = 1; next } !($1 in removed)' "$F/buildx_removed.txt" "$f"
+          fi
+        else printf 'default\tdocker\ndefault\tdefault\n'; fi ;;
+      rm)
+        [[ -e $F/buildx_rm_fail ]] && exit 1
+        echo "$3" >> "$F/buildx_removed.txt"
+        # Model buildx removing both its metadata and its containers across script runs.
+        awk -v b="buildx_buildkit_$3" 'index($1, b) != 1 || substr($1, length(b) + 1) !~ /^[0-9]+$/' "$F/stale_builders.txt" > "$F/stale_builders.tmp"
+        mv "$F/stale_builders.tmp" "$F/stale_builders.txt" ;;
+      prune)
+        [[ -e $F/buildx_prune_fail ]] && exit 1
+        # A later prune of a removed builder would fail or recreate it on real Docker.
+        grep -qxF -- "$4" "$F/buildx_removed.txt" && exit 1 ;;
     esac
     exit 0 ;;
 esac
@@ -218,6 +238,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.log = self.root / "calls.log"
         for d in (self.bin, self.fake, self.run_user):
             d.mkdir()
+        (self.fake / "buildx_removed.txt").touch()
         for name, body in FAKES.items():
             path = self.bin / name
             path.write_text(body, encoding="utf-8", newline="\n")
@@ -346,7 +367,7 @@ class DiskHygieneTests(unittest.TestCase):
     def mutating(self):
         out = []
         for call in self.calls():
-            if call[0] == "docker" and re.match(r"(builder prune|buildx prune|image prune|image rm|rm |volume (prune|rm))", call[2]):
+            if call[0] == "docker" and re.match(r"(builder prune|buildx (prune|rm)|image prune|image rm|rm |volume (prune|rm))", call[2]):
                 out.append(call)
             elif call[0] == "journalctl" and "--vacuum" in call[1]:
                 out.append(call)
@@ -817,7 +838,8 @@ class DiskHygieneTests(unittest.TestCase):
         order = [c[2].split(" -f")[0] for c in rootless]
         self.assertEqual(order[:3], ["image prune -a", "builder prune", "builder prune"])
         self.assertEqual(order[3:5], ["version --format {{.Server.Version}}", "volume prune"])
-        self.assertEqual(order[-1], self.STALE_LS)
+        self.assertEqual(order[-2], self.STALE_LS)
+        self.assertEqual(order[-1], self.BUILDX_LS)
 
     def test_rootless_dry_run_only_reads_the_rootless_daemon(self):
         self.full_scenario()
@@ -840,7 +862,7 @@ class DiskHygieneTests(unittest.TestCase):
 
     def rootless_mutations(self):
         return [a for a in self.docker_args(self.rootless_host())
-                if a.startswith(("rm ", "volume rm ")) or "prune" in a]
+                if a.startswith(("rm ", "buildx rm ", "volume rm ")) or "prune" in a]
 
     def worker_pgrep_calls(self):
         return [c for c in self.calls() if c[0] == "pgrep" and "Runner.Worker" in c[1]]
@@ -1390,12 +1412,15 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(self.buildx_args(self.rootless_host()), [])
 
     # ---- stale rootless buildx containers (s37) ------------------------------------------
-    def stale_builder(self, name="buildx_buildkit_old0", image="moby/buildkit:buildx-stable-1", days=4):
+    def stale_builder(self, name="buildx_buildkit_old0", image="moby/buildkit:buildx-stable-1", days=4,
+                      running=False):
         with (self.fake / "stale_builders.txt").open("a", encoding="utf-8") as f:
             f.write(f"{name} {image}\n")
         when = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
         with (self.fake / "stale_created.txt").open("a", encoding="utf-8") as f:
             f.write(f"{name} {when.isoformat()}\n")
+        with (self.fake / "stale_running.txt").open("a", encoding="utf-8") as f:
+            f.write(f"{name} {str(running).lower()}\n")
         return name
 
     def test_stale_rootless_builder_removed_with_exact_state_volume_while_busy(self):
@@ -1420,6 +1445,105 @@ class DiskHygieneTests(unittest.TestCase):
         _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
         self.assertEqual(kv["buildx_stale_removed"], "0")
         self.assertFalse([a for a in self.rootless_mutations() if a.startswith(("rm ", "volume rm "))])
+
+    def test_known_stale_builder_is_removed_through_buildx_and_stays_gone_next_run(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(name="buildx_buildkit_old12")
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "default\tdocker\nold\tdocker-container\nold12\tunix:///x\n",
+            encoding="utf-8", newline="\n")
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        # Simulate a stale ls snapshot in run 1 to exercise the same-run skip list too.
+        (self.fake / "buildx_ls_stale_once").touch()
+        for run in (1, 2):
+            with self.subTest(run=run):
+                self.log.unlink(missing_ok=True)
+                _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+                args = self.docker_args(host)
+                self.assertEqual(kv["step_failures"], "0")
+                self.assertEqual(kv["buildx_stale_removed"], "1" if run == 1 else "0")
+                self.assertEqual(args.count("buildx rm old"), 1 if run == 1 else 0)
+                self.assertFalse([a for a in args if a.startswith("buildx prune --builder old ")])
+                self.assertFalse([a for a in args if a.startswith(("rm -f ", "volume rm "))])
+                homes = [c[1] for c in self.calls() if c[0] == "dockerhome" and c[2] == "buildx rm old"]
+                self.assertEqual(homes, [posix(self.home_dir)] if run == 1 else [])
+
+    def test_running_stale_builder_requires_idle_user_even_with_buildx_metadata(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(running=True)
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "default\tdocker\nold\tdocker-container\n", encoding="utf-8", newline="\n")
+        for rc in ("0", "2", "1"):
+            with self.subTest(pgrep_rc=rc):
+                self.log.unlink(missing_ok=True)
+                (self.fake / "pgrep.ghrunner.rc").write_text(rc, encoding="utf-8")
+                _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+                removed = rc == "1"
+                self.assertEqual(kv["buildx_stale_removed"], "1" if removed else "0")
+                self.assertEqual("buildx rm old" in self.docker_args(host), removed)
+                self.assertFalse([a for a in self.docker_args(host) if a.startswith("rm -f ")])
+                if removed:
+                    calls = self.calls()
+                    index = calls.index(["docker", host, "buildx rm old"])
+                    self.assertEqual(calls[index - 2], ["pgrep", "-u ghrunner -x Runner.Worker"])
+
+    def test_running_stale_orphan_is_kept_if_user_becomes_busy_before_removal(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(running=True)
+        (self.fake / "pgrep.busy_from").write_text("3", encoding="utf-8")
+        (self.fake / "pgrep.busy.txt").write_text("4242\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith("rm -f ")])
+
+    def test_unreadable_running_state_keeps_stale_builder(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "stale_running_fail").touch()
+        proc = self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(self.summary(proc)[1]["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("buildx rm ", "rm -f "))])
+
+    def test_stale_builder_with_unreadable_metadata_is_not_treated_as_orphan(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "buildx_ls_fail").touch()
+        proc = self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(self.summary(proc)[1]["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("buildx rm ", "rm -f "))])
+
+    def test_failed_buildx_removal_never_falls_back_to_container_removal(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "old\tdocker-container\n", encoding="utf-8", newline="\n")
+        (self.fake / "buildx_rm_fail").touch()
+        proc = self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(self.summary(proc)[1]["buildx_stale_removed"], "0")
+        self.assertIn("buildx rm old", self.docker_args(host))
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("rm -f ", "volume rm "))])
+
+    def test_ambiguous_builder_names_keep_the_stale_container(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(name="buildx_buildkit_old10")
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "old\tdocker-container\nold1\tdocker-container\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("buildx rm ", "rm -f "))])
+
+    def test_known_stale_builder_dry_run_keeps_metadata_and_containers(self):
+        self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "old\tdocker-container\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script("--scope", "cd", env=self.ROOTLESS_ENV))
+        self.assertEqual(kv["buildx_stale_would_remove"], "1")
+        self.assertEqual(self.mutating(), [])
+        self.assertEqual((self.fake / "buildx_removed.txt").read_text(), "")
 
     def test_buildx_named_containers_with_other_images_or_wrong_prefix_are_kept(self):
         host = self.make_rootless_socket()
@@ -1494,6 +1618,14 @@ class DiskHygieneTests(unittest.TestCase):
                     proc = self.run_script("--apply", env={key: value})
                     self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertEqual(self.calls(), [])
+
+    def test_rootless_cache_age_zero_is_rejected_before_any_command(self):
+        for value in ("0", "00", "000"):
+            with self.subTest(value=value):
+                proc = self.run_script("--apply", env={"DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS": value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("invalid value for DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS", proc.stderr)
+                self.assertEqual(self.calls(), [])
 
     # ---- container json logs (s13) -----------------------------------------------------------
     LOG_ENV = {"DISK_HYGIENE_CONTAINER_LOG_MAX": "1K"}

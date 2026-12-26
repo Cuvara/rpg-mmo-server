@@ -10,10 +10,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Runner.Worker` (it was busy almost always, so `rootless_skipped_busy=1` and rootless images were never reclaimed).
   While busy it still runs `image prune -a --filter until=<DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS>h` (default lowered
   from 24 to 2; Docker never removes an image any container uses) and the rootless build cache prune by the new
-  `DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS` (default 2) plus the size cap. The anonymous-volume prune stays
+  `DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS` (default 2, minimum 1) plus the size cap. The anonymous-volume prune stays
   idle-only. Rootless `buildx_buildkit_*` containers of image `moby/buildkit` older than the new
-  `DISK_HYGIENE_BUILDX_STALE_DAYS` (default 2, `0` disables) are removed with their exact `<name>_state` volume
-  (leaked `setup-buildx-action` builders; no job runs that long). New summary keys `rootless_busy_pruned` and
+  `DISK_HYGIENE_BUILDX_STALE_DAYS` (default 2, `0` disables) are removed through buildx with metadata and state;
+  orphans lose only their container and exact `<name>_state` volume, and running builders require a freshly checked
+  idle user. The accepted 2-hour busy-time image prune race can untag a pulled, fully cached local build or loaded
+  image before container creation: registry images are pulled again, while local/loaded images can fail the step
+  and require re-running the job. New summary keys `rootless_busy_pruned` and
   `buildx_stale_removed` (dry run: `*_would_*`); `rootless_skipped_busy` now counts only skipped volume prunes.
   The CD prune before the `CD_MIN_FREE_GB` gate is pinned by a test, and CICD.md documents the per-deploy
   rebuild budget (about 6 GB) and the reduction options considered, with no measured reduction yet.

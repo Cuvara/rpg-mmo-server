@@ -28,7 +28,8 @@
 #   - buildx docker-container builders are pruned (their cache is not reached by the system
 #     build cache prune). System builders are never removed. Only rootless moby/buildkit
 #     containers named buildx_buildkit_* older than BUILDX_STALE_DAYS (default 2, 0 = off)
-#     are removed with their exact <container>_state volume; age wins over runner activity;
+#     are removed with their metadata and state volume (or exact <container>_state for an
+#     orphan). Running stale builders stay while their user is busy or pgrep fails;
 #   - an oversized container json log is truncated in place (dockerd appends with O_APPEND)
 #     only when its driver is json-file and it is a regular file, not a symlink, at exactly
 #     <DOCKER_ROOT>/containers/<id>/<id>-json.log; rotated files and other paths are untouched;
@@ -86,10 +87,11 @@ kept per repository, never an image any container uses nor its rollback image), 
 of the system daemon, the buildx docker-container builders and the rootless daemons (even busy:
 unused images older than DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS,
 default 2, 0 = dangling images only, then build cache older than
-DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS (default 2) and its size cap. Only idle users get
+DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS (default 2, minimum 1) and its size cap. Only idle users get
 `volume prune -f` (Docker 23+ only; API 1.42, no -a: unused anonymous volumes only).
 Rootless moby/buildkit containers named buildx_buildkit_* older than
-DISK_HYGIENE_BUILDX_STALE_DAYS (default 2, 0 = off) and their exact state volumes are removed;
+DISK_HYGIENE_BUILDX_STALE_DAYS (default 2, 0 = off) and their state volumes are removed
+(through buildx when metadata exists); running builders require an idle user;
 never a volume on the system daemon),
 truncates container json logs over
 DISK_HYGIENE_CONTAINER_LOG_MAX, cleans idle runner _work and _diag and vacuums the journal.
@@ -190,7 +192,7 @@ need_match DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS "$UNUSED_IMAGE_AGE_DAYS" '^[0-9]+$
 need_match DISK_HYGIENE_UNUSED_IMAGE_KEEP "$UNUSED_IMAGE_KEEP" '^[0-9]+$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS "$UNUSED_IMAGE_EXCLUDE_REPOS" '^[A-Za-z0-9._/:@ -]*$'
 need_match DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS "$ROOTLESS_IMAGE_AGE_HOURS" '^[0-9]+$'
-need_match DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS "$ROOTLESS_BUILD_CACHE_AGE_HOURS" '^[0-9]+$'
+need_match DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS "$ROOTLESS_BUILD_CACHE_AGE_HOURS" '^0*[1-9][0-9]*$'
 need_match DISK_HYGIENE_BUILDX_STALE_DAYS "$BUILDX_STALE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_WORKSPACE_AGE_DAYS "$WORKSPACE_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_DIAG_AGE_DAYS "$DIAG_AGE_DAYS" '^[0-9]+$'
@@ -1246,19 +1248,21 @@ fi
 
 # --- 5b. buildx docker-container builders -----------------------------------------------
 # The system build cache prune only reaches the default builder. A docker-container builder
-# keeps its own cache in a volume of its own; `buildx prune --builder` reaches it. A builder is
-# never removed. The listing is `<name>\t<driver>` per row (`{{.DriverEndpoint}}` is the driver
+# keeps its own cache in a volume of its own; `buildx prune --builder` reaches it. This cache
+# step never removes a builder. The listing is `<name>\t<driver>` per row (`{{.DriverEndpoint}}` is the driver
 # on a builder row and an endpoint on a node row, so only a row whose second field is exactly
 # docker-container selects a builder). An empty or malformed listing is not trusted: the step is
 # skipped and counts as a failed step in --apply. Builder names are checked before use.
 BUILDER_NAME_RE='^[A-Za-z0-9._][A-Za-z0-9._-]*$'
-buildx_step() { # docker command prefix...
+BUILDX_NAMES=()
+declare -A BUILDX_REMOVED=()
+load_buildx_names() { # docker command prefix...; sets BUILDX_NAMES only on a valid listing
   local out line name driver bad=0
   local -A seen=()
   local -a names=()
+  BUILDX_NAMES=()
   if ! out=$("$@" buildx ls --format '{{.Name}}\t{{.DriverEndpoint}}' 2>/dev/null) || [[ -z $out ]]; then
-    is_apply && fail_step
-    return 0
+    return 1
   fi
   while IFS= read -r line || [[ -n $line ]]; do
     line=${line%$'\r'}
@@ -1277,11 +1281,17 @@ buildx_step() { # docker command prefix...
     seen[$name]=1
     names+=("$name")
   done <<<"$out"
-  if ((bad)); then
+  ((bad == 0)) || return 1
+  BUILDX_NAMES=(${names[@]+"${names[@]}"})
+}
+buildx_step() { # docker command prefix...
+  local name
+  if ! load_buildx_names "$@"; then
     is_apply && fail_step
     return 0
   fi
-  for name in ${names[@]+"${names[@]}"}; do
+  for name in ${BUILDX_NAMES[@]+"${BUILDX_NAMES[@]}"}; do
+    [[ -z ${BUILDX_REMOVED[$name]+x} ]] || continue
     buildx_builders=$((buildx_builders + 1))
     [[ $name =~ $BUILDER_NAME_RE ]] || continue
     if is_apply; then
@@ -1361,8 +1371,9 @@ fi # scope all: system buildx builders and container logs
 
 # --- 6. rootless runner daemons: unused images, build cache and buildx builders ------------
 # These daemons belong to the CI runners (DISK_HYGIENE_ROOTLESS_USERS) and hold build images
-# only. Both scopes run this step. Image and cache pruning are busy-safe; only anonymous-volume
-# pruning is skipped for Runner.Worker or pgrep failure (rootless_skipped_busy). Every
+# only. Both scopes run this step. Image and cache pruning run even while busy; anonymous-volume
+# pruning is skipped for Runner.Worker or pgrep failure (rootless_skipped_busy). Running stale
+# builders also require an idle user. Every
 # daemon --apply runs `image prune -a -f --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (docker
 # never prunes an image a container uses; ROOTLESS_IMAGE_AGE_HOURS=0 keeps the dangling-only
 # prune with IMAGE_AGE_DAYS), then the build cache by age and by size cap, then the buildx
@@ -1436,12 +1447,14 @@ user_home() { # prints the home directory of user $1 when it is an absolute exis
   return 0
 }
 
-# Only rootless CI builders are eligible. Age wins even for a running builder owned by a busy
-# user: a CI job cannot run for the stale interval (default two days). Young running builders
-# are always kept, including when pgrep cannot establish idleness. No system-daemon calls here.
+# Only rootless CI builders are eligible. Creation age alone never authorizes interrupting
+# a running builder: re-check Runner.Worker immediately before removal, failing closed on
+# pgrep errors. Remove known builders through buildx so metadata cannot recreate them next run.
+# Orphans get only the exact container and state volume removed. No system-daemon calls here.
 rootless_stale_builders() { # user uid
   ((BUILDX_STALE_AGE_DAYS > 0)) || return 0
-  local rows name image stamp epoch now
+  local rows name image stamp epoch now running builder match suffix loaded=0 ambiguous
+  local -a builders=()
   now=$(date +%s)
   if ! rows=$(rootless_docker "$1" "$2" ps -a --filter 'name=^buildx_buildkit_' --format '{{.Names}} {{.Image}}' 2>/dev/null); then
     is_apply && fail_step
@@ -1456,8 +1469,44 @@ rootless_stale_builders() { # user uid
     epoch=$(date -d "$stamp" +%s 2>/dev/null) || continue
     [[ $epoch =~ ^[0-9]+$ ]] || continue
     ((now - epoch > BUILDX_STALE_AGE_DAYS * 86400)) || continue
+    match=''
+    ambiguous=0
+    if [[ -n $ROOTLESS_HOME ]]; then
+      if ((loaded == 0)); then
+        if ! load_buildx_names rootless_docker "$1" "$2"; then
+          is_apply && fail_step
+          return 0 # Unknown metadata is not an orphan: do not leave a broken builder behind.
+        fi
+        builders=(${BUILDX_NAMES[@]+"${BUILDX_NAMES[@]}"})
+        loaded=1
+      fi
+      for builder in ${builders[@]+"${builders[@]}"}; do
+        [[ $builder =~ $BUILDER_NAME_RE && $name == "buildx_buildkit_$builder"* ]] || continue
+        suffix=${name#"buildx_buildkit_$builder"}
+        [[ $suffix =~ ^[0-9]+$ ]] || continue
+        [[ -z $match ]] || ambiguous=1
+        match=$builder
+      done
+      ((ambiguous == 0)) || continue # Do not guess between builder names ending in digits.
+      [[ -z $match || -z ${BUILDX_REMOVED[$match]+x} ]] || continue
+    fi
+    # These checks stay next to removal, after discovery/metadata reads. Only rc 1 is idle.
+    running=$(rootless_docker "$1" "$2" inspect --format '{{.State.Running}}' "$name" 2>/dev/null) || { is_apply && fail_step; continue; }
+    [[ $running == true || $running == false ]] || continue
+    if [[ $running == true ]] && rootless_user_busy "$1"; then
+      continue
+    fi
     if ! is_apply; then
       buildx_stale_removed=$((buildx_stale_removed + 1))
+      continue
+    fi
+    if [[ -n $match ]]; then
+      if rootless_docker "$1" "$2" buildx rm "$match" >/dev/null 2>&1; then
+        BUILDX_REMOVED[$match]=1
+        buildx_stale_removed=$((buildx_stale_removed + 1))
+      else
+        fail_step
+      fi
       continue
     fi
     # Remove only this exact builder and its exact state volume. Docker refuses a volume
@@ -1491,6 +1540,7 @@ rootless_step() {
     busy=0
     rootless_user_busy "$user" && busy=1
     ROOTLESS_HOME=$(user_home "$user")
+    BUILDX_REMOVED=() # Per daemon: identical builder names in another HOME remain eligible.
     rootless_pruned=$((rootless_pruned + 1))
     ((busy == 0)) || rootless_busy_pruned=$((rootless_busy_pruned + 1))
     if ! is_apply; then
@@ -1520,11 +1570,11 @@ rootless_step() {
     else
       rootless_volume_prune_skipped_old=$((rootless_volume_prune_skipped_old + 1))
     fi
+    # Remove stale metadata before cache pruning, and skip removed names even if ls is stale.
+    rootless_stale_builders "$user" "$uid"
     if [[ -n $ROOTLESS_HOME ]]; then
       buildx_step rootless_docker "$user" "$uid"
     fi
-    # Last: a later buildx cache command must not restart a builder just removed as stale.
-    rootless_stale_builders "$user" "$uid"
   done
   return 0
 }

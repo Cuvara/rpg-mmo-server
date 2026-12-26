@@ -909,7 +909,8 @@ below 80%. Design:
    `ROOTLESS_IMAGE_AGE_HOURS` (2) and build cache older than
    `ROOTLESS_BUILD_CACHE_AGE_HOURS` (2), plus the cache size cap, even while runners are busy.
    Anonymous-volume pruning stays idle-only (Docker 23+, API 1.42). Rootless buildx containers
-   older than `BUILDX_STALE_DAYS` (2) are removed with their exact state volume.
+   older than `BUILDX_STALE_DAYS` (2) are removed with metadata and state (or exact state volume
+   for an orphan); running builders require an idle user, re-checked before removal.
    System builders are never removed. See "Rootless runner daemons" below.
 7. Truncates to zero every container `json-file` log larger than `CONTAINER_LOG_MAX`
    (200M), only at the exact path `<DOCKER_ROOT>/containers/<id>/<id>-json.log`, and only
@@ -1006,11 +1007,13 @@ is unset or commented out, it defaults to `ghrunner`:
 - Image and cache pruning run even while the user owns a `Runner.Worker`.
   `docker image prune -a -f --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` defaults to 2 hours.
   Docker keeps images used by any container, running or stopped. The `until` filter compares
-  the image creation time, not the pull time: an old image a running job pulled but has not
-  started a container from yet can be pruned and is pulled again on its next use. Image age `0` retains
-  dangling-only pruning with `IMAGE_AGE_DAYS`.
+  the image creation time, not the pull time: an image a running job pulled, built from a
+  fully cached build, or loaded with `docker load`, but has not started a container from yet,
+  can be untagged. Registry images are pulled again; local or loaded images can make that job
+  step fail, and the job must be re-run. This race is an accepted trade-off of the 2-hour
+  busy-time image age. Image age `0` retains dangling-only pruning with `IMAGE_AGE_DAYS`.
 - `docker builder prune -f --filter until=<ROOTLESS_BUILD_CACHE_AGE_HOURS>h` defaults to 2
-  hours, followed by the `BUILD_CACHE_MAX` cap. BuildKit retains records used by active
+  hours (minimum 1; `0` is invalid), followed by the `BUILD_CACHE_MAX` cap. BuildKit retains records used by active
   builds. Existing buildx cache pruning uses `BUILD_CACHE_AGE` and the same cap.
 - Anonymous-volume pruning stays idle-only. `pgrep -u <user> -x Runner.Worker` checks each
   user: exit 1 means idle; exit 0 or a failure skips only this part. The check is repeated
@@ -1021,11 +1024,17 @@ is unset or commented out, it defaults to `ghrunner`:
   `rootless_volumes_pruned` counts calls (`rootless_volumes_would_prune` in dry run).
 - Only on rootless daemons, containers named `buildx_buildkit_*` whose image reference is
   `moby/buildkit` are inspected for creation age. Older than `DISK_HYGIENE_BUILDX_STALE_DAYS`
-  (default 2 days, 0 disables), they are removed with `docker rm -f <container>`, followed
-  by `docker volume rm <container>_state` only if that exact volume exists.
-  Young containers and other images stay. Age wins even for a running builder owned by a
-  busy user because a job cannot run that long. No system builders or external processes
-  are removed, and no system prune runs.
+  (default 2 days, 0 disables), stopped containers are eligible even while their user is busy.
+  Running stale builders require an idle user: `pgrep` is re-checked immediately before
+  removal, and a busy user or pgrep failure keeps the builder. Young containers and other
+  images stay. With a valid rootless `HOME`, the `buildx ls` metadata maps
+  `buildx_buildkit_<builder><node-index>` to its builder. Known builders are removed through
+  `buildx rm <builder>` so their metadata, container and state volume all go away; removed
+  builders are skipped by the same run's cache prune and cannot reappear on the next run.
+  An unreadable metadata listing or ambiguous name keeps the container. Orphan containers
+  use `docker rm -f <container>`, followed by `docker volume rm <container>_state` only if
+  that exact volume exists. No system builders or external processes are removed, and no
+  system prune runs.
 - `rootless_pruned` counts all daemons receiving busy-safe pruning; `rootless_busy_pruned`
   counts those observed busy (including an inconclusive pgrep). Dry runs use
   `rootless_would_prune` and `rootless_busy_would_prune`.
@@ -1130,8 +1139,8 @@ active line for `TENANT_STATE_DIRS` and `CONTROL_PLANE_REPOS` when the file has 
 | `DF_PATH` | `/` | Path whose file system `df` reads for the summary and the alert |
 | `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd (runner daemon) gets the image, cache and buildx builder prune, even while busy; anonymous-volume pruning is idle-only |
 | `ROOTLESS_IMAGE_AGE_HOURS` | `2` | Unused images of those daemons older than this many hours are pruned (`image prune -a`); `0` keeps the dangling-only prune |
-| `ROOTLESS_BUILD_CACHE_AGE_HOURS` | `2` | Rootless build-cache age in hours, including while busy; active build records stay |
-| `BUILDX_STALE_DAYS` | `2` | Rootless moby/buildkit builder creation age in days; remove with exact state volume; `0` disables |
+| `ROOTLESS_BUILD_CACHE_AGE_HOURS` | `2` | Rootless build-cache age in hours, minimum 1 (`0` is invalid), including while busy; active build records stay |
+| `BUILDX_STALE_DAYS` | `2` | Rootless moby/buildkit builder creation age in days; remove metadata and state (or exact state volume for an orphan); running builders require idle user; `0` disables |
 | `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
 | `WORKSPACE_AGE_DAYS` | `7` | Runner `_work` entries untouched for longer are removed |
 | `DIAG_AGE_DAYS` | `2` | Runner `_diag` files older than this are removed |
