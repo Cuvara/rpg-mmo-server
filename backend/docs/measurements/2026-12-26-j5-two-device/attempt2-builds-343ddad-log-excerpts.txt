@@ -1,0 +1,45 @@
+# Attempt 2 (final builds) build-log excerpts, IndieRPGMMOAdventure workflow 10-build-development.yml (gh run view <id> --log)
+# Fetched 2026-12-26 12:25Z. Lines verbatim (job and step prefix dropped; the duplicated '::::'-prefixed annotation copies dropped). Both runs: head sha 343ddadb1160d3850412711a70e3a07e6acabd6c (client PR #204 merge), branch develop, environment cloud-test.
+
+## run 51938720997 - conclusion: success
+2026-12-26T11:06:04.8899153Z [2026-12-26T11:06:04Z] [WARN]  resolve-build-flow: RUNNER_LABELS is empty, so no runner is named: falling back to github-hosted + docker (RUNNER_TYPE='self-hosted', BUILD_ENGINE='local' ignored). [...]
+2026-12-26T11:21:56.2282759Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-26T11:21:56.2366522Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-26T11:21:56.2440389Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-26T11:21:56.2926668Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T11:31:20.3878823Z [BuildEnv] reading the build env file from GITHUB_WORKSPACE/.toolkit-build-env
+2026-12-26T11:31:20.3973523Z [BuildEnv] loaded 3 variable(s) from the build env file: BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T11:32:27.3778510Z [SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.
+2026-12-26T11:32:30.8196169Z [BackendProfileBaker] Environment cloud-test; fields set: backend.expectedSglId, backend.gatewayHost, backend.gatewayPort, backend.gatewayTls, backend.gatewayTlsCertFile, backend.mapId, backend.nakamaHost, backend.nakamaPort, backend.nakamaScheme, backend.nakamaTlsCertFile, backend.profileName, backend.sealed; local overlay present: False; gateway host from env: True; nakama host from env: True; server key supplied: False; transport key supplied: False
+2026-12-26T11:32:30.8254498Z [BackendProfileBuildHook] Baked backend profile cloud-test (build not started by PlayerBuilder)
+2026-12-26T12:16:14.4943676Z Build Finished, Result: Success.
+
+## run 51938725473 - conclusion: success
+2026-12-26T11:06:16.0991732Z [2026-12-26T11:06:16Z] [WARN]  resolve-build-flow: RUNNER_LABELS is empty, so no runner is named: falling back to github-hosted + docker (RUNNER_TYPE='self-hosted', BUILD_ENGINE='local' ignored). [...]
+2026-12-26T11:19:24.8523424Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-26T11:19:24.8622120Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-26T11:19:24.8710755Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-26T11:19:24.9154474Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T11:23:56.8111642Z [BuildEnv] reading the build env file from GITHUB_WORKSPACE/.toolkit-build-env
+2026-12-26T11:23:56.8129617Z [BuildEnv] loaded 3 variable(s) from the build env file: BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-26T11:24:41.3449181Z [SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.
+2026-12-26T11:24:43.3000238Z [BackendProfileBaker] Environment cloud-test; fields set: backend.expectedSglId, backend.gatewayHost, backend.gatewayPort, backend.gatewayTls, backend.gatewayTlsCertFile, backend.mapId, backend.nakamaHost, backend.nakamaPort, backend.nakamaScheme, backend.nakamaTlsCertFile, backend.profileName, backend.sealed; local overlay present: False; gateway host from env: True; nakama host from env: True; server key supplied: False; transport key supplied: False
+2026-12-26T11:24:43.3048456Z [BackendProfileBuildHook] Baked backend profile cloud-test (build not started by PlayerBuilder)
+2026-12-26T11:25:04.5538721Z Build Finished, Result: Success.
+
+## Artifacts (gh run download into a new empty directory outside the repo, 12:24:45Z)
+Android.apk sha256: 118064ffe86065c351c1bba61e794c990d8235614122b993ac9f223d1fe80794  (identical to the run lead's own download)
+$ aapt dump badging Android.apk   (build-tools 36.0.0, Unity 6000.3.9f1 Android SDK)
+package: name='com.cuvara.indierpgmmo' versionCode='14' versionName='0.5.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+application-label:'IndieRPGMMOAdventure'
+native-code: 'arm64-v8a' 'armeabi-v7a'
+$ unzip -l Android.apk | lib/ ABIs
+      6 arm64-v8a
+      6 armeabi-v7a
+Windows StandaloneWindows64_Data/app.info: Cuvara IndieRPGMMOAdventure
+9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2 *StandaloneWindows64.exe
+38db99e19730fad74e8cc21758c87ffe7387b7774ebd9a14405c62ae481f2550 *UnityPlayer.dll
+39dae233c44a5945e34283c07758bb43189375a50643fb64f6157da66e585a79 *StandaloneWindows64_Data/Managed/Assembly-CSharp.dll
+bd57871d78ed1030ec8cfb7b204810e3c9c2d445d0532a5190fe31330f71bccf *StandaloneWindows64_Data/resources.assets

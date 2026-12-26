@@ -1,0 +1,117 @@
+# Attempt 2, Android (SM-A025F, 32-bit Android 12), adb serial omitted. Device clock is UTC+7: logcat 19:26 = 12:26Z.
+# APK: run 51938720997 artifact IndieRPGMMOAdventure_0.5.0_14_development_android_apk, Android.apk sha256 118064ffe86065c351c1bba61e794c990d8235614122b993ac9f223d1fe80794
+
+$ adb shell pm list packages | grep cuvara   (12:26:35Z, before install)
+(no cuvara package installed)
+$ adb install -r Android.apk   (12:26:35Z -> 12:26:45Z)
+Performing Streamed Install
+Success
+$ adb shell pm list packages | grep cuvara
+package:com.cuvara.indierpgmmo
+$ adb shell ls /sdcard/Android/data/com.cuvara.indierpgmmo/   (before first launch: does not exist, so no backend.env and no PEM)
+$ adb logcat -c; adb shell monkey -p com.cuvara.indierpgmmo -c android.intent.category.LAUNCHER 1   (12:26:52Z)
+$ adb shell input tap 360 760   (12:27:33Z, 'Play as guest' on the 720x1600 screen, strict leg)
+
+## Strict leg logcat (adb logcat -d -s Unity:V; stack-trace lines dropped)
+12-26 19:26:53.331  6575  6575 V Unity   : Context Type: GameActivity
+12-26 19:26:53.378  6575  6593 I Unity   : UnityApplication::CreateInstance
+12-26 19:26:53.378  6575  6593 I Unity   : GameActivity Package Version '4.4.0'
+12-26 19:26:53.379  6575  6593 I Unity   : Starting Game Loop
+12-26 19:26:53.410  6575  6593 I Unity   : Handle cmd APP_CMD_START(11)
+12-26 19:26:53.415  6575  6593 I Unity   : Handle cmd APP_CMD_RESUME(12)
+12-26 19:26:53.459  6575  6593 I Unity   : Handle cmd APP_CMD_LOW_MEMORY(10)
+12-26 19:26:53.470  6575  6593 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-26 19:26:53.489  6575  6593 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-26 19:26:53.489  6575  6593 I Unity   : Handle cmd APP_CMD_CONTENT_RECT_CHANGED(5)
+12-26 19:26:53.506  6575  6593 I Unity   : Handle cmd APP_CMD_INIT_WINDOW(1)
+12-26 19:26:53.531  6575  6593 I Unity   : MemoryManager: Using 'Dynamic Heap' Allocator.
+12-26 19:26:53.532  6575  6593 I Unity   : Mimalloc is enabled and will override the Dynamic Heap and Dual Thread (Main and MainThread) allocators.
+12-26 19:26:53.574  6575  6593 E Unity   : java.lang.ClassNotFoundException: Didn't find class "com.google.android.play.core.assetpacks.AssetPackManager" on path: DexPathList[[zip file "/data/app/~~olLGIR7caFXOd1ZbVowIsw==/com.cuvara.indierpgmmo-5zbWeWceil8r1vWNjWf3Kg==/base.apk"],nativeLibraryDirectories=[/data/app/~~olLGIR7caFXOd1ZbVowIsw==/com.cuvara.indierpgmmo-5zbWeWceil8r1vWNjWf3Kg==/lib/arm, /data/app/~~olLGIR7caFXOd1ZbVowIsw==/com.cuvara.indierpgmmo-5zbWeWceil8r1vWNjWf3Kg==/base.apk!/lib/armeabi-v7a, /system/lib, /system/system_ext/lib]]
+12-26 19:26:53.580  6575  6593 I Unity   : SystemInfo CPU = ARMv7 VFPv3 NEON, Cores = 8, Memory = 2816mb
+12-26 19:26:53.580  6575  6593 I Unity   : SystemInfo ARM big.LITTLE configuration: 8 big (mask: 0xff), 0 little (mask: 0x0)
+12-26 19:26:53.580  6575  6593 I Unity   : ApplicationInfo 'com.cuvara.indierpgmmo', Version '0.5.0', Min API Level '26', Target API Level '36'
+12-26 19:26:53.580  6575  6593 I Unity   : Built from '6000.6/staging' branch, Version '6000.6.7f1 (b22767f04f04)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'armeabi-v7a', Stripping 'Enabled'
+12-26 19:26:53.581  6575  6593 I Unity   : Device Model 'samsung SM-A025F', OS 'Android OS 12 (API 31)'
+12-26 19:26:55.768  6575  6593 I Unity   : Company Name: Cuvara
+12-26 19:26:55.768  6575  6593 I Unity   : Product Name: IndieRPGMMOAdventure
+12-26 19:26:57.127  6575  6593 I Unity   :     HasWindow = 1, HasFocus = 0
+12-26 19:26:57.127  6575  6593 I Unity   : Handle cmd APP_CMD_WINDOW_RESIZED(3)
+12-26 19:26:57.128  6575  6593 I Unity   : Handle cmd APP_CMD_WINDOW_REDRAW_NEEDED(4)
+12-26 19:26:57.128  6575  6593 I Unity   : Handle cmd APP_CMD_GAINED_FOCUS(7)
+12-26 19:26:57.128  6575  6593 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-26 19:27:00.468  6575  6593 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-26 19:27:00.489  6575  6593 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, mapId, gatewayTls, gatewayTlsCertFile, nakamaTlsCertFile, sealed
+12-26 19:27:00.507  6575  6593 I Unity   : [transport-security] Nakama (auth, meta) → <vm-ip>: https, pinned to /storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/nakama.pem
+12-26 19:27:00.508  6575  6593 I Unity   : [transport-security] gateway → <vm-ip>: TLS, pinned to /storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/gateway.pem
+12-26 19:27:00.509  6575  6593 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-26 19:27:00.511  6575  6593 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-26 19:27:00.515  6575  6593 E Unity   : [transport-security] could not load the pinned gateway certificate from '/storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/gateway.pem': FileNotFoundException: Could not find file "/storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/gateway.pem". Falling back to the platform trust store, which will REFUSE a self-signed gateway — the refusal you see next is this, not the gateway.
+12-26 19:27:00.517  6575  6593 E Unity   : [transport-security] could not load the pinned Nakama certificate from '/storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/nakama.pem': FileNotFoundException: Could not find file "/storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/nakama.pem". Falling back to the platform trust store, which will REFUSE a self-signed Nakama — the Curl error 60 you see next is this, not Nakama.
+12-26 19:27:00.543  6575  6593 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-26 19:27:01.532  6575  6593 I Unity   : [DOTSNet] backend gateway=<vm-ip>:8000 nakama=https://<vm-ip>:7350 map=map_01 device=<machine>
+12-26 19:27:01.533  6575  6593 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-26 19:27:01.589  6575  6593 I Unity   : [DOTSNet] login: waiting for the login screen
+12-26 19:27:04.380  6575  6593 W Unity   : Additional Lights Cookie Format (GrayscaleHigh) is not supported by the platform. Falling back to 32-bit format (RGBA8 UNorm)
+12-26 19:27:04.397  6575  6593 I Unity   : Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+12-26 19:27:04.398  6575  6593 I Unity   : Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+12-26 19:27:04.398  6575  6593 I Unity   : Shader 'Hidden/Universal Render Pipeline/BokehDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldBokehPostProcessPass'). PostProcessing render passes will not execute.
+12-26 19:27:04.400  6575  6593 I Unity   : Shader 'Hidden/Universal Render Pipeline/PaniniProjection' is not supported or has been stripped from the build (in 'PaniniProjectionPostProcessPass'). PostProcessing render passes will not execute.
+12-26 19:27:33.118  6575  6627 E Unity   : Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+12-26 19:27:33.537  6575  6626 E Unity   : Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+12-26 19:27:34.352  6575  6626 E Unity   : Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+12-26 19:27:35.357  6575  6627 E Unity   : Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+12-26 19:27:39.663  6575  6627 E Unity   : Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+
+## Deviation leg D
+$ adb push cert.pem /sdcard/Android/data/com.cuvara.indierpgmmo/files/nakama.pem   (12:30:01Z)
+$ adb push cert.pem /sdcard/Android/data/com.cuvara.indierpgmmo/files/gateway.pem
+  cert.pem = the server certificate read from the public TLS endpoints (sha256 fingerprint 50:D1:66:9B:...:5E:D4, see the record)
+$ adb shell am force-stop com.cuvara.indierpgmmo; adb logcat -c; adb shell monkey ... 1   (12:30:10Z-12:30:19Z)
+$ adb shell input tap 360 760   (12:30:37Z)
+## Deviation leg logcat (adb logcat -d -s Unity:V; stack-trace lines dropped)
+12-26 19:30:18.809  6893  6893 V Unity   : Context Type: GameActivity
+12-26 19:30:18.823  6893  6912 I Unity   : UnityApplication::CreateInstance
+12-26 19:30:18.823  6893  6912 I Unity   : GameActivity Package Version '4.4.0'
+12-26 19:30:18.824  6893  6912 I Unity   : Starting Game Loop
+12-26 19:30:18.832  6893  6912 I Unity   : Handle cmd APP_CMD_START(11)
+12-26 19:30:18.836  6893  6912 I Unity   : Handle cmd APP_CMD_RESUME(12)
+12-26 19:30:18.869  6893  6912 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-26 19:30:18.886  6893  6912 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-26 19:30:18.886  6893  6912 I Unity   : Handle cmd APP_CMD_CONTENT_RECT_CHANGED(5)
+12-26 19:30:18.895  6893  6912 I Unity   : Handle cmd APP_CMD_INIT_WINDOW(1)
+12-26 19:30:18.918  6893  6912 I Unity   : MemoryManager: Using 'Dynamic Heap' Allocator.
+12-26 19:30:18.918  6893  6912 I Unity   : Mimalloc is enabled and will override the Dynamic Heap and Dual Thread (Main and MainThread) allocators.
+12-26 19:30:18.953  6893  6912 E Unity   : java.lang.ClassNotFoundException: Didn't find class "com.google.android.play.core.assetpacks.AssetPackManager" on path: DexPathList[[zip file "/data/app/~~olLGIR7caFXOd1ZbVowIsw==/com.cuvara.indierpgmmo-5zbWeWceil8r1vWNjWf3Kg==/base.apk"],nativeLibraryDirectories=[/data/app/~~olLGIR7caFXOd1ZbVowIsw==/com.cuvara.indierpgmmo-5zbWeWceil8r1vWNjWf3Kg==/lib/arm, /data/app/~~olLGIR7caFXOd1ZbVowIsw==/com.cuvara.indierpgmmo-5zbWeWceil8r1vWNjWf3Kg==/base.apk!/lib/armeabi-v7a, /system/lib, /system/system_ext/lib]]
+12-26 19:30:18.961  6893  6912 I Unity   : SystemInfo CPU = ARMv7 VFPv3 NEON, Cores = 8, Memory = 2816mb
+12-26 19:30:18.961  6893  6912 I Unity   : SystemInfo ARM big.LITTLE configuration: 8 big (mask: 0xff), 0 little (mask: 0x0)
+12-26 19:30:18.961  6893  6912 I Unity   : ApplicationInfo 'com.cuvara.indierpgmmo', Version '0.5.0', Min API Level '26', Target API Level '36'
+12-26 19:30:18.961  6893  6912 I Unity   : Built from '6000.6/staging' branch, Version '6000.6.7f1 (b22767f04f04)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'armeabi-v7a', Stripping 'Enabled'
+12-26 19:30:18.961  6893  6912 I Unity   : Device Model 'samsung SM-A025F', OS 'Android OS 12 (API 31)'
+12-26 19:30:20.694  6893  6912 I Unity   : Company Name: Cuvara
+12-26 19:30:20.694  6893  6912 I Unity   : Product Name: IndieRPGMMOAdventure
+12-26 19:30:21.647  6893  6912 I Unity   :     HasWindow = 1, HasFocus = 0
+12-26 19:30:21.647  6893  6912 I Unity   : Handle cmd APP_CMD_WINDOW_RESIZED(3)
+12-26 19:30:21.648  6893  6912 I Unity   : Handle cmd APP_CMD_WINDOW_REDRAW_NEEDED(4)
+12-26 19:30:21.648  6893  6912 I Unity   : Handle cmd APP_CMD_GAINED_FOCUS(7)
+12-26 19:30:21.648  6893  6912 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-26 19:30:24.657  6893  6912 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-26 19:30:24.669  6893  6912 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, mapId, gatewayTls, gatewayTlsCertFile, nakamaTlsCertFile, sealed
+12-26 19:30:24.676  6893  6912 I Unity   : [transport-security] Nakama (auth, meta) → <vm-ip>: https, pinned to /storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/nakama.pem
+12-26 19:30:24.677  6893  6912 I Unity   : [transport-security] gateway → <vm-ip>: TLS, pinned to /storage/emulated/0/Android/data/com.cuvara.indierpgmmo/files/gateway.pem
+12-26 19:30:24.677  6893  6912 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-26 19:30:24.678  6893  6912 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-26 19:30:24.692  6893  6912 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-26 19:30:25.496  6893  6912 I Unity   : [DOTSNet] backend gateway=<vm-ip>:8000 nakama=https://<vm-ip>:7350 map=map_01 device=<machine>
+12-26 19:30:25.498  6893  6912 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-26 19:30:25.549  6893  6912 I Unity   : [DOTSNet] login: waiting for the login screen
+12-26 19:30:27.484  6893  6912 W Unity   : Additional Lights Cookie Format (GrayscaleHigh) is not supported by the platform. Falling back to 32-bit format (RGBA8 UNorm)
+12-26 19:30:27.496  6893  6912 I Unity   : Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+12-26 19:30:27.497  6893  6912 I Unity   : Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+12-26 19:30:27.497  6893  6912 I Unity   : Shader 'Hidden/Universal Render Pipeline/BokehDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldBokehPostProcessPass'). PostProcessing render passes will not execute.
+12-26 19:30:27.498  6893  6912 I Unity   : Shader 'Hidden/Universal Render Pipeline/PaniniProjection' is not supported or has been stripped from the build (in 'PaniniProjectionPostProcessPass'). PostProcessing render passes will not execute.
+
+## Cleanup
+$ adb shell am force-stop com.cuvara.indierpgmmo; adb shell rm .../files/nakama.pem .../files/gateway.pem   (done before 12:32:34Z)
+$ adb shell ls /sdcard/Android/data/com.cuvara.indierpgmmo/files/
+il2cpp
+The app stays installed (com.cuvara.indierpgmmo versionCode 14).

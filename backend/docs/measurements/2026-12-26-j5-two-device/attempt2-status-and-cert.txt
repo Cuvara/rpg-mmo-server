@@ -1,0 +1,31 @@
+# Attempt 2: server-side reads and the certificate used in deviation leg D. VM address shown as <vm-ip>.
+# Access rule for this run: read-only public HTTPS /status on 443 only; no SSH, no security-group change (run lead decision).
+
+## TCP reachability from the owner PC (connect only, no request), 2026-12-26, before 11:16Z, outside the window
+22    closed/filtered
+9101  closed/filtered
+443   open
+7350  open
+8000  open
+
+## /status read inside the window
+$ curl -s -m 10 https://<vm-ip>/status     (12:29:09Z)
+http 000
+$ curl -skv -m 10 https://<vm-ip>/status
+*   Trying <vm-ip>:443...
+* schannel: using IP address, SNI is not supported by OS.
+* ALPN: curl offers http/1.1
+* schannel: next InitializeSecurityContext failed: SEC_E_INTERNAL_ERROR (0x80090304) - The Local Security Authority cannot be contacted
+* closing connection #0
+Result: no /status data. The TLS content and status site of RUNBOOK-CLOUD-VM.md section 13 is named by a host name
+(<content-host>); only the VM address is known to this run (repository variables CLOUD_TEST_NAKAMA_HOST and
+CLOUD_TEST_GATEWAY_HOST hold the same IP literal), and the handshake by address fails.
+
+## Server certificate for deviation leg D (trust on first use, read from the public TLS endpoints between 12:29:24Z and 12:30:01Z)
+$ openssl s_client -connect <vm-ip>:7350 -showcerts | openssl x509   and the same for <vm-ip>:8000
+7350: sha256 Fingerprint=50:D1:66:9B:C1:B6:F2:7D:CA:08:E4:71:66:56:F8:1F:6E:11:2A:AE:B4:A8:8C:B8:CD:53:F4:FD:68:F0:5E:D4
+      notAfter=Dec  8 16:29:24 2027 GMT, subject=CN=<vm-ip>
+8000: identical certificate (cmp: identical), PEM file sha256 cbff96eb9fb3f399d7447d597e933d1f9dff35b351091ed18fd39d94eeb5d0aa
+Copied as nakama.pem and gateway.pem into each client's persistentDataPath (Android: adb push to
+/sdcard/Android/data/com.cuvara.indierpgmmo/files/; Windows: %USERPROFILE%/AppData/LocalLow/Cuvara/IndieRPGMMOAdventure/)
+at 12:30:01Z; removed from both after the run (before 12:32:34Z).

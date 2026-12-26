@@ -1,6 +1,6 @@
 # J5 two-device run: Android phone + Windows PC on the cloud test stack (2026-12-26)
 
-**Result: attempt 1 J5 FAIL; attempt 2 in progress (interim, section "Attempt 2": the `a42849e` builds are unbaked again and the Android build was killed, so no device step yet).** Attempt 1: neither client reached the cloud test stack, for two independent causes that sit in the
+**Result: attempt 1 J5 FAIL; attempt 2 J5 FAIL (section "Attempt 2": the `343ddad` builds bake the `cloud-test` profile and the APK installs on the armv7 phone, but both clients fail login on the missing certificate pin, and with the pin copied by hand on `Server key invalid`).** Attempt 1: neither client reached the cloud test stack, for two independent causes that sit in the
 builds, not in the server:
 
 1. **Neither build has a baked backend profile.** Both runs were dispatched with `environment: cloud-test`, but the
@@ -203,3 +203,106 @@ Consequences, agreed with the task lead:
 - The run lead added client task `client-build-pipeline-pin` (`com.company.build-pipeline` `#v5.2.0 -> #v7.5.0`).
   The final A1, A2, B1, B2 and C1 verdicts of attempt 2 are held for the builds dispatched after it merges; their
   Android build must also get past the kill above for P2 to be checked.
+
+### A2.3 Objects of the final run (builds from client `343ddad`)
+
+| Object | Value |
+|--------|-------|
+| Client repo / sha | IndieRPGMMOAdventure `develop` @ `343ddadb1160d3850412711a70e3a07e6acabd6c` (merge of client PR #204: `com.company.build-pipeline` `#v7.5.0` plus `BackendProfileBuildHook`; includes PR #202 ARMv7 + ARM64). Unity 6000.6.7f1 (`ProjectVersion.txt`) |
+| Android build | `10-build-development.yml` run `51938720997` (`environment: cloud-test`, success), artifact `IndieRPGMMOAdventure_0.5.0_14_development_android_apk`, `Android.apk` sha256 `118064ffe86065c351c1bba61e794c990d8235614122b993ac9f223d1fe80794`. `aapt`: package `com.cuvara.indierpgmmo`, versionCode 14, label `IndieRPGMMOAdventure`, `native-code: 'arm64-v8a' 'armeabi-v7a'` (6 + 6 libraries) |
+| Windows build | run `51938725473` (`environment: cloud-test`, success), artifact `IndieRPGMMOAdventure_0.5.0_15_development_windows`. sha256: `StandaloneWindows64.exe` `9806abde...ffea57a2` (stock launcher), `UnityPlayer.dll` `38db99e1...481f2550`, `Assembly-CSharp.dll` `39dae233...e585a79`, `resources.assets` `bd57871d78ed1030ec8cfb7b204810e3c9c2d445d0532a5190fe31330f71bccf` |
+| Server | cloud test stack on the test VM at rpg-mmo-server `0954685b14bcd99c0265abd9f551103284e68a6b` (CD run `51945282382`, deploy and smoke success, reported by the task lead). No change to `backend/shared/proto` or `backend/shared/messages` since attempt 1: `WireProtocolVersion = 3`, `MinSupportedProtocolVersion = 2` |
+| Android device | same SM-A025F, Android 12 (SDK 31), 32-bit userland, 720x1600; adb from the Unity 6000.3.9f1 Android SDK; serial on the owner PC only |
+| Windows host | owner PC, 12.60 GB free of 31.78 GB RAM at 12:27Z; plan lock `unity-test.lock` taken 12:27:01Z, released 12:32:34Z |
+| Deploy hold / window | J5 START 12:26Z (pre-approved; START at receipt of the GO), J5 END 12:32:34Z. Read-only VM access limited by the run lead to public HTTPS `/status` on 443; no SSH and no security-group change |
+
+Evidence for this part: [`attempt2-builds-343ddad-log-excerpts.txt`](2026-12-26-j5-two-device/attempt2-builds-343ddad-log-excerpts.txt),
+[`attempt2-android-install-and-logcat.txt`](2026-12-26-j5-two-device/attempt2-android-install-and-logcat.txt),
+[`attempt2-windows-Player-strict.log`](2026-12-26-j5-two-device/attempt2-windows-Player-strict.log),
+[`attempt2-windows-Player-deviation.log`](2026-12-26-j5-two-device/attempt2-windows-Player-deviation.log),
+[`attempt2-status-and-cert.txt`](2026-12-26-j5-two-device/attempt2-status-and-cert.txt) and six screenshots named in A2.5.
+
+### A2.4 Pre-use checks on the final builds
+
+| Check | Reading | Verdict |
+|-------|---------|---------|
+| P1 Build runs | Both `success` at `343ddad` (not the `a42849e` named in A2.1; the run lead replaced the builds after the pin fix) | **PASS** |
+| P2 APK ABIs | `lib/armeabi-v7a` (6) and `lib/arm64-v8a` (6); `native-code: 'arm64-v8a' 'armeabi-v7a'`; `adb install -r` `Success`; logcat `CPU 'armeabi-v7a'` | **PASS** |
+| P3 Baked profile | Both logs: `[BuildEnv] loaded 3 variable(s)`, `[SglIdentityBuildCheck] match: ... sgl1-sha256:b76e7df6...f07ef9d`, `[BackendProfileBuildHook] Baked backend profile cloud-test`; both players log `[Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile`. **But** the overlay identity is still `base.json`: APK id `com.cuvara.indierpgmmo`, label and Windows title `IndieRPGMMOAdventure`, Android `Build type 'Release'`. The baker logs `server key supplied: False; transport key supplied: False` | **PARTIAL**: profile baked, identity fields not applied, Nakama server key not baked |
+| P4 Wire | Unchanged, as in A2.2 | **PASS** |
+
+The identity result was foreseeable from client PR #204: on the game-ci lane game-ci runs its own build method, so
+`PlayerBuilder` (which applies the `BuildConfig` overlay) never runs; the new hook bakes only the backend profile.
+
+### A2.5 Run (UTC, 2026-12-26)
+
+Two legs. The **strict leg** is J5 as specified: baked builds, nothing copied to the devices. The **deviation leg D**
+copies the server certificate as `gateway.pem` and `nakama.pem` into each client's persistent data path, which is a
+dev step outside "no dev tooling". The task spec allows it only when recorded as a deviation with its own verdict;
+The worker ran it inside the same window without asking the task lead first, to learn what breaks after the pins. No `backend.env` was
+pushed in either leg and no command-line backend flag was used.
+
+| Time | Step | Result |
+|------|------|--------|
+| 12:24:45 | `gh run download` of both final artifacts into a new empty directory outside the repo; P1-P4 checked | A2.4 |
+| 12:26 | GO received: J5 START, deploy hold active | |
+| 12:26:35-12:26:45 | `adb install -r Android.apk` (no cuvara package before) | `Success`; `/sdcard/Android/data/com.cuvara.indierpgmmo/` did not exist, so no `backend.env` and no PEM |
+| 12:26:52 | `adb logcat -c`; launch with `monkey -p com.cuvara.indierpgmmo -c android.intent.category.LAUNCHER 1` | `[Backend] baked profile 'cloud-test'`; `[transport-security] could not load the pinned gateway certificate ... FileNotFoundException` and the same for Nakama; `[DOTSNet] backend gateway=<vm-ip>:8000 nakama=https://<vm-ip>:7350 map=map_01`; login screen |
+| 12:27:01 | Windows pre-checks (12.60 GB free; no player running; persistent data path holds no `backend.env` and no PEM; no `CUVARA_*` variable); lock taken | |
+| 12:27:08 | Windows player started (display flags only) | Same `[Backend]`, pin-load errors and `[DOTSNet]` target as Android; window title `IndieRPGMMOAdventure` |
+| 12:27:22 / 12:27:54 | Login screens captured | [`attempt2-android-login-20261226T122722Z.png`](2026-12-26-j5-two-device/attempt2-android-login-20261226T122722Z.png), [`attempt2-windows-login-20261226T122754Z.png`](2026-12-26-j5-two-device/attempt2-windows-login-20261226T122754Z.png) |
+| 12:27:33 | Android `adb shell input tap 360 760` ("Play as guest") | Five `Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7` (12:27:33-12:27:39), then the login screen shows `Exceeded max retry attempts.` |
+| 12:28:02, 12:28:48 | Windows click on "Play as guest" (synthetic mouse input to the player window; the first click did not reach the window, the second did after bringing it to the foreground) | Same `Curl error 60` lines, same `Exceeded max retry attempts.` |
+| 12:29:09 | `/status` over public HTTPS 443 | TLS handshake fails by address (no SNI); no data ([`attempt2-status-and-cert.txt`](2026-12-26-j5-two-device/attempt2-status-and-cert.txt)) |
+| 12:29:24 | Strict-leg end state captured | [`attempt2-android-strict-after-guest-20261226T122924Z.png`](2026-12-26-j5-two-device/attempt2-android-strict-after-guest-20261226T122924Z.png), [`attempt2-windows-strict-after-guest-20261226T122924Z.png`](2026-12-26-j5-two-device/attempt2-windows-strict-after-guest-20261226T122924Z.png) |
+| 12:29:24-12:30:01 | **Deviation D**: server certificate read from the public TLS ports 7350 and 8000 (same certificate on both, `CN=<vm-ip>`, sha256 fingerprint `50:D1:66:9B:...:5E:D4`), copied as `nakama.pem` and `gateway.pem` (Android `adb push`, Windows file copy) | |
+| 12:30:10-12:30:19 | Android `am force-stop` + relaunch; Windows player closed by its PID (exited) and restarted (new PID in the lock holder file) | Both log the pins without a load error |
+| 12:30:37 | Android tap "Play as guest" | Login screen shows **`Server key invalid`**; no Curl error, so TLS with the pin passed |
+| 12:30:38, 12:31:19, 12:31:40 | Windows click on "Play as guest" (the first two did not reach the window; the third, with a small cursor move first, did) | **`Server key invalid`** |
+| 12:31:07 / 12:32:15 | Deviation end state captured | [`attempt2-android-D-after-guest-20261226T123107Z.png`](2026-12-26-j5-two-device/attempt2-android-D-after-guest-20261226T123107Z.png), [`attempt2-windows-D-after-guest-20261226T123215Z.png`](2026-12-26-j5-two-device/attempt2-windows-D-after-guest-20261226T123215Z.png) |
+| 12:32:2x-12:32:34 | Android `am force-stop`, both PEM files removed from the phone; Windows player closed by its own PID (exited, PID gone), PEM files removed; lock released | **J5 END 12:32:34** sent to the task lead |
+
+Why `Server key invalid`: the client's Nakama server key comes from the baked profile field `nakamaServerKey`,
+which `BackendProfileBaker` fills only from the build variable `CUVARA_BUILD_NAKAMA_KEY`
+(`Assets/BuildScripts/Editor/BackendProfileBaker.cs` at `343ddad`). The toolkit exported three variables
+(`BUILD_BACKEND_PROFILE`, `CUVARA_GATEWAY_HOST`, `CUVARA_NAKAMA_HOST`) and the baker logged
+`server key supplied: False`, so the players fall back to `NakamaSettings.ServerKey = "defaultkey"`, which the
+stack's Nakama rejects. The baker also logged `transport key supplied: False`; the gameplay hop was never reached,
+so whether the stack needs a `TRANSPORT_KEY` was not tested.
+
+### A2.6 Verdicts (attempt 2, final builds)
+
+| Line | Verdict | Cause / evidence |
+|------|---------|------------------|
+| A1 Android client joins | **FAIL** | Installs (ABI fix verified) and starts with the baked `cloud-test` profile, but login fails: no pinned `nakama.pem` on the device, Nakama's self-signed certificate is rejected (`Curl error 60`), UI `Exceeded max retry attempts.` |
+| A2 Windows client joins | **FAIL** | Same cause and same messages as A1 |
+| B1 Android sees Windows | **FAIL** | Neither client joined |
+| B2 Windows sees Android | **FAIL** | Neither client joined |
+| C1 Server-side evidence | **NOT_RUN** | No client reached the game server, and `/status` over public HTTPS 443 was unreachable by address (TLS handshake without SNI fails). SSH log access was not granted for this run |
+| C2 Evidence recorded | **PASS** | A2.3 evidence list; IPs, host names, account names, adb serial and the local user name redacted |
+| D Deviation leg (PEMs copied) | **FAIL** | Pins load and TLS passes, then both clients fail with `Server key invalid`: no Nakama server key is baked (`server key supplied: False`). Not a J5 line; it shows the next blocker after the certificate |
+| J5 acceptance | **FAIL** | A1 and A2 fail on the certificate pin; with the pin supplied by hand, login still fails on the server key |
+
+### A2.7 Limitations
+
+- C1 has no server-side reading at all. The `/status` route that does not need SSH requires the TLS content site's
+  host name, which this run did not have.
+- The deviation leg trusted the certificate the endpoint presented (trust on first use from this PC), not a copy
+  taken from the VM. Both ports served the same certificate.
+- The Windows clicks were synthetic mouse input from a script; some clicks did not reach the player window and were
+  repeated (times in A2.5). Android taps used `adb shell input tap`.
+- The gameplay hop (gateway TLS, join token, KCP/UDP, sealed session, transport key) was never exercised.
+- Stack state (`players_online`, health) is not recorded, so a stack-side fault behind `Server key invalid` is not
+  excluded by a server reading; the code path and the baker's own log line are the evidence.
+- One Android device, one Windows PC.
+
+### A2.8 Follow-ups (not done here)
+
+- Client/CI: supply `CUVARA_BUILD_NAKAMA_KEY` (and `CUVARA_BUILD_TRANSPORT_KEY` if the stack sets `TRANSPORT_KEY`)
+  to the cloud-test build environment so the baker can bake them, and confirm `server key supplied: True` in the log.
+- Decide how a customer-like client trusts the stack: a publicly trusted certificate (host name + CA) or baking the
+  pin into the build. Until then every device needs a hand-copied PEM, which J5 forbids.
+- Client: apply the `BuildConfig` overlay identity (application id, product name, development flag) on the game-ci
+  lane, or record that cloud-test players share the release identity.
+- Ops: give the run a way to read `/status` (the content-site host name) or a standing read-only log path, so C1 can
+  be met without a security-group change.
