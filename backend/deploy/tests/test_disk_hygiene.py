@@ -406,6 +406,48 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertEqual(self.calls(), [])
 
+    def test_invalid_or_missing_scope_is_a_usage_error(self):
+        for args in (("--scope", "other"), ("--scope",), ("--scope", "--apply")):
+            with self.subTest(args=args):
+                proc = self.run_script(*args)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(self.calls(), [])
+
+    def test_cd_scope_runs_only_cd_images_dangling_and_system_cache(self):
+        runner, workspace = self.full_scenario()
+        (runner / ".service").write_text(UNIT + "\n", encoding="utf-8")
+        log = self.make_log(1, 256)
+        self.add_image("other/app", "old", 100, 30)
+        for mode in ("--apply", "--dry-run"):
+            with self.subTest(mode=mode):
+                if self.log.exists():
+                    self.log.unlink()
+                proc = self.run_script(mode, "--scope", "cd", env={
+                    "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner",
+                    "DISK_HYGIENE_CONTAINER_LOG_MAX": "100",
+                    "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0",
+                    "DISK_HYGIENE_IMAGE_KEEP": "1",
+                })
+                _, kv = self.ok(proc)
+                self.assertEqual(kv["scope"], "cd")
+                self.assertEqual(kv["images_removed" if mode == "--apply" else "images_would_remove"], "4")
+                self.assertTrue(workspace.exists())
+                self.assertEqual(log.stat().st_size, 256)
+                self.assertEqual(self.systemctl_calls(), [])
+                skipped = {"journalctl", "pgrep", "getent", "runuser", "id"}
+                self.assertFalse([c for c in self.calls() if c[0] in skipped])
+                args = self.docker_args()
+                self.assertFalse([a for a in args if a.startswith(("buildx ls", "buildx prune", "volume"))])
+                self.assertFalse([a for a in args if "LogPath" in a or "other/app:old" in a])
+                self.assertFalse([c for c in self.calls() if c[0] == "docker" and c[1]])
+                if mode == "--apply":
+                    self.assertIn("image prune -f --filter until=24h", args)
+                    self.assertIn("builder prune -f --filter until=72h", args)
+                    self.assertIn("builder prune -f --max-used-space 1gb", args)
+                    self.assertTrue([c for c in self.calls() if c[0] == "flock"])
+                else:
+                    self.assertEqual(self.mutating(), [])
+
     def test_help_exits_zero_and_changes_nothing(self):
         proc = self.run_script("--help")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -486,6 +528,71 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(self.calls())
 
     # ---- images -----------------------------------------------------------------------
+    def test_superseded_images_respect_safety_keeps_and_opt_out(self):
+        cases = (
+            ("young", 0.3, True, None, True),
+            ("non-cd-in-use", 0.3, True, "non-cd-in-use", True),
+            ("newer", 0.05, True, None, False),
+            ("rollback", 0.2, True, None, False),
+            ("tenant", 0.3, True, "tenant", False),
+            ("control-plane", 0.3, True, "control-plane", False),
+            ("non-cd-tag", 0.3, True, "non-cd-tag", False),
+            ("in-use", 0.3, True, "in-use", False),
+            ("disabled", 0.3, True, "disabled", False),
+            ("no-in-use", 0.3, False, None, False),
+            ("equal-time", 0.1, True, None, False),
+        )
+        for mode in ("--apply", "--dry-run"):
+            for (name, days, in_use, protection, removed), keep in (
+                    (case, keep) for keep in (0, 9) for case in cases):
+                with self.subTest(mode=mode, case=name, keep=keep):
+                    self.images = []
+                    self.containers = []
+                    self.refs = {}
+                    if self.log.exists():
+                        self.log.unlink()
+                    self.add_image(REPO_A, sha(1), 1, 0.1)
+                    # Isolate the equal-time candidate: it can occupy the rollback slot,
+                    # which would otherwise make the unrelated older image 2 removable.
+                    if name not in ("rollback", "equal-time"):
+                        self.add_image(REPO_A, sha(2), 2, 0.2)
+                    self.add_image(REPO_A, sha(3), 3, days)
+                    if name == "equal-time":
+                        # Use the same timestamp even if fixture generation crossed a second.
+                        self.images[-1] = self.images[-1].rsplit("\t", 1)[0] + "\t" + self.images[0].rsplit("\t", 1)[1]
+                    if in_use:
+                        self.add_container("current", 1)
+                    env = {"DISK_HYGIENE_IMAGE_KEEP": str(keep), "DISK_HYGIENE_IMAGE_AGE_DAYS": "1"}
+                    if protection == "tenant":
+                        state = self.tenant_state()
+                        self.add_tenant(state, "demo", current=self.tag_ref(REPO_A, sha(3), 3))
+                        env.update(self.tenant_env(state))
+                    elif protection == "control-plane":
+                        # With no container in this repository, its newest ID is kept by CP.
+                        self.add_image(self.CP, "current", 3, days)
+                        env["DISK_HYGIENE_CONTROL_PLANE_REPOS"] = self.CP
+                    elif protection == "non-cd-tag":
+                        self.add_image(REPO_A, "dev", 3, days)
+                    elif protection == "non-cd-in-use":
+                        self.add_image(REPO_A, "dev", 1, 0.1)
+                    elif protection == "in-use":
+                        self.add_container("previous", 3)
+                    elif protection == "disabled":
+                        env["DISK_HYGIENE_SUPERSEDED"] = "0"
+                    _, kv = self.ok(self.run_script(mode, env=env))
+                    self.assertEqual(kv["images_superseded_removed"], str(int(removed)))
+                    self.assertEqual(kv["images_removed" if mode == "--apply" else "images_would_remove"],
+                                     str(int(removed)))
+                    self.assertEqual(self.removed_tags(),
+                                     [f"{REPO_A}:{sha(3)}"] if removed and mode == "--apply" else [])
+
+    def test_invalid_superseded_flag_is_a_usage_error(self):
+        for value in ("2", "-1", "true", "01"):
+            with self.subTest(value=value):
+                proc = self.run_script("--apply", env={"DISK_HYGIENE_SUPERSEDED": value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(self.calls(), [])
+
     def test_images_used_by_any_container_are_never_removed(self):
         for n in range(1, 6):
             self.add_image(REPO_A, sha(n), n, 10 + n)
@@ -952,14 +1059,14 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(1)}"])
         self.assertEqual(kv["images_kept_rollback"], "0")
 
-    def test_an_id_kept_for_another_reason_is_not_counted_as_rollback(self):
+    def test_a_superseded_rollback_is_counted_as_rollback_even_within_keep(self):
         for n in range(1, 4):
             self.add_image(REPO_A, sha(n), n, 20 + n)
         self.add_container("c1", 1)
         _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "2"}))
-        # 2 is both a newest-2 image and the rollback of 1: counted once, as newest.
+        # 2 is superseded despite being in the newest 2: counted once, as rollback.
         self.assertEqual((kv["images_kept_newest"], kv["images_kept_in_use"], kv["images_kept_rollback"]),
-                         ("2", "0", "0"))
+                         ("1", "0", "1"))
         self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(3)}"])
 
     def test_in_use_stays_absolute_when_it_is_also_a_rollback_candidate(self):
@@ -1030,7 +1137,8 @@ class DiskHygieneTests(unittest.TestCase):
                 "dangling_mode", "dangling_removed", "dangling_kept", "dangling_rm_failed",
                 "disk_alert", "disk_alert_reason",
                 "unused_images_kept_rollback", "rootless_skipped_busy", "rootless_pruned",
-                "rootless_volumes_pruned", "rootless_volume_prune_skipped_old"]
+                "rootless_volumes_pruned", "rootless_volume_prune_skipped_old",
+                "scope", "images_superseded_removed"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))
@@ -3020,6 +3128,8 @@ class DiskHygieneProbeTests(unittest.TestCase):
                          (PROBE_SCRIPT, tree / "host" / "disk-hygiene-probe.sh"),
                          (DEPLOY / "host" / "disk-hygiene.sh", tree / "host" / "disk-hygiene.sh"),
                          (DEPLOY / "host" / "disk-hygiene.env.example", tree / "host" / "disk-hygiene.env.example"),
+                         (DEPLOY / "host" / "rpg-host-maint", tree / "host" / "rpg-host-maint"),
+                         (DEPLOY / "host" / "host-maint.env.example", tree / "host" / "host-maint.env.example"),
                          (DEPLOY / "systemd" / "rpg-disk-hygiene.service", tree / "systemd" / "rpg-disk-hygiene.service"),
                          (DEPLOY / "systemd" / "rpg-disk-hygiene.timer", tree / "systemd" / "rpg-disk-hygiene.timer"),
                          (DEPLOY / "systemd" / "rpg-notify-failure@.service",
