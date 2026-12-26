@@ -6,6 +6,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- VM disk steady state (s37). `rpg-disk-hygiene` no longer skips a rootless runner daemon while its user owns a
+  `Runner.Worker` (it was busy almost always, so `rootless_skipped_busy=1` and rootless images were never reclaimed).
+  While busy it still runs `image prune -a --filter until=<DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS>h` (default lowered
+  from 24 to 2; Docker never removes an image any container uses) and the rootless build cache prune by the new
+  `DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS` (default 2, minimum 1) plus the size cap. The anonymous-volume prune stays
+  idle-only. Rootless `buildx_buildkit_*` containers of image `moby/buildkit` older than the new
+  `DISK_HYGIENE_BUILDX_STALE_DAYS` (default 2, `0` disables) are removed through buildx with metadata and state;
+  orphans lose only their container and exact `<name>_state` volume, and running builders require a freshly checked
+  idle user. The accepted 2-hour busy-time image prune race can untag a pulled, fully cached local build or loaded
+  image before container creation: registry images are pulled again, while local/loaded images can fail the step
+  and require re-running the job. New summary keys `rootless_busy_pruned` and
+  `buildx_stale_removed` (dry run: `*_would_*`); `rootless_skipped_busy` now counts only skipped volume prunes.
+  The CD prune before the `CD_MIN_FREE_GB` gate is pinned by a test, and CICD.md documents the per-deploy
+  rebuild budget (about 6 GB) and the reduction options considered, with no measured reduction yet.
+- CD now builds the realtime images before stopping services, preventing a runner disk-full build failure from
+  taking down the running stack (fix for run 51913884276). A pre-deploy free-space check uses
+  `vars.CD_MIN_FREE_GB` (default `6`) and stops the run when available space is below the configured minimum.
+- After a successful deploy on `develop`, the optional host-maintenance job runs when
+  the repository variable `HOST_MAINT_ENABLED` is `true`. It installs host scripts from the deployed commit through
+  the root-owned `rpg-host-maint` wrapper, then prunes with `rpg-disk-hygiene --apply --scope cd` through `systemd-run`.
+  CD requires the timer's `/etc/rpg-mmo/disk-hygiene.env` configuration, preserving operator settings and rollback
+  protection; a missing or unreadable file exits `2` without pruning. Each hygiene run considers superseded
+  CD images for removal when `DISK_HYGIENE_SUPERSEDED=1` (the default), while retaining in-use and rollback images.
+- The one-time `install-disk-hygiene.sh` setup installs `rpg-host-maint` and its restricted sudoers rule; CD does
+  not install or update these entry points until that human-gated setup is done. See the cloud VM runbook's
+  "CD host maintenance" section.
 - Disk hygiene install env and image keep rules (s31 follow-up to the VM disk-hygiene window). A fresh
   `install-disk-hygiene.sh` left `DISK_HYGIENE_TENANT_STATE_DIRS` at a default path that did not exist on the test VM
   and `DISK_HYGIENE_CONTROL_PLANE_REPOS` empty, so the timer kept neither the per-tenant previous release nor the
@@ -26,6 +52,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (timer)" and `host/disk-hygiene.env.example`. Installing or applying on the VM stays a human-gated step.
 
 ### Added
+- A gated CD host-maintenance job and the `rpg-host-maint` wrapper for installing host scripts and pruning
+  superseded CD images after deployment. The operator sets the repository variable `HOST_MAINT_ENABLED=true` after the
+  one-time root installation; details and exit codes are in `RUNBOOK-CLOUD-VM.md`.
 - Drill record `docs/drills/2026-12-26-vm-disk-capacity.md`: second and third windows. Second: the disk was full
   after a failed CD build. disk-hygiene was installed from `b1c4faeb` and the system-daemon build cache of the failed
   build pruned (2.877 GB), taking free space from 0.41 GiB to 3.21 GiB. The queue could not drain under the old
@@ -70,6 +99,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Installing or applying on the VM stays a human-gated step.
 
 ### Fixed
+- Rootless runner pruning now runs for both `--scope all` and `--scope cd`, fixing CD summaries that reported
+  `rootless_daemons=0` because the rootless step was inside the all-scope block. The busy check is per configured
+  rootless user (`pgrep -u <user> -x Runner.Worker`), fails closed on errors, and is repeated immediately before each
+  daemon prune; a busy runner no longer blocks pruning on a different idle user's daemon. Unset
+  `DISK_HYGIENE_ROOTLESS_USERS` still defaults to `ghrunner`, so a commented env line is sufficient. Existing keep
+  rules remain: `image prune -a` uses `DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS` (default 24; `0` means dangling only),
+  does not remove images used by containers, and build cache and supported anonymous-volume pruning remain. Docs:
+  `RUNBOOK-CLOUD-VM.md` and `host/disk-hygiene.env.example`.
+- `rpg-host-maint install` refused a source checkout made under the Ubuntu default umask `0002` with user-private
+  groups (CD run 51934422101, job "Host disk maintenance", exit `2`: `source is writable by group or others`). The
+  checkout and its `.git` were `775`. Other-write is still always refused. Group-write is now accepted only on an
+  entry the source account owns whose group is that account's user-private group: the account's primary gid, a group
+  of the same name with no members, no other account's primary gid, and neither gha-runner's gid nor one of its
+  groups. Root-owned ancestors and the configuration stay strict, the gha-runner write-access check still runs, the
+  group verdict is computed once and only when an entry is group-writable, and any account lookup failure refuses
+  with exit `2`. `stat` now reads `%u %g %a`. The wrapper never updates itself: the fix reaches a host only through
+  the human-gated `install-disk-hygiene.sh` setup. Tests: `tests/test_host_maint.py`. Docs: `RUNBOOK-CLOUD-VM.md`
+  "CD host maintenance".
+- CD runs `rpg-host-maint prune` before the "Check free disk space" step when `HOST_MAINT_ENABLED` is `true`, so a
+  host below `CD_MIN_FREE_GB` can recover without first needing a green deploy. The prune keeps the disk-hygiene
+  keep rules (in-use and rollback images, operator settings and deploy holds).
 - Host disk retention (s23 p6, dry-run item 1.4, `HostRootFilesystemUsageHigh`). `rpg-disk-hygiene` gains an
   unused-image step for repositories outside `DISK_HYGIENE_IMAGE_REPOS`: keyed on image ID, it never removes an
   image any container uses in any state, keeps the newest `DISK_HYGIENE_UNUSED_IMAGE_KEEP` (1) IDs per repository and

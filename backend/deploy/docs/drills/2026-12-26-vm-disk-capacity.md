@@ -189,10 +189,12 @@ named volume in use, tenant directory, backup, DB data, `.env` or age key was to
 - After merge: install the script on the VM (`install-disk-hygiene.sh`, human-gated window). Done in the second
   window. CD does not install disk-hygiene (no workflow runs `install-disk-hygiene.sh`; only `bootstrap.sh` does),
   so every change to the script needs a manual install or a bootstrap run.
+  s35 adds an opt-in post-deploy host-maintenance job; see the `CD host maintenance` runbook section.
 - The VM runs the old `ci-runner-gate`. Under a deploy hold it never drains a busy queue, because jobs taken after
   the hold park in the job-started hook and keep a `Runner.Worker` alive. Install the current gate (`bootstrap.sh`
   copies it; it stops idle runners at once and each busy one after its own Worker ends), or have the owner pause
-  the CI queue, before the next drained window.
+  the CI queue, before the next drained window. The s35 change installs the current gate through the opt-in
+  post-deploy host-maintenance job; see the `CD host maintenance` runbook section.
 - Second window, with CI drained first, to reach and confirm at least 10 GB free. Set a deploy hold 30 min or more
   ahead, so ci-runner-gate pauses the runners as their jobs end. Then run the rootless prune by the operator
   sequence in `RUNBOOK-CLOUD-VM.md` and clear the hold.

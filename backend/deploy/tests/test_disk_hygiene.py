@@ -24,8 +24,23 @@ echo "dockerapi|${DOCKER_API_VERSION:-unset}|$*" >> "$FAKE_LOG"
 F="$FAKE_DIR"
 case "$1" in
   info) [[ -e $F/docker_down ]] && exit 1; exit 0 ;;
-  ps) cat "$F/ps.txt" 2>/dev/null; exit 0 ;;
+  ps)
+    if [[ "$*" == *name=^buildx_buildkit_* ]]; then
+      [[ -e $F/stale_list_fail ]] && exit 1
+      cat "$F/stale_builders.txt" 2>/dev/null; exit 0
+    fi
+    cat "$F/ps.txt" 2>/dev/null; exit 0 ;;
   inspect)
+    if [[ $3 == '{{.State.Running}}' ]]; then
+      [[ -e $F/stale_running_fail ]] && exit 1
+      awk -v c="$4" '$1 == c { print $2; f = 1 } END { exit !f }' "$F/stale_running.txt"
+      exit $?
+    fi
+    if [[ $3 == '{{.Created}}' ]]; then
+      [[ -e $F/stale_inspect_fail ]] && exit 1
+      awk -v c="$4" '$1 == c { print substr($0, length($1) + 2); f = 1 } END { exit !f }' "$F/stale_created.txt"
+      exit $?
+    fi
     if [[ $3 == *LogPath* ]]; then
       [[ -e $F/loginspect_fail ]] && exit 1
       fmt=$3
@@ -58,7 +73,10 @@ case "$1" in
         exit $? ;;
     esac ;;
   builder) [[ -e $F/builder_fail ]] && exit 1; exit 0 ;;
-  volume) [[ -e $F/volume_fail ]] && exit 1; exit 0 ;;
+  rm) [[ -e $F/container_rm_fail ]] && exit 1; exit 0 ;;
+  volume)
+    [[ $2 == inspect && -e $F/state_absent ]] && exit 1
+    [[ -e $F/volume_fail ]] && exit 1; exit 0 ;;
   version)
     # docker version --format {{.Server.Version}}: 27.3.1 unless a test sets docker_version.txt.
     [[ -e $F/version_fail ]] && exit 1
@@ -79,8 +97,23 @@ case "$1" in
         [[ -e $F/buildx_ls_fail ]] && exit 1
         suffix=system; [[ -n ${DOCKER_HOST:-} ]] && suffix=rootless
         f="$F/buildx_ls_$suffix.txt"; [[ -e $f ]] || f="$F/buildx_ls.txt"
-        if [[ -e $f ]]; then cat "$f"; else printf 'default\tdocker\ndefault\tdefault\n'; fi ;;
-      prune) [[ -e $F/buildx_prune_fail ]] && exit 1 ;;
+        if [[ -e $f ]]; then
+          if [[ -e $F/buildx_ls_stale_once && -s $F/buildx_removed.txt ]]; then
+            cat "$f"; rm "$F/buildx_ls_stale_once"
+          else
+            awk 'FILENAME == ARGV[1] { removed[$1] = 1; next } !($1 in removed)' "$F/buildx_removed.txt" "$f"
+          fi
+        else printf 'default\tdocker\ndefault\tdefault\n'; fi ;;
+      rm)
+        [[ -e $F/buildx_rm_fail ]] && exit 1
+        echo "$3" >> "$F/buildx_removed.txt"
+        # Model buildx removing both its metadata and its containers across script runs.
+        awk -v b="buildx_buildkit_$3" 'index($1, b) != 1 || substr($1, length(b) + 1) !~ /^[0-9]+$/' "$F/stale_builders.txt" > "$F/stale_builders.tmp"
+        mv "$F/stale_builders.tmp" "$F/stale_builders.txt" ;;
+      prune)
+        [[ -e $F/buildx_prune_fail ]] && exit 1
+        # A later prune of a removed builder would fail or recreate it on real Docker.
+        grep -qxF -- "$4" "$F/buildx_removed.txt" && exit 1 ;;
     esac
     exit 0 ;;
 esac
@@ -120,6 +153,14 @@ if [[ -e $F/pgrep.worker_after_stop && -e $F/systemctl.stopped ]]; then
   cat "$F/pgrep.worker_after_stop"; exit 0
 fi
 n=$(cat "$F/pgrep.count" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$F/pgrep.count"
+# User-specific fixtures model pgrep -u without changing the host-wide runner fixtures.
+if [[ $1 == -u ]]; then
+  [[ -e $F/pgrep.$2.rc ]] && exit "$(cat "$F/pgrep.$2.rc")"
+  if [[ -e $F/pgrep.$2.txt ]]; then
+    if [[ -s $F/pgrep.$2.txt ]]; then cat "$F/pgrep.$2.txt"; exit 0; fi
+    exit 1
+  fi
+fi
 if [[ -e $F/pgrep.busy_from ]] && (( n >= $(cat "$F/pgrep.busy_from") )); then
   cat "$F/pgrep.busy.txt"; exit 0
 fi
@@ -197,6 +238,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.log = self.root / "calls.log"
         for d in (self.bin, self.fake, self.run_user):
             d.mkdir()
+        (self.fake / "buildx_removed.txt").touch()
         for name, body in FAKES.items():
             path = self.bin / name
             path.write_text(body, encoding="utf-8", newline="\n")
@@ -278,7 +320,7 @@ class DiskHygieneTests(unittest.TestCase):
                 "aaaaaaaaaa true 1.2GB 4 days ago\nbbbbbbbbbb true 300MB 5 days ago\n"
                 "Reclaimable: 1.5GB\nTotal: 1.5GB\n", encoding="utf-8", newline="\n")
 
-    def run_script(self, *args, env=None, runners=True):
+    def run_script(self, *args, env=None, runners=True, default_rootless=False):
         self.flush_fixtures()
         environ = {k: v for k, v in os.environ.items() if not k.startswith("DISK_HYGIENE_")}
         environ["PATH"] = os.pathsep.join([str(self.bin), *self.tool_dirs(), environ.get("PATH", "")])
@@ -299,6 +341,8 @@ class DiskHygieneTests(unittest.TestCase):
             FAKE_HOME=posix(self.home_dir),
             HOME=posix(self.root),
         )
+        if default_rootless:
+            environ.pop("DISK_HYGIENE_ROOTLESS_USERS")
         environ.update(env or {})
         return subprocess.run([BASH, posix(SCRIPT), *args], cwd=self.root, env=environ,
                               capture_output=True, text=True)
@@ -323,7 +367,7 @@ class DiskHygieneTests(unittest.TestCase):
     def mutating(self):
         out = []
         for call in self.calls():
-            if call[0] == "docker" and re.match(r"(builder prune|buildx prune|image prune|image rm)", call[2]):
+            if call[0] == "docker" and re.match(r"(builder prune|buildx (prune|rm)|image prune|image rm|rm |volume (prune|rm))", call[2]):
                 out.append(call)
             elif call[0] == "journalctl" and "--vacuum" in call[1]:
                 out.append(call)
@@ -378,7 +422,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(kv["rootless_daemons"], "1")
         self.assertTrue(ws.exists())
         self.assertEqual(kv["build_cache_records"], "2")
-        self.assertFalse([c for c in self.calls() if c[0] == "runuser"])
+        self.assertEqual(self.rootless_mutations(), [])
 
     def test_explicit_dry_run_flag_is_the_same(self):
         self.full_scenario()
@@ -405,6 +449,53 @@ class DiskHygieneTests(unittest.TestCase):
         proc = self.run_script("--bogus")
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertEqual(self.calls(), [])
+
+    def test_invalid_or_missing_scope_is_a_usage_error(self):
+        for args in (("--scope", "other"), ("--scope",), ("--scope", "--apply")):
+            with self.subTest(args=args):
+                proc = self.run_script(*args)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(self.calls(), [])
+
+    def test_cd_scope_runs_cd_images_dangling_system_cache_and_idle_rootless(self):
+        runner, workspace = self.full_scenario()
+        (runner / ".service").write_text(UNIT + "\n", encoding="utf-8")
+        log = self.make_log(1, 256)
+        self.add_image("other/app", "old", 100, 30)
+        for mode in ("--apply", "--dry-run"):
+            with self.subTest(mode=mode):
+                if self.log.exists():
+                    self.log.unlink()
+                proc = self.run_script(mode, "--scope", "cd", env={
+                    "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner",
+                    "DISK_HYGIENE_CONTAINER_LOG_MAX": "100",
+                    "DISK_HYGIENE_UNUSED_IMAGE_KEEP": "0",
+                    "DISK_HYGIENE_IMAGE_KEEP": "1",
+                })
+                _, kv = self.ok(proc)
+                self.assertEqual(kv["scope"], "cd")
+                self.assertEqual(kv["images_removed" if mode == "--apply" else "images_would_remove"], "4")
+                self.assertTrue(workspace.exists())
+                self.assertEqual(log.stat().st_size, 256)
+                self.assertEqual(self.systemctl_calls(), [])
+                skipped = {"journalctl"}
+                self.assertFalse([c for c in self.calls() if c[0] in skipped])
+                args = self.docker_args("")
+                self.assertFalse([a for a in args if a.startswith(("buildx ls", "buildx prune", "volume"))])
+                self.assertFalse([a for a in args if "LogPath" in a or "other/app:old" in a])
+                self.assertEqual(kv["rootless_daemons"], "1")
+                self.assertTrue(all(c[1] == "-u ghrunner -x Runner.Worker"
+                                    for c in self.worker_pgrep_calls()))
+                if mode == "--apply":
+                    self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(self.rootless_host()))
+                    self.assertIn("image prune -f --filter until=24h", args)
+                    self.assertIn("builder prune -f --filter until=72h", args)
+                    self.assertIn("builder prune -f --max-used-space 1gb", args)
+                    self.assertTrue([c for c in self.calls() if c[0] == "flock"])
+                else:
+                    self.assertEqual(kv["rootless_would_prune"], "1")
+                    self.assertEqual(self.rootless_mutations(), [])
+                    self.assertEqual(self.mutating(), [])
 
     def test_help_exits_zero_and_changes_nothing(self):
         proc = self.run_script("--help")
@@ -486,6 +577,71 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(self.calls())
 
     # ---- images -----------------------------------------------------------------------
+    def test_superseded_images_respect_safety_keeps_and_opt_out(self):
+        cases = (
+            ("young", 0.3, True, None, True),
+            ("non-cd-in-use", 0.3, True, "non-cd-in-use", True),
+            ("newer", 0.05, True, None, False),
+            ("rollback", 0.2, True, None, False),
+            ("tenant", 0.3, True, "tenant", False),
+            ("control-plane", 0.3, True, "control-plane", False),
+            ("non-cd-tag", 0.3, True, "non-cd-tag", False),
+            ("in-use", 0.3, True, "in-use", False),
+            ("disabled", 0.3, True, "disabled", False),
+            ("no-in-use", 0.3, False, None, False),
+            ("equal-time", 0.1, True, None, False),
+        )
+        for mode in ("--apply", "--dry-run"):
+            for (name, days, in_use, protection, removed), keep in (
+                    (case, keep) for keep in (0, 9) for case in cases):
+                with self.subTest(mode=mode, case=name, keep=keep):
+                    self.images = []
+                    self.containers = []
+                    self.refs = {}
+                    if self.log.exists():
+                        self.log.unlink()
+                    self.add_image(REPO_A, sha(1), 1, 0.1)
+                    # Isolate the equal-time candidate: it can occupy the rollback slot,
+                    # which would otherwise make the unrelated older image 2 removable.
+                    if name not in ("rollback", "equal-time"):
+                        self.add_image(REPO_A, sha(2), 2, 0.2)
+                    self.add_image(REPO_A, sha(3), 3, days)
+                    if name == "equal-time":
+                        # Use the same timestamp even if fixture generation crossed a second.
+                        self.images[-1] = self.images[-1].rsplit("\t", 1)[0] + "\t" + self.images[0].rsplit("\t", 1)[1]
+                    if in_use:
+                        self.add_container("current", 1)
+                    env = {"DISK_HYGIENE_IMAGE_KEEP": str(keep), "DISK_HYGIENE_IMAGE_AGE_DAYS": "1"}
+                    if protection == "tenant":
+                        state = self.tenant_state()
+                        self.add_tenant(state, "demo", current=self.tag_ref(REPO_A, sha(3), 3))
+                        env.update(self.tenant_env(state))
+                    elif protection == "control-plane":
+                        # With no container in this repository, its newest ID is kept by CP.
+                        self.add_image(self.CP, "current", 3, days)
+                        env["DISK_HYGIENE_CONTROL_PLANE_REPOS"] = self.CP
+                    elif protection == "non-cd-tag":
+                        self.add_image(REPO_A, "dev", 3, days)
+                    elif protection == "non-cd-in-use":
+                        self.add_image(REPO_A, "dev", 1, 0.1)
+                    elif protection == "in-use":
+                        self.add_container("previous", 3)
+                    elif protection == "disabled":
+                        env["DISK_HYGIENE_SUPERSEDED"] = "0"
+                    _, kv = self.ok(self.run_script(mode, env=env))
+                    self.assertEqual(kv["images_superseded_removed"], str(int(removed)))
+                    self.assertEqual(kv["images_removed" if mode == "--apply" else "images_would_remove"],
+                                     str(int(removed)))
+                    self.assertEqual(self.removed_tags(),
+                                     [f"{REPO_A}:{sha(3)}"] if removed and mode == "--apply" else [])
+
+    def test_invalid_superseded_flag_is_a_usage_error(self):
+        for value in ("2", "-1", "true", "01"):
+            with self.subTest(value=value):
+                proc = self.run_script("--apply", env={"DISK_HYGIENE_SUPERSEDED": value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(self.calls(), [])
+
     def test_images_used_by_any_container_are_never_removed(self):
         for n in range(1, 6):
             self.add_image(REPO_A, sha(n), n, 10 + n)
@@ -675,27 +831,24 @@ class DiskHygieneTests(unittest.TestCase):
         rootless = [c for c in self.calls() if c[0] == "docker" and c[1]]
         self.assertTrue(all(c[1].startswith("unix://") and c[1].endswith("/1002/docker.sock") for c in rootless))
         self.assertEqual(sorted(c[2] for c in rootless), sorted([
-            "builder prune -f --filter until=72h", "builder prune -f --max-used-space 1gb",
-            "image prune -a -f --filter until=24h", "volume prune -f", "version --format {{.Server.Version}}",
-            r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}"]))
+            "builder prune -f --filter until=2h", "builder prune -f --max-used-space 1gb",
+            "image prune -a -f --filter until=2h", "volume prune -f", "version --format {{.Server.Version}}",
+            r"buildx ls --format {{.Name}}\t{{.DriverEndpoint}}", self.STALE_LS]))
         self.assertTrue([c for c in self.calls() if c[0] == "runuser" and c[1].startswith("-u ghrunner -- ")])
-        # Unused images go before the build cache on the rootless daemon too.
         order = [c[2].split(" -f")[0] for c in rootless]
-        self.assertEqual(order[0], "image prune -a")
-        # Then the Docker version read, the anonymous-volume prune, then the build cache.
-        self.assertEqual(order[1], "version --format {{.Server.Version}}")
-        self.assertEqual(order[2], "volume prune")
-        self.assertEqual(order[3:5], ["builder prune", "builder prune"])
-        self.assertTrue(order[5].startswith("buildx ls"))
+        self.assertEqual(order[:3], ["image prune -a", "builder prune", "builder prune"])
+        self.assertEqual(order[3:5], ["version --format {{.Server.Version}}", "volume prune"])
+        self.assertEqual(order[-2], self.STALE_LS)
+        self.assertEqual(order[-1], self.BUILDX_LS)
 
-    def test_rootless_dry_run_calls_nothing_on_the_rootless_daemon(self):
+    def test_rootless_dry_run_only_reads_the_rootless_daemon(self):
         self.full_scenario()
         _, kv = self.ok(self.run_script(env={"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}))
         self.assertEqual(kv["rootless_daemons"], "1")
-        self.assertEqual([c for c in self.calls() if c[0] in ("runuser",) or (c[0] == "docker" and c[1])], [])
+        self.assertEqual(self.rootless_mutations(), [])
 
     # ---- rootless runner daemons: aged all-images prune, gated on Runner.Worker (s31) ---------
-    ROOTLESS_PRUNE_A = "image prune -a -f --filter until=24h"
+    ROOTLESS_PRUNE_A = "image prune -a -f --filter until=2h"
     ROOTLESS_VOLUME_PRUNE = "volume prune -f"
     ROOTLESS_ENV = {"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}
 
@@ -705,19 +858,96 @@ class DiskHygieneTests(unittest.TestCase):
     def rootless_calls(self):
         return [c for c in self.calls() if c[0] == "runuser" or (c[0] == "docker" and c[1])]
 
+    STALE_LS = "ps -a --filter name=^buildx_buildkit_ --format {{.Names}} {{.Image}}"
+
+    def rootless_mutations(self):
+        return [a for a in self.docker_args(self.rootless_host())
+                if a.startswith(("rm ", "buildx rm ", "volume rm ")) or "prune" in a]
+
     def worker_pgrep_calls(self):
         return [c for c in self.calls() if c[0] == "pgrep" and "Runner.Worker" in c[1]]
+
+    def test_cd_scope_prunes_the_default_rootless_user_and_its_buildx_cache(self):
+        host = self.make_rootless_socket()
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "ci-builder\tdocker-container\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script("--apply", "--scope", "cd", default_rootless=True))
+        self.assertEqual((kv["rootless_daemons"], kv["rootless_pruned"], kv["step_failures"]),
+                         ("1", "1", "0"))
+        self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+        self.assertIn("builder prune -f --filter until=2h", self.docker_args(host))
+        self.assertIn("builder prune -f --max-used-space 1gb", self.docker_args(host))
+        self.assertIn("buildx prune --builder ci-builder -f --filter until=72h", self.docker_args(host))
+        self.assertIn("buildx prune --builder ci-builder -f --max-used-space 1gb", self.docker_args(host))
+        self.assertEqual(self.volume_prune_api_versions(), ["1.42"])
+        self.assertFalse([a for a in self.docker_args("") if a.startswith(("buildx ls", "buildx prune", "volume"))])
+        self.assertEqual([c[1] for c in self.worker_pgrep_calls()],
+                         ["-u ghrunner -x Runner.Worker"] * 2)
+
+    def test_another_users_worker_does_not_block_the_rootless_daemon_in_either_scope(self):
+        host = self.make_rootless_socket()
+        (self.fake / "pgrep.txt").write_text("4242 Runner.Worker\n", encoding="utf-8")
+        (self.fake / "pgrep.gha-runner.txt").write_text("4242\n", encoding="utf-8")
+        (self.fake / "pgrep.ghrunner.txt").write_text("", encoding="utf-8")
+        for scope in ("all", "cd"):
+            with self.subTest(scope=scope):
+                self.log.unlink(missing_ok=True)
+                _, kv = self.ok(self.run_script("--apply", "--scope", scope, default_rootless=True))
+                self.assertEqual((kv["rootless_pruned"], kv["rootless_skipped_busy"]), ("1", "0"))
+                self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+                self.assertEqual([c[1] for c in self.worker_pgrep_calls()],
+                                 ["-u ghrunner -x Runner.Worker"] * 2)
+
+    def test_cd_scope_busy_user_gets_busy_safe_pruning_in_both_modes(self):
+        host = self.make_rootless_socket()
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        for mode, key, busy_key in (
+                ("--apply", "rootless_pruned", "rootless_busy_pruned"),
+                ("--dry-run", "rootless_would_prune", "rootless_busy_would_prune")):
+            with self.subTest(mode=mode):
+                self.log.unlink(missing_ok=True)
+                _, kv = self.ok(self.run_script(mode, "--scope", "cd", default_rootless=True))
+                self.assertEqual((kv["rootless_daemons"], kv["rootless_skipped_busy"],
+                                  kv[key], kv[busy_key]), ("1", "1", "1", "1"))
+                self.assertNotIn(self.ROOTLESS_VOLUME_PRUNE, self.docker_args(host))
+                if mode == "--apply":
+                    self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+                    self.assertIn("builder prune -f --filter until=2h", self.docker_args(host))
+                    self.assertIn("builder prune -f --max-used-space 1gb", self.docker_args(host))
+                else:
+                    self.assertEqual(self.rootless_mutations(), [])
+
+    def test_cd_scope_user_pgrep_errors_skip_only_volume_pruning(self):
+        host = self.make_rootless_socket()
+        for rc in ("2", "3"):
+            with self.subTest(rc=rc):
+                self.log.unlink(missing_ok=True)
+                (self.fake / "pgrep.ghrunner.rc").write_text(rc, encoding="utf-8")
+                _, kv = self.ok(self.run_script("--apply", "--scope", "cd", default_rootless=True))
+                self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "1"))
+                self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+                self.assertIn("builder prune -f --filter until=2h", self.docker_args(host))
+                self.assertNotIn(self.ROOTLESS_VOLUME_PRUNE, self.docker_args(host))
+
+    def test_cd_scope_dry_run_counts_the_default_rootless_daemon_without_pruning(self):
+        self.make_rootless_socket()
+        _, kv = self.ok(self.run_script("--scope", "cd", default_rootless=True))
+        self.assertEqual((kv["rootless_daemons"], kv["rootless_would_prune"], kv["rootless_skipped_busy"]),
+                         ("1", "1", "0"))
+        self.assertEqual(self.rootless_mutations(), [])
+        self.assertEqual(self.mutating(), [])
+        self.assertFalse([c for c in self.calls() if c[0] == "docker" and "prune" in c[2]])
 
     def test_an_idle_rootless_daemon_gets_the_aged_all_images_prune_and_the_capped_cache_prune(self):
         host = self.make_rootless_socket()
         _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
         args = self.docker_args(host)
         self.assertEqual([a for a in args if "prune" in a], [
-            self.ROOTLESS_PRUNE_A, self.ROOTLESS_VOLUME_PRUNE, "builder prune -f --filter until=72h",
-            "builder prune -f --max-used-space 1gb"])
+            self.ROOTLESS_PRUNE_A, "builder prune -f --filter until=2h",
+            "builder prune -f --max-used-space 1gb", self.ROOTLESS_VOLUME_PRUNE])
         self.assertEqual((kv["rootless_daemons"], kv["rootless_pruned"], kv["rootless_skipped_busy"],
                           kv["step_failures"]), ("1", "1", "0", "0"))
-        # Gate for the step, then the re-check right before the daemon's prune.
+        # Per-user busy observation, then a re-check before idle-only volume pruning.
         self.assertEqual(len(self.worker_pgrep_calls()), 2)
         # The system daemon never gets an all-images prune.
         self.assertFalse([a for a in self.docker_args("") if re.search(r"prune.*(^| )(-a|--all)( |$)", a)])
@@ -801,51 +1031,51 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(kv["rootless_volumes_would_prune"], "1")
         self.assertNotIn("rootless_volumes_pruned", kv)
 
-    def test_the_rootless_image_prune_carries_the_all_flag_and_the_24h_age(self):
+    def test_the_rootless_image_prune_carries_the_all_flag_and_the_2h_age(self):
         host = self.make_rootless_socket()
         self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
         image_prunes = [a for a in self.docker_args(host) if a.startswith("image prune")]
         self.assertEqual(len(image_prunes), 1)
         self.assertRegex(image_prunes[0], r" -a( |$)")
-        self.assertIn("--filter until=24h", image_prunes[0])
+        self.assertIn("--filter until=2h", image_prunes[0])
 
-    def test_a_running_worker_skips_every_rootless_daemon_in_both_modes(self):
-        self.make_rootless_socket()
-        (self.fake / "pgrep.txt").write_text(
-            "4242 /home/ghrunner/actions-runner-1/bin/Runner.Worker spawnclient 3 4\n", encoding="utf-8")
-        for mode, key in ((("--apply",), "rootless_pruned"), ((), "rootless_would_prune")):
-            with self.subTest(mode=mode):
-                self.log.unlink(missing_ok=True)
-                _, kv = self.ok(self.run_script(*mode, env=self.ROOTLESS_ENV, runners=False))
-                self.assertEqual(self.rootless_calls(), [])
-                self.assertEqual((kv["rootless_daemons"], kv["rootless_skipped_busy"], kv[key],
-                                  kv["step_failures"]), ("1", "1", "0", "0"))
+    def test_busy_user_in_all_scope_still_gets_image_and_cache_pruning(self):
+        host = self.make_rootless_socket()
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual((kv["rootless_pruned"], kv["rootless_busy_pruned"],
+                          kv["rootless_skipped_busy"]), ("1", "1", "1"))
+        self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+        self.assertIn("builder prune -f --filter until=2h", self.docker_args(host))
+        self.assertNotIn(self.ROOTLESS_VOLUME_PRUNE, self.docker_args(host))
 
-    def test_a_pgrep_failure_skips_the_rootless_step_fail_closed(self):
-        self.make_rootless_socket()
+    def test_pgrep_failures_keep_volume_pruning_fail_closed(self):
+        host = self.make_rootless_socket()
         for rc in ("2", "3"):
             with self.subTest(rc=rc):
                 self.log.unlink(missing_ok=True)
                 (self.fake / "pgrep.rc").write_text(rc, encoding="utf-8")
                 _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
-                self.assertEqual(self.rootless_calls(), [])
-                self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "0"))
+                self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "1"))
+                self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+                self.assertNotIn(self.ROOTLESS_VOLUME_PRUNE, self.docker_args(host))
 
-    def test_a_missing_pgrep_skips_the_rootless_step(self):
-        self.make_rootless_socket()
+    def test_missing_pgrep_skips_only_idle_volume_pruning(self):
+        host = self.make_rootless_socket()
         _, kv = self.ok(self.run_script("--apply", runners=False, env={
             **self.ROOTLESS_ENV, "DISK_HYGIENE_PGREP": posix(self.root / "no-such-pgrep")}))
-        self.assertEqual(self.rootless_calls(), [])
-        self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "0"))
+        self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "1"))
+        self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+        self.assertNotIn(self.ROOTLESS_VOLUME_PRUNE, self.docker_args(host))
 
-    def test_a_worker_that_starts_after_the_gate_is_caught_by_the_re_check(self):
-        self.make_rootless_socket()
+    def test_worker_starting_during_prune_prevents_volume_pruning(self):
+        host = self.make_rootless_socket()
         (self.fake / "pgrep.busy_from").write_text("2", encoding="utf-8")
-        (self.fake / "pgrep.busy.txt").write_text(
-            "4242 /home/ghrunner/actions-runner-1/bin/Runner.Worker spawnclient 3 4\n", encoding="utf-8")
+        (self.fake / "pgrep.busy.txt").write_text("4242 Runner.Worker\n", encoding="utf-8")
         _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
-        self.assertEqual(self.rootless_calls(), [])
-        self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "0"))
+        self.assertEqual((kv["rootless_skipped_busy"], kv["rootless_pruned"]), ("1", "1"))
+        self.assertIn(self.ROOTLESS_PRUNE_A, self.docker_args(host))
+        self.assertNotIn(self.ROOTLESS_VOLUME_PRUNE, self.docker_args(host))
         self.assertEqual(len(self.worker_pgrep_calls()), 2)
 
     def test_a_rootless_image_age_of_zero_keeps_the_dangling_only_prune(self):
@@ -855,7 +1085,9 @@ class DiskHygieneTests(unittest.TestCase):
             "DISK_HYGIENE_IMAGE_AGE_DAYS": "2"}))
         args = self.docker_args(host)
         self.assertIn("image prune -f --filter until=48h", args)
-        self.assertFalse([a for a in args if re.search(r"(^| )(-a|--all)( |$)", a)])
+        # The read-only `ps -a` listing of buildx builder containers is the only other -a.
+        self.assertFalse([a for a in args
+                          if re.search(r"(^| )(-a|--all)( |$)", a) and not a.startswith("ps -a ")])
         self.assertIn("builder prune -f --max-used-space 1gb", args)
         self.assertEqual(kv["rootless_pruned"], "1")
 
@@ -880,7 +1112,7 @@ class DiskHygieneTests(unittest.TestCase):
     def test_a_rootless_dry_run_prunes_nothing_and_counts_the_idle_daemon(self):
         self.make_rootless_socket()
         _, kv = self.ok(self.run_script(env=self.ROOTLESS_ENV, runners=False))
-        self.assertEqual(self.rootless_calls(), [])
+        self.assertEqual(self.rootless_mutations(), [])
         self.assertEqual(self.mutating(), [])
         self.assertEqual((kv["rootless_daemons"], kv["rootless_would_prune"], kv["rootless_skipped_busy"]),
                          ("1", "1", "0"))
@@ -897,7 +1129,8 @@ class DiskHygieneTests(unittest.TestCase):
                 self.assertEqual(args, self.ROOTLESS_VOLUME_PRUNE)
             self.assertNotIn("system", args)
             self.assertNotRegex(args, r"^(container|network) ")
-        self.assertEqual([a for a in rootless if "-a" in a.split()], [self.ROOTLESS_PRUNE_A])
+        self.assertEqual([a for a in rootless if "-a" in a.split() and not a.startswith("ps -a ")],
+                         [self.ROOTLESS_PRUNE_A])
         self.assertEqual([a for a in rootless if "volume" in a], [self.ROOTLESS_VOLUME_PRUNE])
 
     def test_without_a_rootless_socket_pgrep_is_not_asked_for_the_rootless_step(self):
@@ -952,14 +1185,14 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(1)}"])
         self.assertEqual(kv["images_kept_rollback"], "0")
 
-    def test_an_id_kept_for_another_reason_is_not_counted_as_rollback(self):
+    def test_a_superseded_rollback_is_counted_as_rollback_even_within_keep(self):
         for n in range(1, 4):
             self.add_image(REPO_A, sha(n), n, 20 + n)
         self.add_container("c1", 1)
         _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "2"}))
-        # 2 is both a newest-2 image and the rollback of 1: counted once, as newest.
+        # 2 is superseded despite being in the newest 2: counted once, as rollback.
         self.assertEqual((kv["images_kept_newest"], kv["images_kept_in_use"], kv["images_kept_rollback"]),
-                         ("2", "0", "0"))
+                         ("1", "0", "1"))
         self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(3)}"])
 
     def test_in_use_stays_absolute_when_it_is_also_a_rollback_candidate(self):
@@ -1030,7 +1263,9 @@ class DiskHygieneTests(unittest.TestCase):
                 "dangling_mode", "dangling_removed", "dangling_kept", "dangling_rm_failed",
                 "disk_alert", "disk_alert_reason",
                 "unused_images_kept_rollback", "rootless_skipped_busy", "rootless_pruned",
-                "rootless_volumes_pruned", "rootless_volume_prune_skipped_old"]
+                "rootless_volumes_pruned", "rootless_volume_prune_skipped_old",
+                "rootless_busy_pruned", "buildx_stale_removed",
+                "scope", "images_superseded_removed"]
 
     def test_the_summary_keeps_every_old_key_in_order_and_appends_the_new_ones(self):
         _, kv = self.ok(self.run_script("--apply"))
@@ -1044,7 +1279,9 @@ class DiskHygieneTests(unittest.TestCase):
                    "unused_images_removed": "unused_images_would_remove",
                    "dangling_removed": "dangling_would_remove",
                    "rootless_pruned": "rootless_would_prune",
-                   "rootless_volumes_pruned": "rootless_volumes_would_prune"}
+                   "rootless_volumes_pruned": "rootless_volumes_would_prune",
+                   "rootless_busy_pruned": "rootless_busy_would_prune",
+                   "buildx_stale_removed": "buildx_stale_would_remove"}
         self.assertEqual(list(kv), [renamed.get(k, k) for k in self.OLD_KEYS + self.NEW_KEYS])
 
     def test_a_held_run_prints_the_same_key_order(self):
@@ -1171,7 +1408,224 @@ class DiskHygieneTests(unittest.TestCase):
         self.make_rootless_socket()
         (self.fake / "buildx_ls_rootless.txt").write_text("b\tdocker-container\n", encoding="utf-8", newline="\n")
         self.ok(self.run_script(env={"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}))
-        self.assertEqual([c for c in self.calls() if c[0] in ("runuser", "getent")], [])
+        self.assertEqual(self.rootless_mutations(), [])
+        self.assertEqual(self.buildx_args(self.rootless_host()), [])
+
+    # ---- stale rootless buildx containers (s37) ------------------------------------------
+    def stale_builder(self, name="buildx_buildkit_old0", image="moby/buildkit:buildx-stable-1", days=4,
+                      running=False):
+        with (self.fake / "stale_builders.txt").open("a", encoding="utf-8") as f:
+            f.write(f"{name} {image}\n")
+        when = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
+        with (self.fake / "stale_created.txt").open("a", encoding="utf-8") as f:
+            f.write(f"{name} {when.isoformat()}\n")
+        with (self.fake / "stale_running.txt").open("a", encoding="utf-8") as f:
+            f.write(f"{name} {str(running).lower()}\n")
+        return name
+
+    def test_stale_rootless_builder_removed_with_exact_state_volume_while_busy(self):
+        host = self.make_rootless_socket()
+        name = self.stale_builder()
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        args = self.docker_args(host)
+        self.assertIn(f"rm -f {name}", args)
+        self.assertIn(f"volume inspect {name}_state", args)
+        self.assertIn(f"volume rm {name}_state", args)
+        self.assertLess(args.index(f"rm -f {name}"), args.index(f"volume rm {name}_state"))
+        self.assertNotIn(self.ROOTLESS_VOLUME_PRUNE, args)
+        self.assertEqual(kv["buildx_stale_removed"], "1")
+        self.assertFalse([a for a in self.docker_args("") if a.startswith(("rm ", "volume "))])
+        self.assertNotIn(self.STALE_LS, self.docker_args(""))
+
+    def test_young_rootless_builder_is_kept_while_busy(self):
+        self.make_rootless_socket()
+        self.stale_builder(days=1)
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.rootless_mutations() if a.startswith(("rm ", "volume rm "))])
+
+    def test_known_stale_builder_is_removed_through_buildx_and_stays_gone_next_run(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(name="buildx_buildkit_old12")
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "default\tdocker\nold\tdocker-container\nold12\tunix:///x\n",
+            encoding="utf-8", newline="\n")
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        # Simulate a stale ls snapshot in run 1 to exercise the same-run skip list too.
+        (self.fake / "buildx_ls_stale_once").touch()
+        for run in (1, 2):
+            with self.subTest(run=run):
+                self.log.unlink(missing_ok=True)
+                _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+                args = self.docker_args(host)
+                self.assertEqual(kv["step_failures"], "0")
+                self.assertEqual(kv["buildx_stale_removed"], "1" if run == 1 else "0")
+                self.assertEqual(args.count("buildx rm old"), 1 if run == 1 else 0)
+                self.assertFalse([a for a in args if a.startswith("buildx prune --builder old ")])
+                self.assertFalse([a for a in args if a.startswith(("rm -f ", "volume rm "))])
+                homes = [c[1] for c in self.calls() if c[0] == "dockerhome" and c[2] == "buildx rm old"]
+                self.assertEqual(homes, [posix(self.home_dir)] if run == 1 else [])
+
+    def test_running_stale_builder_requires_idle_user_even_with_buildx_metadata(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(running=True)
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "default\tdocker\nold\tdocker-container\n", encoding="utf-8", newline="\n")
+        for rc in ("0", "2", "1"):
+            with self.subTest(pgrep_rc=rc):
+                self.log.unlink(missing_ok=True)
+                (self.fake / "pgrep.ghrunner.rc").write_text(rc, encoding="utf-8")
+                _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+                removed = rc == "1"
+                self.assertEqual(kv["buildx_stale_removed"], "1" if removed else "0")
+                self.assertEqual("buildx rm old" in self.docker_args(host), removed)
+                self.assertFalse([a for a in self.docker_args(host) if a.startswith("rm -f ")])
+                if removed:
+                    calls = self.calls()
+                    index = calls.index(["docker", host, "buildx rm old"])
+                    self.assertEqual(calls[index - 2], ["pgrep", "-u ghrunner -x Runner.Worker"])
+
+    def test_running_stale_orphan_is_kept_if_user_becomes_busy_before_removal(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(running=True)
+        (self.fake / "pgrep.busy_from").write_text("3", encoding="utf-8")
+        (self.fake / "pgrep.busy.txt").write_text("4242\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith("rm -f ")])
+
+    def test_unreadable_running_state_keeps_stale_builder(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "stale_running_fail").touch()
+        proc = self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(self.summary(proc)[1]["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("buildx rm ", "rm -f "))])
+
+    def test_stale_builder_with_unreadable_metadata_is_not_treated_as_orphan(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "buildx_ls_fail").touch()
+        proc = self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(self.summary(proc)[1]["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("buildx rm ", "rm -f "))])
+
+    def test_failed_buildx_removal_never_falls_back_to_container_removal(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "old\tdocker-container\n", encoding="utf-8", newline="\n")
+        (self.fake / "buildx_rm_fail").touch()
+        proc = self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(self.summary(proc)[1]["buildx_stale_removed"], "0")
+        self.assertIn("buildx rm old", self.docker_args(host))
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("rm -f ", "volume rm "))])
+
+    def test_ambiguous_builder_names_keep_the_stale_container(self):
+        host = self.make_rootless_socket()
+        self.stale_builder(name="buildx_buildkit_old10")
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "old\tdocker-container\nold1\tdocker-container\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script("--apply", "--scope", "cd", env=self.ROOTLESS_ENV))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("buildx rm ", "rm -f "))])
+
+    def test_known_stale_builder_dry_run_keeps_metadata_and_containers(self):
+        self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "buildx_ls_rootless.txt").write_text(
+            "old\tdocker-container\n", encoding="utf-8", newline="\n")
+        _, kv = self.ok(self.run_script("--scope", "cd", env=self.ROOTLESS_ENV))
+        self.assertEqual(kv["buildx_stale_would_remove"], "1")
+        self.assertEqual(self.mutating(), [])
+        self.assertEqual((self.fake / "buildx_removed.txt").read_text(), "")
+
+    def test_buildx_named_containers_with_other_images_or_wrong_prefix_are_kept(self):
+        host = self.make_rootless_socket()
+        for n, image in enumerate(("alpine:3", "evil/moby/buildkit:latest", "moby/buildkit-evil:latest")):
+            self.stale_builder(name=f"buildx_buildkit_other{n}", image=image)
+        self.stale_builder(name="other_buildx_buildkit_old0")
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith("inspect --format {{.Created}}")])
+
+    def test_stale_rootless_builder_dry_run_counts_without_removing(self):
+        host = self.make_rootless_socket()
+        name = self.stale_builder()
+        _, kv = self.ok(self.run_script(env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(kv["buildx_stale_would_remove"], "1")
+        self.assertNotIn("buildx_stale_removed", kv)
+        self.assertIn(f"inspect --format {{{{.Created}}}} {name}", self.docker_args(host))
+        self.assertEqual(self.rootless_mutations(), [])
+        self.assertEqual(self.mutating(), [])
+
+    def test_stale_builder_age_zero_disables_discovery(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        _, kv = self.ok(self.run_script("--apply", runners=False, env={
+            **self.ROOTLESS_ENV, "DISK_HYGIENE_BUILDX_STALE_DAYS": "0"}))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+        self.assertNotIn(self.STALE_LS, self.docker_args(host))
+
+    def test_stale_builder_age_is_configurable_and_accepts_decimal_leading_zero(self):
+        self.make_rootless_socket()
+        self.stale_builder(days=4)
+        _, kv = self.ok(self.run_script("--apply", runners=False, env={
+            **self.ROOTLESS_ENV, "DISK_HYGIENE_BUILDX_STALE_DAYS": "05"}))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+
+    def test_failed_stale_container_removal_keeps_its_state_volume(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "container_rm_fail").touch()
+        proc = self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual((kv["buildx_stale_removed"], kv["step_failures"]), ("0", "1"))
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith(("volume inspect", "volume rm"))])
+
+    def test_absent_stale_builder_state_volume_is_not_removed(self):
+        host = self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "state_absent").touch()
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(kv["buildx_stale_removed"], "1")
+        self.assertFalse([a for a in self.docker_args(host) if a.startswith("volume rm")])
+
+    def test_unreadable_stale_creation_time_keeps_the_builder(self):
+        self.make_rootless_socket()
+        self.stale_builder()
+        (self.fake / "stale_created.txt").write_text("buildx_buildkit_old0 invalid-time\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=self.ROOTLESS_ENV, runners=False))
+        self.assertEqual(kv["buildx_stale_removed"], "0")
+
+    def test_rootless_cache_age_is_configurable_while_busy(self):
+        host = self.make_rootless_socket()
+        (self.fake / "pgrep.ghrunner.txt").write_text("4242\n", encoding="utf-8")
+        self.ok(self.run_script("--apply", runners=False, env={
+            **self.ROOTLESS_ENV, "DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS": "08"}))
+        self.assertIn("builder prune -f --filter until=8h", self.docker_args(host))
+
+    def test_invalid_rootless_cache_and_stale_builder_ages_are_usage_errors(self):
+        for key in ("DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS", "DISK_HYGIENE_BUILDX_STALE_DAYS"):
+            for value in ("x", "-1", "1.5", "2h", "1;2"):
+                with self.subTest(key=key, value=value):
+                    proc = self.run_script("--apply", env={key: value})
+                    self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_rootless_cache_age_zero_is_rejected_before_any_command(self):
+        for value in ("0", "00", "000"):
+            with self.subTest(value=value):
+                proc = self.run_script("--apply", env={"DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS": value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("invalid value for DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS", proc.stderr)
+                self.assertEqual(self.calls(), [])
 
     # ---- container json logs (s13) -----------------------------------------------------------
     LOG_ENV = {"DISK_HYGIENE_CONTAINER_LOG_MAX": "1K"}
@@ -2013,13 +2467,16 @@ class DiskHygieneTests(unittest.TestCase):
         text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
         for line in ("# DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS=1\n", "# DISK_HYGIENE_UNUSED_IMAGE_KEEP=1\n",
                      "# DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS=\n",
-                     "# DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS=24\n"):
+                     "# DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS=2\n",
+                     "# DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS=2\n",
+                     "# DISK_HYGIENE_BUILDX_STALE_DAYS=2\n"):
             self.assertIn(line, text)
 
     def test_the_unused_image_defaults_are_pinned(self):
         text = SCRIPT.read_text(encoding="utf-8")
         for default in ("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-1}", "DISK_HYGIENE_UNUSED_IMAGE_KEEP:-1}",
-                        "DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}", "DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS:-24}"):
+                        "DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS-}", "DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS:-2}",
+                        "DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS:-2}", "DISK_HYGIENE_BUILDX_STALE_DAYS:-2}"):
             self.assertIn(default, text)
         self.assertNotIn("DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS:-7}", text)
         # Behavioural: half a day old stays, 1.5 days old goes, the newest of the repository stays.
@@ -3020,6 +3477,8 @@ class DiskHygieneProbeTests(unittest.TestCase):
                          (PROBE_SCRIPT, tree / "host" / "disk-hygiene-probe.sh"),
                          (DEPLOY / "host" / "disk-hygiene.sh", tree / "host" / "disk-hygiene.sh"),
                          (DEPLOY / "host" / "disk-hygiene.env.example", tree / "host" / "disk-hygiene.env.example"),
+                         (DEPLOY / "host" / "rpg-host-maint", tree / "host" / "rpg-host-maint"),
+                         (DEPLOY / "host" / "host-maint.env.example", tree / "host" / "host-maint.env.example"),
                          (DEPLOY / "systemd" / "rpg-disk-hygiene.service", tree / "systemd" / "rpg-disk-hygiene.service"),
                          (DEPLOY / "systemd" / "rpg-disk-hygiene.timer", tree / "systemd" / "rpg-disk-hygiene.timer"),
                          (DEPLOY / "systemd" / "rpg-notify-failure@.service",

@@ -810,6 +810,62 @@ Record: [drill 2026-12-24](drills/2026-12-24-tenant-watch-restart.md).
 
 ### Disk hygiene (timer)
 
+#### CD host maintenance
+
+CD builds the realtime images before it stops services. Before deployment, it checks free space on the deploy
+filesystem and, in containers or Kubernetes mode, on the Docker filesystem. `CD_MIN_FREE_GB` is the minimum
+required free space in GiB and defaults to `6`. Set the repository or environment variable `CD_MIN_FREE_GB` to a
+non-negative integer to change the threshold; `0` disables the check. A check below the threshold fails the deploy
+before services are stopped.
+
+Host maintenance is disabled until an owner enables it. From a merged checkout on the VM, run the installer as
+root once:
+
+```bash
+cd <merged-checkout>/backend/deploy
+sudo ./host/install-disk-hygiene.sh
+```
+
+Check `/etc/rpg-mmo/host-maint.env` and confirm the host configuration is correct. Then set the repository
+variable `HOST_MAINT_ENABLED` to `true`. CD runs the host-maintenance job only after a successful deploy
+on `develop` with that variable enabled. The job installs the host scripts from the deployed commit through
+`/usr/local/sbin/rpg-host-maint`, then runs `rpg-disk-hygiene --apply --scope cd` through `systemd-run --wait --pipe`
+with the timer's `/etc/rpg-mmo/disk-hygiene.env` configuration and scheduling properties. Missing or unreadable
+configuration refuses pruning with exit `2`. Operator settings, including tenant rollback protection, deploy holds
+and `DISK_HYGIENE_SUPERSEDED=0`, apply to CD as well as the timer. The job has no GitHub environment and uses only
+the repository variable for this gate. It does not stop services or runner units. The `cd` scope includes rootless
+runner-daemon pruning. The previous `rootless_daemons=0` in CD run `51945282382` was caused by the rootless step
+being inside the `all` scope block. The rootless user setting defaults to `ghrunner` when unset, so a commented-out
+`DISK_HYGIENE_ROOTLESS_USERS` line is valid.
+Superseded CD images are pruned on every hygiene run by default (`DISK_HYGIENE_SUPERSEDED=1`), while
+images in use and rollback images remain protected.
+
+In the GitHub Actions run, open **Host disk maintenance** and read the install and prune steps. A successful step
+has exit code `0`; `75` means another maintenance run held the lock and the step was skipped with a warning. Exit
+`1` reports an operational failure, and exit `2` reports invalid arguments, privileges, or unsafe/missing host
+configuration. For prune, exit `4` means pruning completed but free space remains below the hygiene alert threshold;
+CD records a warning and continues. The install step treats other nonzero exits as failures.
+
+The install step accepts a checkout made under the Ubuntu default umask `0002` with user-private groups. The
+source directory, its `.git` and every ancestor the source account owns must not be writable by others. Group
+write (`775`, also `2775`) is accepted only when the entry's group is the source account's user-private group:
+its primary group, a group of the same name with no members, not the primary group of any other account, and
+neither the primary group of `gha-runner` nor one of its groups. Root-owned ancestors and
+`/etc/rpg-mmo/host-maint.env` must not be writable by group or others at all. The wrapper still checks that
+`gha-runner` cannot write any of these paths (this also catches ACLs), and a failed account lookup refuses with
+exit `2`. Any other group- or other-writable source fails with `source is writable by group or others` or
+`ancestor is writable by group or others`.
+
+The wrapper never updates itself, so a fixed `rpg-host-maint` reaches the VM only when an operator reruns
+`sudo ./host/install-disk-hygiene.sh` from a merged checkout (human-gated). Until then, an operator with a
+wrapper that predates this rule can make the checkout pass the old check without loosening anything:
+
+```bash
+chmod g-w <source-checkout> <source-checkout>/.git
+```
+
+Git restores no directory modes, so this holds until the checkout is recreated.
+
 **Incident, 2026-12-17.** The root filesystem of the cloud test VM (29 GB, at the
 free-tier limit; growing it costs money) reached 100% with 54 MB free. The run lead freed
 2.9 GB with `docker builder prune -f` and a journal vacuum. Measured consumers before the
@@ -849,12 +905,13 @@ below 80%. Design:
    builder of the system daemon. Such a builder keeps its cache in a volume of its own that
    the default-builder prune does not reach. A builder and its volume are pruned, never
    removed.
-6. On the rootless Docker daemon of each `ROOTLESS_USERS` user (`ghrunner`, the CI runner
-   daemon), when its socket exists, and only while no `Runner.Worker` process runs: prunes
-   unused images older than `ROOTLESS_IMAGE_AGE_HOURS` (24) with `docker image prune -a`,
-   then `volume prune -f` (no `-a`: unused anonymous volumes only, Docker 23+), then the build
-   cache (age, then the cap) and the buildx builders as in step 5. Never a volume command on
-   the system daemon. See "Rootless runner daemons" below.
+6. On each rootless runner daemon with a socket, prunes unused images older than
+   `ROOTLESS_IMAGE_AGE_HOURS` (2) and build cache older than
+   `ROOTLESS_BUILD_CACHE_AGE_HOURS` (2), plus the cache size cap, even while runners are busy.
+   Anonymous-volume pruning stays idle-only (Docker 23+, API 1.42). Rootless buildx containers
+   older than `BUILDX_STALE_DAYS` (2) are removed with metadata and state (or exact state volume
+   for an orphan); running builders require an idle user, re-checked before removal.
+   System builders are never removed. See "Rootless runner daemons" below.
 7. Truncates to zero every container `json-file` log larger than `CONTAINER_LOG_MAX`
    (200M), only at the exact path `<DOCKER_ROOT>/containers/<id>/<id>-json.log`, and only
    for a regular file that is not a symlink. Rotated files and other paths are untouched.
@@ -944,71 +1001,50 @@ update"). The same applies to `TENANT_STATE_DIRS` and `--tenant-state-dirs`.
 
 **Rootless runner daemons.** The rootless Docker daemons of `ROOTLESS_USERS` belong to the CI
 runners and hold build images only (on the test VM the home `.local` of `ghrunner` held
-7.3 GB). The step runs only while no `Runner.Worker` process exists:
+7.3 GB). The step runs for both `--scope all` and `--scope cd`. If `DISK_HYGIENE_ROOTLESS_USERS`
+is unset or commented out, it defaults to `ghrunner`:
 
-- With any worker running, or when `pgrep` fails (fail closed), no rootless daemon is
-  touched. Each daemon skipped counts in `rootless_skipped_busy`. The check is repeated right
-  before each daemon's prune, because a job may start meanwhile.
-- For an idle daemon `--apply` runs `docker image prune -a -f --filter
-  until=<ROOTLESS_IMAGE_AGE_HOURS>h` (default 24): unused images older than that. Docker
-  never prunes an image a container uses. With `ROOTLESS_IMAGE_AGE_HOURS=0` the step keeps
-  the earlier dangling-only prune (age `IMAGE_AGE_DAYS`).
-- Then `docker builder prune` by `BUILD_CACHE_AGE` and by the `BUILD_CACHE_MAX` cap, and the
-  buildx builders as for the system daemon. Never a system prune.
-- Between the image prune and the cache prune each rootless daemon gets `docker volume prune -f`
-  WITHOUT `-a`/`--all`: Docker 23+ then removes only unused anonymous volumes, and named volumes
-  (for example buildx builder state) stay. It is never run on the system daemon and never in a
-  dry run; a failure counts as a failed step. It runs only when `docker version --format
-  '{{.Server.Version}}'` of that rootless daemon reports a major version >= 23; an older or
-  unreadable version skips it and counts `rootless_volume_prune_skipped_old` (fail closed). The
-  call also sets `DOCKER_API_VERSION=1.42` in its own env, overriding any inherited value: with
-  an effective API version below 1.42 the daemon adds `all=true` to `volume prune` and would
-  remove named volumes too, so an older server rejects the pinned request (a failed step,
-  nothing pruned). `rootless_volumes_pruned` counts the daemons that got it (in dry run
-  `rootless_volumes_would_prune`); both keys are at the end of the summary line.
-- The aged `image prune -a --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` is also what removes the
-  large unused CI images (for example the playwright image) once no job holds them and they
-  are older than the age.
-- `rootless_pruned` counts the daemons pruned (in dry run `rootless_would_prune`: the idle
-  daemons an `--apply` run would prune). A dry run changes nothing. The rootless image prune
-  is not part of the `est_*` estimate.
+- Image and cache pruning run even while the user owns a `Runner.Worker`.
+  `docker image prune -a -f --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` defaults to 2 hours.
+  Docker keeps images used by any container, running or stopped. The `until` filter compares
+  the image creation time, not the pull time: an image a running job pulled, built from a
+  fully cached build, or loaded with `docker load`, but has not started a container from yet,
+  can be untagged. Registry images are pulled again; local or loaded images can make that job
+  step fail, and the job must be re-run. This race is an accepted trade-off of the 2-hour
+  busy-time image age. Image age `0` retains dangling-only pruning with `IMAGE_AGE_DAYS`.
+- `docker builder prune -f --filter until=<ROOTLESS_BUILD_CACHE_AGE_HOURS>h` defaults to 2
+  hours (minimum 1; `0` is invalid), followed by the `BUILD_CACHE_MAX` cap. BuildKit retains records used by active
+  builds. Existing buildx cache pruning uses `BUILD_CACHE_AGE` and the same cap.
+- Anonymous-volume pruning stays idle-only. `pgrep -u <user> -x Runner.Worker` checks each
+  user: exit 1 means idle; exit 0 or a failure skips only this part. The check is repeated
+  before volume pruning. `rootless_skipped_busy` counts those skips, including pgrep errors.
+  `volume prune -f` has no `-a`/`--all`, requires Docker server major >=23, and pins
+  `DOCKER_API_VERSION=1.42` for that call so named volumes stay. An old or unreadable version
+  counts `rootless_volume_prune_skipped_old`. Rejecting API 1.42 fails the step.
+  `rootless_volumes_pruned` counts calls (`rootless_volumes_would_prune` in dry run).
+- Only on rootless daemons, containers named `buildx_buildkit_*` whose image reference is
+  `moby/buildkit` are inspected for creation age. Older than `DISK_HYGIENE_BUILDX_STALE_DAYS`
+  (default 2 days, 0 disables), stopped containers are eligible even while their user is busy.
+  Running stale builders require an idle user: `pgrep` is re-checked immediately before
+  removal, and a busy user or pgrep failure keeps the builder. Young containers and other
+  images stay. With a valid rootless `HOME`, the `buildx ls` metadata maps
+  `buildx_buildkit_<builder><node-index>` to its builder. Known builders are removed through
+  `buildx rm <builder>` so their metadata, container and state volume all go away; removed
+  builders are skipped by the same run's cache prune and cannot reappear on the next run.
+  An unreadable metadata listing or ambiguous name keeps the container. Orphan containers
+  use `docker rm -f <container>`, followed by `docker volume rm <container>_state` only if
+  that exact volume exists. No system builders or external processes are removed, and no
+  system prune runs.
+- `rootless_pruned` counts all daemons receiving busy-safe pruning; `rootless_busy_pruned`
+  counts those observed busy (including an inconclusive pgrep). Dry runs use
+  `rootless_would_prune` and `rootless_busy_would_prune`.
+  `buildx_stale_removed` counts removed containers (`buildx_stale_would_remove` in dry run).
+  A dry run lists and inspects stale candidates but changes nothing. Rootless reclamation
+  is not included in the `est_*` byte estimates.
 
-**Freeing the rootless daemons: drained-CI window.** On the VM some `Runner.Worker` is almost
-always busy, so the timer run skips the rootless step (2026-12-25 drill:
-`rootless_skipped_busy=1`, about 7 GB of rootless docker data never pruned). The script has no
-automatic way around that: a runner listener cannot refuse a job locally, and stopping its unit
-cancels a job it just accepted. Free the space by hand in a window where CI is drained
-(`ci-runner-gate`, see "What the CI runner gate does under a hold"):
-
-1. Set a deploy hold with an `expires=` at least 30 minutes ahead (run plus margin), with
-   `deploy-hold.sh set` (see "Measurement deploy hold"). The queue drains and the gate pauses
-   the runners as their jobs end.
-2. Wait until no `Runner.Worker` runs: `pgrep -x Runner.Worker` prints nothing and exits 1
-   (`deploy-hold.sh set` prints `runner_worker_running=`). Do not go on while one runs.
-3. A run under the hold skips as a whole ("skipped, deploy hold present"). The hold is yours, so
-   disable the hold check for these two runs only, through the transient unit (it loads the same
-   env file as the service; the `-` makes the file optional like the unit does). The env file must
-   not set `DISK_HYGIENE_HOLD_FILES` (an env file value wins over `-E`; the installer never adds
-   it). Dry run first, read the summary (`rootless_would_prune=` and
-   `rootless_volumes_would_prune=` must be above 0, `rootless_skipped_busy=0`), then apply:
-
-   ```bash
-   sudo systemd-run --pipe --wait -p EnvironmentFile=-/etc/rpg-mmo/disk-hygiene.env \
-     -E DISK_HYGIENE_HOLD_FILES= /usr/local/sbin/rpg-disk-hygiene
-   sudo systemd-run --pipe --wait -p EnvironmentFile=-/etc/rpg-mmo/disk-hygiene.env \
-     -E DISK_HYGIENE_HOLD_FILES= /usr/local/sbin/rpg-disk-hygiene --apply
-   ```
-
-   `-E DISK_HYGIENE_HOLD_FILES=` sets the variable to the empty string, and the script keeps an
-   empty value (`${DISK_HYGIENE_HOLD_FILES-default}`), so the hold check is off; a unit test
-   covers this (`test_an_empty_hold_files_value_disables_the_hold_check_for_that_run`). Never
-   do this under another task's hold.
-4. Read the apply summary: `rootless_pruned`, `rootless_volumes_pruned`, `step_failures=0`, and
-   `df -h /` for the space freed.
-5. Clear the hold (`sudo -u gha-runner rm -f -- "$hold_file"`, or the path `deploy-hold.sh set`
-   printed), then confirm the gate restarted the runner units:
-   `systemctl list-units 'actions.runner.*' --state=active` lists every runner unit again (the
-   gate timer runs every 20 s; `sudo systemctl start ci-runner-gate.service` runs it at once).
+The 2026-12-25 drill found about 7 GB of rootless data accumulating while workers stayed
+busy. Busy-safe pruning now runs without draining CI. A drained window is needed only
+when operators require anonymous-volume cleanup while workers remain busy.
 
 **Dangling step.** The dangling step honours the keep set. When no dangling (untagged) ID is
 in use or in the keep set, it runs the bulk `docker image prune -f --filter until=<age>`
@@ -1049,12 +1085,9 @@ without them.
 
 **What it never does:**
 
-- It never removes a named volume and never runs a volume command on the system daemon (the
-  only volume command is `volume prune -f` without `-a` on the rootless runner daemons, which
-  removes unused anonymous volumes only), never removes a buildx builder (no `buildx rm`) or a
-  builder volume, and never runs `docker system prune`. It never runs `docker image prune -a`
-  on the system daemon; the only all-images prune is on the rootless runner daemons, with no
-  `Runner.Worker` running.
+- It never runs a volume command on the system daemon or `docker system prune`. Named
+  volumes stay except the exact state volume of an age-qualified rootless buildx builder.
+  System builders are never removed. The only all-images prune runs on rootless CI daemons.
 - It never deletes tenant data or backups, and never touches `/etc/docker/daemon.json` (only
   the installer does) or restarts dockerd.
 - It never removes an image that any container uses, in any state (running or exited), nor
@@ -1104,8 +1137,10 @@ active line for `TENANT_STATE_DIRS` and `CONTROL_PLANE_REPOS` when the file has 
 | `ALERT_MAX_USE_PCT` | `90` | Disk is low above this used percent (0-100); `0` disables |
 | `TEXTFILE` | empty | Absolute path ending in `.prom` for node-exporter textfile metrics (`--apply` only); empty = off |
 | `DF_PATH` | `/` | Path whose file system `df` reads for the summary and the alert |
-| `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd (runner daemon) gets the image, cache and buildx builder prune, only while no `Runner.Worker` runs; never a volume |
-| `ROOTLESS_IMAGE_AGE_HOURS` | `24` | Unused images of those daemons older than this many hours are pruned (`image prune -a`); `0` keeps the dangling-only prune |
+| `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd (runner daemon) gets the image, cache and buildx builder prune, even while busy; anonymous-volume pruning is idle-only |
+| `ROOTLESS_IMAGE_AGE_HOURS` | `2` | Unused images of those daemons older than this many hours are pruned (`image prune -a`); `0` keeps the dangling-only prune |
+| `ROOTLESS_BUILD_CACHE_AGE_HOURS` | `2` | Rootless build-cache age in hours, minimum 1 (`0` is invalid), including while busy; active build records stay |
+| `BUILDX_STALE_DAYS` | `2` | Rootless moby/buildkit builder creation age in days; remove metadata and state (or exact state volume for an orphan); running builders require idle user; `0` disables |
 | `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
 | `WORKSPACE_AGE_DAYS` | `7` | Runner `_work` entries untouched for longer are removed |
 | `DIAG_AGE_DAYS` | `2` | Runner `_diag` files older than this are removed |
@@ -1242,7 +1277,7 @@ The keep set and the alert add the last keys: `images_kept_tenant`, `images_kept
 `dangling_mode` (`none`, `bulk`, `per-id`, `skipped`), `dangling_removed` (in dry run
 `dangling_would_remove`), `dangling_kept`, `dangling_rm_failed`, `disk_alert` and
 `disk_alert_reason`. The s31 follow-up appends, at the very end: `unused_images_kept_rollback`
-(rollback IDs of other repositories kept), `rootless_skipped_busy` (rootless daemons skipped
+(rollback IDs of other repositories kept), `rootless_skipped_busy` (idle-only volume steps skipped
 because a `Runner.Worker` runs or `pgrep` failed) and `rootless_pruned` (in dry run
 `rootless_would_prune`).
 
@@ -1341,7 +1376,7 @@ The probe only reports. Deleting anything it lists is a separate owner decision.
    installer sets it, so check the two active lines in `/etc/rpg-mmo/disk-hygiene.env` after
    the install (`grep -E '^DISK_HYGIENE_(TENANT_STATE_DIRS|CONTROL_PLANE_REPOS)='`) and fix
    them by hand only when the detected value is wrong. `rootless_skipped_busy` above `0`
-   means a runner job was running and the rootless daemons kept their images this run.
+   means anonymous-volume pruning was skipped; image and cache pruning still ran.
 3. Only then, in a window the run lead grants and under your own deploy hold, run
    `sudo rpg-disk-hygiene --apply` (or start the service) and read the summary again.
    Exit 4 means the cleanup worked but the disk is still low: free space by an owner
@@ -1365,8 +1400,9 @@ run there, are human-gated steps. A worker session must not run them.
 - A CI job can start between the `Runner.Worker` re-check and the rootless prune. `image prune
   -a` never removes an image a container uses, but an image that was pulled and not yet run
   can be removed; the job pulls it again.
-- The rootless image prune does not enter the `est_*` estimates, and it is skipped whenever any
-  `Runner.Worker` runs, so a host with permanently busy runners never gets it.
+- The rootless image prune does not enter the `est_*` estimates. Only anonymous-volume pruning is skipped while its
+  configured user's `Runner.Worker` runs or when that user's worker check fails; a host with
+  permanently busy workers still gets image and build-cache pruning.
 - The tests (`tests/test_disk_hygiene.py`, `tests/test_disk_hygiene_install.py`) are
   Linux-only: they run the shell scripts. On Windows run them in WSL.
 - The probe lists sizes; it does not free anything, and `.local` is not part of the timer's
