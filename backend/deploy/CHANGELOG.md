@@ -85,6 +85,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Installing or applying on the VM stays a human-gated step.
 
 ### Fixed
+- `rpg-host-maint install` refused a source checkout made under the Ubuntu default umask `0002` with user-private
+  groups (CD run 51934422101, job "Host disk maintenance", exit `2`: `source is writable by group or others`). The
+  checkout and its `.git` were `775`. Other-write is still always refused. Group-write is now accepted only on an
+  entry the source account owns whose group is that account's user-private group: the account's primary gid, a group
+  of the same name with no members, no other account's primary gid, and neither gha-runner's gid nor one of its
+  groups. Root-owned ancestors and the configuration stay strict, the gha-runner write-access check still runs, the
+  group verdict is computed once and only when an entry is group-writable, and any account lookup failure refuses
+  with exit `2`. `stat` now reads `%u %g %a`. The wrapper never updates itself: the fix reaches a host only through
+  the human-gated `install-disk-hygiene.sh` setup. Tests: `tests/test_host_maint.py`. Docs: `RUNBOOK-CLOUD-VM.md`
+  "CD host maintenance".
+- CD runs `rpg-host-maint prune` before the "Check free disk space" step when `HOST_MAINT_ENABLED` is `true`, so a
+  host below `CD_MIN_FREE_GB` can recover without first needing a green deploy. The prune keeps the disk-hygiene
+  keep rules (in-use and rollback images, operator settings and deploy holds).
 - Host disk retention (s23 p6, dry-run item 1.4, `HostRootFilesystemUsageHigh`). `rpg-disk-hygiene` gains an
   unused-image step for repositories outside `DISK_HYGIENE_IMAGE_REPOS`: keyed on image ID, it never removes an
   image any container uses in any state, keeps the newest `DISK_HYGIENE_UNUSED_IMAGE_KEEP` (1) IDs per repository and

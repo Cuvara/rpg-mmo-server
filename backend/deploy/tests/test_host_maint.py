@@ -65,16 +65,56 @@ class HostMaintTests(unittest.TestCase):
         self.source_uid = self.base / "source-uid"
         self.source_mode = self.base / "source-mode"
         self.git_mode = self.base / "git-mode"
+        self.source_gid = self.base / "source-gid"
+        self.git_gid = self.base / "git-gid"
         self.lock_held = self.base / "lock-held"
         self.write(self.source_mode, "755\n")
         self.write(self.git_mode, "755\n")
+        self.write(self.source_gid, "1000\n")
+        self.write(self.git_gid, "1000\n")
         # Git Bash on Windows cannot express POSIX ownership/modes. Keep those
         # policy inputs explicit, with unsafe cases exercising the same checks.
         self.shim("stat", f'''case "${{@: -1}}" in
   {quote(self.config)}) printf '%s 644\\n' "$(id -u)" ;;
-  {quote(self.source)}) uid=$(id -u); [ ! -f {quote(self.source_uid)} ] || uid=$(cat {quote(self.source_uid)}); printf '%s %s\\n' "$uid" "$(cat {quote(self.source_mode)})" ;;
-  {quote(self.source / '.git')}) printf '%s %s\\n' "$(id -u)" "$(cat {quote(self.git_mode)})" ;;
+  {quote(self.source)}) uid=$(id -u); [ ! -f {quote(self.source_uid)} ] || uid=$(cat {quote(self.source_uid)}); printf '%s %s %s\\n' "$uid" "$(cat {quote(self.source_gid)})" "$(cat {quote(self.source_mode)})" ;;
+  {quote(self.source / '.git')}) printf '%s %s %s\\n' "$(id -u)" "$(cat {quote(self.git_gid)})" "$(cat {quote(self.git_mode)})" ;;
   *) exit 91 ;;
+esac''')
+        # Account database inputs: by default the source account ubuntu owns
+        # the user-private group 1000 and gha-runner is outside it.
+        self.lookup_log = self.base / "lookup.log"
+        self.id_status = self.base / "id-status"
+        self.source_primary_gid = self.base / "source-primary-gid"
+        self.runner_gid = self.base / "runner-gid"
+        self.runner_groups = self.base / "runner-groups"
+        self.getent_status = self.base / "getent-status"
+        self.group_db = self.base / "group-db"
+        self.passwd_db = self.base / "passwd-db"
+        self.write(self.id_status, "0\n")
+        self.write(self.source_primary_gid, "1000\n")
+        self.write(self.runner_gid, "1001\n")
+        self.write(self.runner_groups, "1001 999\n")
+        self.write(self.getent_status, "0\n")
+        self.write(self.group_db, "root:x:0:\nubuntu:x:1000:\ngha-runner:x:1001:\ndocker:x:999:gha-runner\n")
+        self.write(self.passwd_db, "root:x:0:0:root:/root:/bin/bash\n"
+                                   "ubuntu:x:1000:1000::/home/ubuntu:/bin/bash\n"
+                                   "gha-runner:x:1001:1001::/home/gha-runner:/bin/bash\n")
+        # Calls without a user operand (the stat shim's own) use the real id.
+        self.shim("id", f'''if [[ $# == 1 ]]; then exec /usr/bin/id "$@"; fi
+printf 'id %s\\n' "$*" >> {quote(self.lookup_log)}
+status=$(cat {quote(self.id_status)}); [[ $status == 0 ]] || exit "$status"
+case "$1 $2" in
+  "-g ubuntu") cat {quote(self.source_primary_gid)} ;;
+  "-g gha-runner") cat {quote(self.runner_gid)} ;;
+  "-G gha-runner") cat {quote(self.runner_groups)} ;;
+  *) exit 1 ;;
+esac''')
+        self.shim("getent", f'''printf 'getent %s\\n' "$*" >> {quote(self.lookup_log)}
+status=$(cat {quote(self.getent_status)}); [[ $status == 0 ]] || exit "$status"
+case "$1" in
+  group) awk -F: -v gid="$2" '$3 == gid {{ print; found = 1 }} END {{ exit found ? 0 : 2 }}' {quote(self.group_db)} ;;
+  passwd) [[ $# == 1 ]] || exit 1; cat {quote(self.passwd_db)} ;;
+  *) exit 1 ;;
 esac''')
         self.shim("flock", f'[ ! -f {quote(self.lock_held)} ] || exit 75\nexit 0')
         self.shim("git", f'''printf '%s\\t' "$@" >> {quote(self.log)}
@@ -192,16 +232,88 @@ exec "$@"''')
         self.assertEqual(self.calls(), [])
         self.assertEqual(self.installed(), [])
 
-    def test_group_or_world_writable_source_or_git_is_refused(self):
-        for path in (self.source_mode, self.git_mode):
-            for mode in ("775\n", "757\n"):
-                with self.subTest(path=path.name, mode=mode.strip()):
-                    self.write(path, mode)
+    def lookups(self):
+        if not self.lookup_log.exists():
+            return []
+        return self.lookup_log.read_text().splitlines()
+
+    def test_strict_source_modes_need_no_account_lookups(self):
+        for mode in ("755\n", "750\n", "700\n"):
+            with self.subTest(mode=mode.strip()):
+                self.write(self.source_mode, mode)
+                self.write(self.git_mode, mode)
+                result = self.run_wrapper("install", COMMIT)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.lookups(), [])
+
+    def test_private_group_writable_checkout_is_accepted_and_installs(self):
+        # Ubuntu's default umask 0002 with user-private groups gives 775.
+        cases = [("775\n", "775\n"), ("775\n", "755\n"), ("755\n", "775\n"), ("2775\n", "2775\n")]
+        for source_mode, git_mode in cases:
+            with self.subTest(source=source_mode.strip(), git=git_mode.strip()):
+                for path in (self.log, self.lookup_log):
+                    if path.exists():
+                        path.unlink()
+                self.write(self.source_mode, source_mode)
+                self.write(self.git_mode, git_mode)
+                result = self.run_wrapper("install", COMMIT)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([call[2] for call in self.calls()], ["fetch", "merge-base", "archive"])
+                self.assertEqual(self.installed(), DESTINATIONS)
+                # The verdict is computed once even when both entries need it.
+                self.assertEqual(self.lookups(), ["id -g ubuntu", "getent group 1000", "getent passwd",
+                                                  "id -g gha-runner", "id -G gha-runner"])
+        self.assert_no_services()
+
+    def test_unsafe_group_or_other_write_is_refused(self):
+        member_group = "ubuntu:x:1000:alice\n"
+        cases = {
+            "other-write 757": {"mode": "757"},
+            "other-write 777": {"mode": "777"},
+            "other-write next to a private-group 775": {"mode": "757", "git_mode": "775"},
+            "group differs from primary gid": {"gid": "1002"},
+            "group has a member": {"group_db": member_group},
+            "group name differs from source user": {"group_db": "staff:x:1000:\n"},
+            "another account has the gid as primary": {
+                "passwd_add": "alice:x:1002:1000::/home/alice:/bin/sh\n"},
+            "source account primary gid is root": {"primary": "0", "gid": "0",
+                                                    "group_db": "ubuntu:x:0:\n"},
+            "runner is a member": {"runner_groups": "1001 999 1000"},
+            "runner primary gid is the group": {"runner_gid": "1000"},
+            "group lookup fails": {"getent_status": "2"},
+            "group lookup has no entry": {"group_db": "ubuntu:x:1002:\n"},
+            "group lookup is malformed": {"group_db": "ubuntu:x:1000\n"},
+            "id fails": {"id_status": "1"},
+            "id output is not numeric": {"primary": "ubuntu"},
+            "runner groups are malformed": {"runner_groups": "1001,999"},
+        }
+        defaults = {name: path.read_text() for name, path in (
+            ("group_db", self.group_db), ("passwd_db", self.passwd_db))}
+        for name, case in cases.items():
+            for target in ("source", "git"):
+                with self.subTest(case=name, target=target):
+                    mode_file, gid_file = ((self.source_mode, self.source_gid) if target == "source"
+                                           else (self.git_mode, self.git_gid))
+                    self.write(mode_file, case.get("mode", "775") + "\n")
+                    other_mode = self.git_mode if target == "source" else self.source_mode
+                    self.write(other_mode, case.get("git_mode", "755") + "\n")
+                    self.write(gid_file, case.get("gid", "1000") + "\n")
+                    self.write(self.source_primary_gid, case.get("primary", "1000") + "\n")
+                    self.write(self.runner_gid, case.get("runner_gid", "1001") + "\n")
+                    self.write(self.runner_groups, case.get("runner_groups", "1001 999") + "\n")
+                    self.write(self.getent_status, case.get("getent_status", "0") + "\n")
+                    self.write(self.id_status, case.get("id_status", "0") + "\n")
+                    self.write(self.group_db, case.get("group_db", defaults["group_db"]))
+                    self.write(self.passwd_db, defaults["passwd_db"] + case.get("passwd_add", ""))
                     result = self.run_wrapper("install", COMMIT)
                     self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertRegex(result.stderr, r"writable by group or others|cannot verify")
                     self.assertEqual(self.calls(), [])
                     self.assertEqual(self.installed(), [])
-                    self.write(path, "755\n")
+                    for path in (self.source_mode, self.git_mode):
+                        self.write(path, "755\n")
+                    for path in (self.source_gid, self.git_gid):
+                        self.write(path, "1000\n")
 
     def test_config_is_strict_data_and_never_executed(self):
         original = self.config.read_text()
@@ -408,6 +520,9 @@ class HostMaintPolicyTests(unittest.TestCase):
         self.assertIn('runuser -u "$source_user" --', source)
         self.assertIn('env -i PATH="$PATH"', source)
         self.assertIn('runuser -u gha-runner -- /usr/bin/test -w "$path"', source)
+        self.assertIn('runuser -u gha-runner -- /usr/bin/test -w "$parent"', source)
+        self.assertNotIn("stat -c '%u %a' -- \"$path\"", source)
+        self.assertEqual(source.count("stat -c '%u %g %a'"), 2)
         self.assertNotRegex(source, r"(?m)^\s*(?:source|eval|\.)\s")
 
 

@@ -716,6 +716,25 @@ jobs:
             exit 1
           fi
 
+      # The host-maintenance job prunes only after a green deploy, so a VM already
+      # below CD_MIN_FREE_GB would fail the free-space check below on every run and
+      # never recover. Prune superseded CD images and build cache first. The prune
+      # does not depend on the commit: rpg-disk-hygiene --scope cd keeps in-use,
+      # rollback, tenant and control-plane images. This step never fails the job;
+      # the free-space check below stays the gate. Output carries no paths or hosts.
+      - name: Prune superseded CD images before the disk check
+        if: vars.HOST_MAINT_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          status=0
+          sudo -n /usr/local/sbin/rpg-host-maint prune || status=$?
+          case "$status" in
+            0) ;;
+            4) echo "::notice::Pre-check prune finished but disk space is still low; the disk check decides" ;;
+            75) echo "::warning::Pre-check prune skipped: another run holds the lock; continuing to the disk check" ;;
+            *) echo "::warning::pre-check prune failed (exit $status); continuing to the disk check" ;;
+          esac
+
       - name: Check free disk space
         env:
           RPG_DEPLOY_DIR: ${{ vars.RPG_DEPLOY_DIR || '/opt/rpg-mmo' }}
