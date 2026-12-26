@@ -1,0 +1,13 @@
+Device clock UTC+7; 2026-12-27 00:42:33 <= timestamp < 00:43:04.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 00:42:34.352 23375 23395 I Unity   : [Nakama] Authenticated as <identity> (username=<identity>)
+12-27 00:42:34.500 23375 23395 I Unity   : [DOTSNet] login: Guest chosen
+12-27 00:42:34.509 23375 23395 I Unity   : [DOTSNet] Authenticating device=<identity>
+12-27 00:42:34.511 23375 23395 I Unity   : [DOTSNet] Auth OK, user_id=<identity>
+12-27 00:42:34.518 23375 23395 I Unity   : [DOTSNet] character picker: waiting for the player
+12-27 00:42:35.940 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:42:41.366 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:42:46.695 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:42:52.137 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:42:57.461 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:43:02.903 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED

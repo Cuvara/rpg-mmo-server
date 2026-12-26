@@ -1,0 +1,95 @@
+{
+  "utc": "2026-12-26T17:49:05.860+00:00",
+  "screenshot_count": 11,
+  "screenshot_masks": {
+    "screen-chat-key.png": [],
+    "screen-friends-key.png": [],
+    "screen-hud-system-bars.png": [],
+    "screen-hud.png": [],
+    "screen-login.png": [],
+    "screen-matchmaking-key.png": [],
+    "screen-picker.png": [
+      [
+        298,
+        754,
+        402,
+        780
+      ]
+    ],
+    "screen-screen-menu.png": [],
+    "screen-settings-escape.png": [],
+    "screen-settings-menu.png": [],
+    "screen-world-loading.png": []
+  },
+  "mask_reason": "Character display name at picker; no other visible identity or endpoint in inspected screens",
+  "logs": {
+    "login": {
+      "headlines": 21,
+      "error_lines_including_stack": 1085,
+      "device_start": "00:41:52",
+      "device_end_exclusive": "00:42:55"
+    },
+    "picker": {
+      "headlines": 11,
+      "error_lines_including_stack": 1626,
+      "device_start": "00:42:33",
+      "device_end_exclusive": "00:43:04"
+    },
+    "world-loading": {
+      "headlines": 27,
+      "error_lines_including_stack": 0,
+      "device_start": "00:43:04",
+      "device_end_exclusive": "00:43:08"
+    },
+    "hud": {
+      "headlines": 34,
+      "error_lines_including_stack": 1897,
+      "device_start": "00:43:04",
+      "device_end_exclusive": "00:43:41"
+    },
+    "matchmaking-key": {
+      "headlines": 6,
+      "error_lines_including_stack": 1114,
+      "device_start": "00:43:41",
+      "device_end_exclusive": "00:44:05"
+    },
+    "friends-key": {
+      "headlines": 1,
+      "error_lines_including_stack": 0,
+      "device_start": "00:44:05",
+      "device_end_exclusive": "00:44:07"
+    },
+    "chat-key": {
+      "headlines": 2,
+      "error_lines_including_stack": 271,
+      "device_start": "00:44:07",
+      "device_end_exclusive": "00:44:10"
+    },
+    "screen-menu": {
+      "headlines": 8,
+      "error_lines_including_stack": 2168,
+      "device_start": "00:44:10",
+      "device_end_exclusive": "00:44:54"
+    },
+    "settings-escape": {
+      "headlines": 6,
+      "error_lines_including_stack": 1626,
+      "device_start": "00:44:54",
+      "device_end_exclusive": "00:45:29"
+    },
+    "settings-menu": {
+      "headlines": 5,
+      "error_lines_including_stack": 1355,
+      "device_start": "00:45:29",
+      "device_end_exclusive": "00:45:54"
+    },
+    "hud-system-bars": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "00:45:54",
+      "device_end_exclusive": "00:46:00"
+    }
+  },
+  "raw_originals": "Outside repository only",
+  "text_scope": "App diagnostic headlines; display/cutout/bar geometry; exact source excerpts"
+}
