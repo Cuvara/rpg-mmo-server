@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/677, CI green (15 of 15 checks pass)
 
 # Run report - s35-cd-disk-guard / server (integration)
 
@@ -19,10 +19,10 @@ Tree: C:/Workspaces/UnityIndie/fix-deploy-s35-cd-disk-guard
 |---|---|---|---|
 | fast | server.ci python-compile | PASS | run-checks.py, exit 0 |
 | fast | runner canonical-checkout-guard | PASS | canonical checkout unchanged |
-| external | server.ci ci-run | HUMAN_REQUIRED | covered by the PR CI run (integrator step 4) |
+| external | server.ci ci-run | PASS | PR #677 CI green, 15 of 15 |
 | plan | actionlint clean | PASS | `actionlint .github/workflows/cd.yml` exit 0, no output |
 | plan | disk-hygiene and deploy test suites green | PASS | Linux (WSL Ubuntu, Python 3.12.3, HEAD archive): `python3 -B -m unittest discover -s backend/deploy/tests -p "test_*.py"` Ran 835 tests, OK (skipped=13); changed suites (test_cd_disk_guard, test_disk_hygiene, test_disk_hygiene_install, test_host_maint, test_cd_deploy) Ran 355, OK; `ci_runner_gate_test.sh` RESULT=PASS |
-| plan | CI green | NOT_RUN at QA | runs on the PR |
+| plan | CI green | PASS | PR #677: 15 of 15 checks pass (see CI) |
 
 ## Regressions
 - Full `backend/deploy/tests` unittest discover (the CI step "Test compose log shipping config"): 835 tests, 0 failures, 13 skipped on Linux.
@@ -39,7 +39,6 @@ Fixed: none
 - Non-ancestor commit, unsafe ownership, writable source, symlink in archive, strict config parsing - test_host_maint - OK
 
 ## NOT_RUN
-- CI run - `gh pr checks <pr> --watch` - external, runs after PR opens
 - VM live check - next CD after merge - human gated window
 
 ## Findings
@@ -54,18 +53,32 @@ Command: `factory-pipeline.py gate C:\Users\duycu\.claude\plans\s35-cd-disk-guar
 - Commands the gate printed: `git push -u origin fix/deploy/s35-cd-disk-guard`; `gh pr create --base origin/develop --head fix/deploy/s35-cd-disk-guard --title 'cd.yml disk guard: build before stop, early df check, post-deploy prune, install host scripts' --body-file <report>` (run with `--base develop`, the branch name GitHub accepts); `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/677
 - Title: cd.yml disk guard: build before stop, early df check, post-deploy prune, install host scripts
 - Base: develop   Head: fix/deploy/s35-cd-disk-guard
 - Not merged: merging deploys to the test VM; the owner merges in a granted window.
 
 ## CI
-Command: `gh pr checks <pr> --watch`
+Command: `gh pr checks 677 --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | pending | - |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160563014690 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160563014759 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160561432454 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160080/job/160560269028 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560270037 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160059/job/160563720484 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160059/job/160560268970 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560269697 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560269993 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560832848 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560832830 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560832736 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560270084 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560832863 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51931160138/job/160560832822 |
 
-Final state: pending
+Final state: green (15 of 15 pass, CI ran on ca014855)
 
 ## Cost
 - Sessions: 1 task lead (cd-disk-guard, Codex implement and review), 1 integrator (this session)
