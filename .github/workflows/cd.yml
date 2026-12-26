@@ -716,7 +716,52 @@ jobs:
             exit 1
           fi
 
-      # FIRST thing after the checkout, and deliberately before the bundle sync:
+      - name: Check free disk space
+        env:
+          RPG_DEPLOY_DIR: ${{ vars.RPG_DEPLOY_DIR || '/opt/rpg-mmo' }}
+          DEPLOY_MODE: ${{ steps.paths.outputs.deploy_mode }}
+          CD_MIN_FREE_GB: ${{ vars.CD_MIN_FREE_GB || '6' }}
+        run: |
+          set -euo pipefail
+          minimum="${CD_MIN_FREE_GB:-6}"
+          if [[ ! "$minimum" =~ ^[0-9]+$ ]]; then
+            echo "::error::CD_MIN_FREE_GB must be a non-negative integer"
+            exit 1
+          fi
+          if [[ "$minimum" =~ ^0+$ ]]; then
+            echo "Free disk space check disabled"
+            exit 0
+          fi
+          check_disk() {
+            local target="$1" free
+            # A first deploy may not have a directory yet; read its existing
+            # ancestor without creating or changing anything in the deploy dir.
+            while [ ! -e "$target" ]; do
+              target="$(dirname -- "$target")"
+            done
+            if ! free="$(df -P -B1 -- "$target" 2>/dev/null | awk 'NR == 2 {print $4}')" ||
+               [[ ! "$free" =~ ^[0-9]+$ ]]; then
+              echo "::error::Could not read filesystem free space"
+              exit 1
+            fi
+            if ! awk -v free="$free" -v minimum="$minimum" 'BEGIN {exit !(free / 1073741824 >= minimum)}'; then
+              awk -v free="$free" -v minimum="$minimum" 'BEGIN {
+                printf "::error::Insufficient disk space: %.2f GiB free, %s GiB required\n", free / 1073741824, minimum
+              }'
+              exit 1
+            fi
+          }
+          check_disk "$RPG_DEPLOY_DIR"
+          if [ "$DEPLOY_MODE" = containers ] || [ "$DEPLOY_MODE" = k8s ]; then
+            if ! docker_root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" ||
+               [[ "$docker_root" != /* ]]; then
+              echo "::error::Could not read Docker root directory"
+              exit 1
+            fi
+            check_disk "$docker_root"
+          fi
+
+      # After the read-only disk check, and deliberately before the bundle sync:
       # everything below this point writes to the deploy directory or claims a
       # port, and neither is reversible once another environment's stack has
       # been taken over. dev, staging and production are stacks on ONE host
@@ -1309,19 +1354,6 @@ jobs:
           chmod 600 "$envfile"
           echo "wrote $envfile ($(wc -l < "$envfile") vars, values redacted)"
 
-      # ---------------------------------------------------- containers mode only
-      # Host-mode processes own the same ports the containers are about to
-      # publish, so they have to go first. Safe when nothing is running:
-      # deploy-local.sh stop just reports "not running" for a missing pidfile.
-      - name: Stop host-mode realtime services
-        if: steps.paths.outputs.deploy_mode != 'host'
-        env:
-          RPG_DEPLOY_DIR: ${{ vars.RPG_DEPLOY_DIR || '/opt/rpg-mmo' }}
-        run: |
-          set -euo pipefail
-          chmod +x "$RPG_DEPLOY_DIR/scripts/deploy-local.sh"
-          "$RPG_DEPLOY_DIR/scripts/deploy-local.sh" stop
-
       # Built HERE, on the deploy target, rather than pulled from a registry:
       # dev/staging have no registry credentials and the images never leave this
       # box. `build-images` (GHCR) stays the production/k8s path.
@@ -1411,6 +1443,19 @@ jobs:
           done
           docker image ls --filter reference='rpg-mmo/*' \
             --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}'
+
+      # ---------------------------------------------------- containers mode only
+      # Host-mode processes own the same ports the containers are about to
+      # publish, so they have to go first. Safe when nothing is running:
+      # deploy-local.sh stop just reports "not running" for a missing pidfile.
+      - name: Stop host-mode realtime services
+        if: steps.paths.outputs.deploy_mode != 'host'
+        env:
+          RPG_DEPLOY_DIR: ${{ vars.RPG_DEPLOY_DIR || '/opt/rpg-mmo' }}
+        run: |
+          set -euo pipefail
+          chmod +x "$RPG_DEPLOY_DIR/scripts/deploy-local.sh"
+          "$RPG_DEPLOY_DIR/scripts/deploy-local.sh" stop
 
       # ------------------------------------------------- data tier, then migrate
       # The data tier comes up on its own first, so that migrations have a database to
@@ -1875,6 +1920,43 @@ jobs:
           fi
           exit "$rc"
 
+  # The root wrapper and its sudoers rule are installed by
+  # backend/deploy/host/install-disk-hygiene.sh (manual/bootstrap, human gated).
+  # It installs only commits on origin/develop from a checkout gha-runner cannot
+  # write, and it restarts no runner. HOST_MAINT_ENABLED is a repository variable;
+  # this job has no environment and adds no environment approval gate.
+  host-maintenance:
+    name: Host disk maintenance
+    needs: [resolve, deploy]
+    if: needs.deploy.result == 'success' && needs.resolve.outputs.deploy_enabled == 'true' && github.ref == 'refs/heads/develop' && vars.HOST_MAINT_ENABLED == 'true'
+    runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
+    timeout-minutes: 20
+    steps:
+      - name: Install host scripts from the deployed commit
+        run: |
+          set -euo pipefail
+          status=0
+          sudo -n /usr/local/sbin/rpg-host-maint install "$GITHUB_SHA" || status=$?
+          case "$status" in
+            0) ;;
+            75) echo "::warning::Host maintenance install skipped: another run holds the lock" ;;
+            *) echo "::error::Host maintenance install failed (exit $status)"; exit 1 ;;
+          esac
+      - name: Prune build cache and superseded CD images
+        run: |
+          set -euo pipefail
+          status=0
+          sudo -n /usr/local/sbin/rpg-host-maint prune || status=$?
+          case "$status" in
+            0) ;;
+            4)
+              echo "::warning::Host maintenance completed but disk space is still low"
+              echo "Host maintenance: disk space is still low after pruning." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            75) echo "::warning::Host maintenance prune skipped: another run holds the lock" ;;
+            *) echo "::error::Host maintenance prune failed (exit $status)"; exit 1 ;;
+          esac
+
   # ------------------------------------------------------- post-deploy smoke
   # Full-flow smoke test against the freshly deployed stack: Nakama health,
   # device auth, gateway_token RPC, gateway MsgAuth + MsgEnterWorld, game server
@@ -2088,7 +2170,7 @@ jobs:
 
   summary:
     name: Pipeline summary
-    needs: [resolve, deploy-hold, deploy, post-deploy-smoke, deploy-meta]
+    needs: [resolve, deploy-hold, deploy, post-deploy-smoke, deploy-meta, host-maintenance]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -2112,6 +2194,7 @@ jobs:
             echo "| deploy dir | \`${{ needs.deploy.outputs.deploy_dir }}\` |"
             echo "| deploy mode | \`${{ needs.deploy.outputs.deploy_mode }}\` |"
             echo "| deploy | ${{ needs.deploy.result }} |"
+            echo "| host maintenance | ${{ needs.host-maintenance.result }} |"
             echo "| smoke test | ${{ needs['post-deploy-smoke'].result }} |"
             echo "| meta deploy enabled | ${{ vars.META_DEPLOY_ENABLED == 'true' }} |"
             echo "| meta deploy | ${{ needs.deploy-meta.result }} |"

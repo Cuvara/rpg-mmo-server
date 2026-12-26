@@ -810,6 +810,39 @@ Record: [drill 2026-12-24](drills/2026-12-24-tenant-watch-restart.md).
 
 ### Disk hygiene (timer)
 
+#### CD host maintenance
+
+CD builds the realtime images before it stops services. Before deployment, it checks free space on the deploy
+filesystem and, in containers or Kubernetes mode, on the Docker filesystem. `CD_MIN_FREE_GB` is the minimum
+required free space in GiB and defaults to `6`. Set the repository or environment variable `CD_MIN_FREE_GB` to a
+non-negative integer to change the threshold; `0` disables the check. A check below the threshold fails the deploy
+before services are stopped.
+
+Host maintenance is disabled until an owner enables it. From a merged checkout on the VM, run the installer as
+root once:
+
+```bash
+cd <merged-checkout>/backend/deploy
+sudo ./host/install-disk-hygiene.sh
+```
+
+Check `/etc/rpg-mmo/host-maint.env` and confirm the host configuration is correct. Then set the repository
+variable `HOST_MAINT_ENABLED` to `true`. CD runs the host-maintenance job only after a successful deploy
+on `develop` with that variable enabled. The job installs the host scripts from the deployed commit through
+`/usr/local/sbin/rpg-host-maint`, then runs `rpg-disk-hygiene --apply --scope cd` through `systemd-run --wait --pipe`
+with the timer's `/etc/rpg-mmo/disk-hygiene.env` configuration and scheduling properties. Missing or unreadable
+configuration refuses pruning with exit `2`. Operator settings, including tenant rollback protection, deploy holds
+and `DISK_HYGIENE_SUPERSEDED=0`, apply to CD as well as the timer. The job has no GitHub environment and uses only
+the repository variable for this gate. It does not stop services or touch runner daemons.
+Superseded CD images are pruned on every hygiene run by default (`DISK_HYGIENE_SUPERSEDED=1`), while
+images in use and rollback images remain protected.
+
+In the GitHub Actions run, open **Host disk maintenance** and read the install and prune steps. A successful step
+has exit code `0`; `75` means another maintenance run held the lock and the step was skipped with a warning. Exit
+`1` reports an operational failure, and exit `2` reports invalid arguments, privileges, or unsafe/missing host
+configuration. For prune, exit `4` means pruning completed but free space remains below the hygiene alert threshold;
+CD records a warning and continues. The install step treats other nonzero exits as failures.
+
 **Incident, 2026-12-17.** The root filesystem of the cloud test VM (29 GB, at the
 free-tier limit; growing it costs money) reached 100% with 54 MB free. The run lead freed
 2.9 GB with `docker builder prune -f` and a journal vacuum. Measured consumers before the

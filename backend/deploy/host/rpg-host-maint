@@ -1,0 +1,246 @@
+#!/bin/bash
+# Root-owned, manually installed CD entry point. Never execute a runner checkout.
+# Git runs as the configured source account; only a verified commit's archive is
+# executed in a private root-owned directory. This wrapper never updates itself.
+set -euo pipefail
+set +x
+umask 077
+
+usage() {
+  printf 'usage: rpg-host-maint install <40-hex lowercase commit> | prune\n' >&2
+  exit 2
+}
+fail() { printf 'rpg-host-maint: %s\n' "$2" >&2; exit "$1"; }
+
+[[ $# -gt 0 ]] || usage
+case $1 in
+  install) [[ $# == 2 && $2 =~ ^[0-9a-f]{40}$ ]] || usage; commit=$2 ;;
+  prune) [[ $# == 1 ]] || usage ;;
+  *) usage ;;
+esac
+action=$1
+
+# Test roots are an explicit offline mode, like install-disk-hygiene.sh --root.
+# sudo's env_reset does not allow the runner to supply this test-only variable.
+root=${RPG_HOST_MAINT_ROOT:-}
+root=${root%/}
+if [[ -n $root ]]; then
+  [[ -z ${SUDO_UID:-} ]] || fail 2 'test root is unavailable through sudo'
+  [[ ( $root == /* || $root =~ ^[A-Za-z]:/ ) && -d $root && ! -L $root ]] \
+    || fail 2 'invalid test root'
+  expected_owner=$EUID
+else
+  [[ $EUID == 0 ]] || fail 2 'must run as root'
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  export PATH
+  expected_owner=0
+fi
+
+install -d -m 0755 -- "$root/run"
+exec 9>"$root/run/rpg-host-maint.lock"
+if flock -n -E 75 9; then
+  :
+else
+  status=$?
+  [[ $status != 75 ]] || exit 75
+  fail 1 'cannot acquire maintenance lock'
+fi
+
+if [[ $action == prune ]]; then
+  hygiene_config="$root/etc/rpg-mmo/disk-hygiene.env"
+  [[ -f $hygiene_config && -r $hygiene_config && ! -L $hygiene_config ]] \
+    || fail 2 'missing or unreadable disk hygiene configuration'
+  # Match the timer's configuration and scheduling without parsing shell input.
+  # The required EnvironmentFile also fails closed if it disappears before start.
+  # Do not let inherited Docker/Git/shell settings redirect the root helper.
+  exec env -i PATH="$PATH" HOME=/root LANG=C \
+    systemd-run --wait --pipe --collect --quiet \
+    --property="EnvironmentFile=$hygiene_config" \
+    --property=Nice=10 --property=IOSchedulingClass=idle \
+    "$root/usr/local/sbin/rpg-disk-hygiene" --apply --scope cd
+fi
+
+source_dir=/home/ubuntu/rpg-mmo-server
+source_user=ubuntu
+branch=develop
+config="$root/etc/rpg-mmo/host-maint.env"
+[[ -f $config && ! -L $config ]] || fail 2 'missing or unsafe configuration'
+info=$(stat -c '%u %a' -- "$config") || fail 2 'cannot inspect configuration'
+[[ ${info%% *} == "$expected_owner" ]] || fail 2 'configuration has an untrusted owner'
+mode=${info#* }
+(( (8#$mode & 8#022) == 0 )) || fail 2 'configuration is writable by group or others'
+
+# No source/eval, expansion, quoting, whitespace, duplicates or unknown keys.
+seen=' '
+while IFS= read -r line || [[ -n $line ]]; do
+  [[ -z $line || $line == \#* ]] && continue
+  [[ $line =~ ^(RPG_HOST_MAINT_SOURCE_DIR|RPG_HOST_MAINT_SOURCE_USER|RPG_HOST_MAINT_BRANCH)=([A-Za-z0-9_./-]+)$ ]] \
+    || fail 2 'invalid configuration assignment'
+  key=${line%%=*}
+  value=${line#*=}
+  [[ $seen != *" $key "* ]] || fail 2 'duplicate configuration key'
+  seen+="$key "
+  case $key in
+    RPG_HOST_MAINT_SOURCE_DIR) source_dir=$value ;;
+    RPG_HOST_MAINT_SOURCE_USER) source_user=$value ;;
+    RPG_HOST_MAINT_BRANCH) branch=$value ;;
+  esac
+done < "$config"
+[[ $source_dir == /* && $source_dir != / && $source_dir != */../* && $source_dir != */.. \
+   && $source_dir != */./* && $source_dir != */. && $source_dir != *//* ]] \
+  || fail 2 'invalid source directory'
+source_dir=${source_dir%/}
+[[ $source_user =~ ^[a-z_][a-z0-9_-]*$ && $source_user != root && $source_user != gha-runner ]] \
+  || fail 2 'invalid source account'
+[[ $branch =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ && $branch != *..* && $branch != *//* \
+   && $branch != */ && $branch != *. && $branch != *.lock && $branch != */.* ]] \
+  || fail 2 'invalid source branch'
+source_dir="$root$source_dir"
+
+if [[ -n $root ]]; then
+  source_uid=$EUID
+  runner_uid=-1
+else
+  source_uid=$(id -u "$source_user" 2>/dev/null) || fail 2 'source account is unavailable'
+  runner_uid=$(id -u gha-runner 2>/dev/null) || fail 2 'runner account is unavailable'
+  [[ $source_uid != 0 && $source_uid != "$runner_uid" ]] || fail 2 'unsafe source account'
+fi
+
+check_source_path() {
+  local path=$1 owner mode info status
+  [[ -d $path && ! -L $path ]] || fail 2 'source directory or Git metadata is unsafe'
+  info=$(stat -c '%u %a' -- "$path") || fail 2 'cannot inspect source permissions'
+  owner=${info%% *}; mode=${info#* }
+  [[ $owner == "$source_uid" && $owner != "$runner_uid" ]] || fail 2 'source has an untrusted owner'
+  (( (8#$mode & 8#022) == 0 )) || fail 2 'source is writable by group or others'
+  if [[ -z $root ]]; then
+    # The access check catches POSIX ACLs in addition to the mode bits above.
+    if runuser -u gha-runner -- /usr/bin/test -w "$path"; then
+      fail 2 'source is writable by the runner'
+    else
+      status=$?
+      [[ $status == 1 ]] || fail 2 'cannot check runner write access'
+    fi
+  fi
+}
+check_source_path "$source_dir"
+check_source_path "$source_dir/.git"
+
+# A writable parent could replace an otherwise protected checkout or config.
+# The test root is private; production checks every ancestor up to /.
+if [[ -z $root ]]; then
+  for leaf in "$source_dir" "$config"; do
+    parent=$(dirname -- "$leaf")
+    while :; do
+      [[ -d $parent && ! -L $parent ]] || fail 2 'unsafe ancestor directory'
+      info=$(stat -c '%u %a' -- "$parent") || fail 2 'cannot inspect ancestor permissions'
+      owner=${info%% *}; mode=${info#* }
+      [[ $owner == 0 || $owner == "$source_uid" ]] || fail 2 'ancestor has an untrusted owner'
+      (( (8#$mode & 8#022) == 0 )) || fail 2 'ancestor is writable by group or others'
+      if runuser -u gha-runner -- /usr/bin/test -w "$parent"; then
+        fail 2 'ancestor is writable by the runner'
+      else
+        [[ $? == 1 ]] || fail 2 'cannot check ancestor write access'
+      fi
+      [[ $parent != / ]] || break
+      parent=$(dirname -- "$parent")
+    done
+  done
+fi
+
+git_source() {
+  if [[ -n $root ]]; then
+    env -i PATH="$PATH" HOME="$root" LANG=C GIT_TERMINAL_PROMPT=0 \
+      git -C "$source_dir" "$@"
+  else
+    # runuser supplies HOME for the source account; env -i strips caller settings.
+    env -i PATH="$PATH" LANG=C runuser -u "$source_user" -- \
+      env -i PATH="$PATH" HOME="$(getent passwd "$source_user" | cut -d: -f6)" \
+      LANG=C GIT_TERMINAL_PROMPT=0 git -C "$source_dir" "$@"
+  fi
+}
+
+git_source fetch --quiet origin "$branch" >/dev/null 2>&1 || fail 1 'fetch failed'
+git_source merge-base --is-ancestor "$commit" "origin/$branch" >/dev/null 2>&1 \
+  || fail 5 'commit is not on the configured origin branch'
+
+temp_dir=''
+atomic_temp=''
+cleanup() {
+  [[ -z $atomic_temp ]] || rm -f -- "$atomic_temp"
+  [[ -z $temp_dir ]] || rm -rf -- "$temp_dir"
+  return 0
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+temp_dir=$(mktemp -d "$root/run/rpg-host-maint.XXXXXXXX") || fail 1 'cannot create private staging directory'
+mkdir -m 0700 -- "$temp_dir/tree"
+git_source archive "$commit" -- backend/deploy/host/ backend/deploy/systemd/ \
+  backend/deploy/aws/bootstrap/host/ci-runner-gate > "$temp_dir/source.tar" 2>/dev/null \
+  || fail 1 'archive failed'
+tar --extract --file "$temp_dir/source.tar" --directory "$temp_dir/tree" \
+  --no-same-owner --no-same-permissions 2>/dev/null || fail 1 'archive extraction failed'
+# A committed symlink must never lead root back into a caller-writable tree.
+unsafe=$(find "$temp_dir/tree" ! -type f ! -type d -print -quit)
+[[ -z $unsafe ]] || fail 1 'archive contains a non-regular entry'
+deploy="$temp_dir/tree/backend/deploy"
+[[ -f $deploy/host/install-disk-hygiene.sh ]] || fail 1 'archive is missing the installer'
+for relative in aws/bootstrap/host/ci-runner-gate systemd/ci-runner-gate.service systemd/ci-runner-gate.timer; do
+  [[ -f $deploy/$relative ]] || fail 1 'archive is missing a gate file'
+done
+
+destinations=(
+  /usr/local/sbin/rpg-disk-hygiene
+  /usr/local/sbin/rpg-disk-hygiene-probe
+  /etc/systemd/system/rpg-disk-hygiene.service
+  /etc/systemd/system/rpg-disk-hygiene.timer
+  /etc/systemd/system/rpg-notify-failure@.service
+  /etc/rpg-mmo/disk-hygiene.env
+  /etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf
+  /usr/local/sbin/ci-runner-gate
+  /etc/systemd/system/ci-runner-gate.service
+  /etc/systemd/system/ci-runner-gate.timer
+)
+# Save content to classify all installed files, including the installer's files.
+mkdir -m 0700 -- "$temp_dir/before"
+for i in "${!destinations[@]}"; do
+  dst="$root${destinations[$i]}"
+  [[ ! -L $dst ]] || fail 2 'install destination is a symlink'
+  if [[ -f $dst ]]; then cp -- "$dst" "$temp_dir/before/$i"; fi
+done
+installer_args=(--no-docker-log-caps --host-maint)
+[[ -z $root ]] || installer_args+=(--root "$root")
+# The files-only mode never updates this wrapper, its config or sudoers, never
+# reads a workspace, and never activates services. Keep child output private.
+env -i PATH="$PATH" HOME=/root LANG=C bash "$deploy/host/install-disk-hygiene.sh" \
+  "${installer_args[@]}" > "$temp_dir/installer.log" 2>&1 || fail 1 'disk hygiene installation failed'
+
+atomic_install() {
+  local src=$1 destination=$2 mode=$3 dst="$root$2"
+  if [[ -f $dst ]] && cmp -s -- "$src" "$dst"; then return 0; fi
+  install -d -m 0755 -- "$(dirname -- "$dst")"
+  atomic_temp=$(mktemp "$dst.tmp.XXXXXXXX") || fail 1 'cannot stage gate file'
+  install -m "$mode" -- "$src" "$atomic_temp"
+  mv -fT -- "$atomic_temp" "$dst"
+  atomic_temp=''
+}
+atomic_install "$deploy/aws/bootstrap/host/ci-runner-gate" /usr/local/sbin/ci-runner-gate 0755
+atomic_install "$deploy/systemd/ci-runner-gate.service" /etc/systemd/system/ci-runner-gate.service 0644
+atomic_install "$deploy/systemd/ci-runner-gate.timer" /etc/systemd/system/ci-runner-gate.timer 0644
+
+changed=0
+for i in "${!destinations[@]}"; do
+  destination=${destinations[$i]}
+  [[ -f $root$destination ]] || fail 1 'installation did not produce an expected file'
+  state=installed
+  if [[ -f $temp_dir/before/$i ]] && cmp -s -- "$temp_dir/before/$i" "$root$destination"; then
+    state=unchanged
+  else
+    changed=1
+  fi
+  printf '%s: %s\n' "$destination" "$state"
+done
+if [[ $changed == 1 && -z $root ]]; then
+  systemctl daemon-reload >/dev/null 2>&1 || fail 1 'daemon reload failed'
+fi
+printf 'commit: %s\n' "$commit"
