@@ -2,6 +2,13 @@
 # Root-owned, manually installed CD entry point. Never execute a runner checkout.
 # Git runs as the configured source account; only a verified commit's archive is
 # executed in a private root-owned directory. This wrapper never updates itself.
+# The checkout, its .git and every ancestor must be safe from other writers:
+# other-write is always refused, and group-write passes only on an entry the
+# source account owns whose group is that account's user-private group (the
+# Ubuntu default umask 0002 makes a checkout 775). That group must be the
+# account's primary group, carry its name, have no members, be no other
+# account's primary group and exclude gha-runner. Root-owned entries and the
+# configuration stay strictly 0022-clean; a failed lookup refuses.
 set -euo pipefail
 set +x
 umask 077
@@ -106,13 +113,57 @@ else
   [[ $source_uid != 0 && $source_uid != "$runner_uid" ]] || fail 2 'unsafe source account'
 fi
 
+# Resolve the source account's user-private group once, only when an entry is
+# group-writable. private_gid stays empty when the group is not private; any
+# lookup failure exits 2. Lookups run through PATH, the fixed PATH in production.
+private_gid=''
+private_group_checked=0
+group_pattern='^([^:]*):[^:]*:([0-9]+):([^:]*)$'
+resolve_private_group() {
+  local gid group_line name entry_gid matches=0 passwd_db runner_gid runner_groups
+  (( private_group_checked == 0 )) || return 0
+  private_group_checked=1
+  gid=$(id -g "$source_user" 2>/dev/null) || fail 2 'cannot verify source group'
+  [[ $gid =~ ^[0-9]+$ ]] || fail 2 'cannot verify source group'
+  group_line=$(getent group "$gid" 2>/dev/null) || fail 2 'cannot verify source group'
+  [[ $group_line =~ $group_pattern ]] || fail 2 'cannot verify source group'
+  [[ ${BASH_REMATCH[1]} == "$source_user" && ${BASH_REMATCH[2]} == "$gid" \
+     && -z ${BASH_REMATCH[3]} && $gid != 0 ]] || return 0
+  passwd_db=$(getent passwd 2>/dev/null) || fail 2 'cannot verify source group'
+  while IFS=: read -r name _ _ entry_gid _; do
+    [[ $entry_gid == "$gid" ]] || continue
+    [[ $name == "$source_user" ]] || return 0
+    matches=$((matches + 1))
+  done <<< "$passwd_db"
+  (( matches == 1 )) || return 0
+  runner_gid=$(id -g gha-runner 2>/dev/null) || fail 2 'cannot verify runner groups'
+  runner_groups=$(id -G gha-runner 2>/dev/null) || fail 2 'cannot verify runner groups'
+  [[ $runner_gid =~ ^[0-9]+$ && $runner_groups =~ ^[0-9]+( [0-9]+)*$ ]] \
+    || fail 2 'cannot verify runner groups'
+  [[ $runner_gid != "$gid" && " $runner_groups " != *" $gid "* ]] || return 0
+  private_gid=$gid
+}
+
+# Succeeds when an entry's write bits are safe: never other-write, and
+# group-write only on a source-owned entry in the verified private group.
+write_bits_safe() {
+  local owner=$1 group=$2 mode=$3
+  (( (8#$mode & 8#002) == 0 )) || return 1
+  (( (8#$mode & 8#020) != 0 )) || return 0
+  [[ $owner == "$source_uid" ]] || return 1
+  resolve_private_group
+  [[ -n $private_gid && $group == "$private_gid" ]]
+}
+
+stat_pattern='^([0-9]+) ([0-9]+) ([0-7]{3,4})$'
 check_source_path() {
-  local path=$1 owner mode info status
+  local path=$1 owner group mode info status
   [[ -d $path && ! -L $path ]] || fail 2 'source directory or Git metadata is unsafe'
-  info=$(stat -c '%u %a' -- "$path") || fail 2 'cannot inspect source permissions'
-  owner=${info%% *}; mode=${info#* }
+  info=$(stat -c '%u %g %a' -- "$path") || fail 2 'cannot inspect source permissions'
+  [[ $info =~ $stat_pattern ]] || fail 2 'cannot inspect source permissions'
+  owner=${BASH_REMATCH[1]}; group=${BASH_REMATCH[2]}; mode=${BASH_REMATCH[3]}
   [[ $owner == "$source_uid" && $owner != "$runner_uid" ]] || fail 2 'source has an untrusted owner'
-  (( (8#$mode & 8#022) == 0 )) || fail 2 'source is writable by group or others'
+  write_bits_safe "$owner" "$group" "$mode" || fail 2 'source is writable by group or others'
   if [[ -z $root ]]; then
     # The access check catches POSIX ACLs in addition to the mode bits above.
     if runuser -u gha-runner -- /usr/bin/test -w "$path"; then
@@ -133,10 +184,11 @@ if [[ -z $root ]]; then
     parent=$(dirname -- "$leaf")
     while :; do
       [[ -d $parent && ! -L $parent ]] || fail 2 'unsafe ancestor directory'
-      info=$(stat -c '%u %a' -- "$parent") || fail 2 'cannot inspect ancestor permissions'
-      owner=${info%% *}; mode=${info#* }
+      info=$(stat -c '%u %g %a' -- "$parent") || fail 2 'cannot inspect ancestor permissions'
+      [[ $info =~ $stat_pattern ]] || fail 2 'cannot inspect ancestor permissions'
+      owner=${BASH_REMATCH[1]}; group=${BASH_REMATCH[2]}; mode=${BASH_REMATCH[3]}
       [[ $owner == 0 || $owner == "$source_uid" ]] || fail 2 'ancestor has an untrusted owner'
-      (( (8#$mode & 8#022) == 0 )) || fail 2 'ancestor is writable by group or others'
+      write_bits_safe "$owner" "$group" "$mode" || fail 2 'ancestor is writable by group or others'
       if runuser -u gha-runner -- /usr/bin/test -w "$parent"; then
         fail 2 'ancestor is writable by the runner'
       else

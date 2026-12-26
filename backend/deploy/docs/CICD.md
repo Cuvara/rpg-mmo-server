@@ -1044,6 +1044,23 @@ summary line) before it touches the host. A hold does **not** stop a job already
 that re-check. Set and clear commands and the checklist for measurement tasks:
 [RUNBOOK-CLOUD-VM.md §12 "Measurement deploy hold"](RUNBOOK-CLOUD-VM.md#measurement-deploy-hold).
 
+**Disk check and host maintenance.** After the hold re-check, the `deploy` job runs
+two steps before it touches the host. "Prune superseded CD images before the disk
+check" runs only when the repository variable `HOST_MAINT_ENABLED` is `true`. It calls
+`sudo -n /usr/local/sbin/rpg-host-maint prune`, which keeps in-use, rollback, tenant
+and control-plane images (`rpg-disk-hygiene --scope cd`). It exists because the
+`host-maintenance` job prunes only after a green deploy: a VM already below the
+threshold would fail the check on every run and never recover. The step never fails
+the job. Exit 0 and 4 continue (4 adds a `::notice::` that the disk check decides),
+75 (another run holds the lock) adds a `::warning::`, and any other exit adds a
+`::warning::` naming the exit code. "Check free disk space" then stays the gate: it
+requires `CD_MIN_FREE_GB` GiB (default `6`; `0` disables it) on the deploy filesystem
+and, in containers or Kubernetes mode, on the Docker filesystem, and fails the deploy
+before any service is stopped. The post-deploy `host-maintenance` job (develop only,
+`HOST_MAINT_ENABLED == 'true'`) is unchanged: it installs the host scripts from the
+deployed commit, then prunes again. Setup and variables:
+[RUNBOOK-CLOUD-VM.md](RUNBOOK-CLOUD-VM.md).
+
 **Smoke from the VM.** `post-deploy-smoke` runs **on the VM** and dials
 `GAMESERVER_PUBLIC_ADDR`, the Elastic IP. The UDP packets leave through the
 internet gateway and come back, so the security group must allow the VM's own

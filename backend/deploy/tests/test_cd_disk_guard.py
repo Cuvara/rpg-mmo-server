@@ -59,12 +59,19 @@ class WorkflowOrderTests(unittest.TestCase):
                          "steps.paths.outputs.deploy_mode == 'containers' || steps.paths.outputs.deploy_mode == 'k8s'")
         self.assertEqual(steps[stop]["if"], "steps.paths.outputs.deploy_mode != 'host'")
 
-    def test_disk_check_is_immediately_after_hold_recheck_for_all_modes(self):
+    def test_prune_then_disk_check_follow_hold_recheck_for_all_modes(self):
         names = [s.get("name") for s in jobs()["deploy"]["steps"]]
+        prune = names.index("Prune superseded CD images before the disk check")
         check = names.index("Check free disk space")
         hold = names.index("Re-check measurement hold after approval")
         self.assertEqual(hold, names.index("Assert the checkout is complete") + 1)
-        self.assertEqual(check, hold + 1)
+        self.assertEqual(prune, hold + 1)
+        self.assertEqual(check, prune + 1)
+        self.assertEqual(step("Prune superseded CD images before the disk check")["if"],
+                         "vars.HOST_MAINT_ENABLED == 'true'")
+        run = step("Prune superseded CD images before the disk check")["run"]
+        self.assertEqual(run.count("sudo"), 1)
+        self.assertIn("sudo -n /usr/local/sbin/rpg-host-maint prune || status=$?", run)
         self.assertLess(check, names.index("Isolation preflight (refuse to deploy onto another environment)"))
         self.assertLess(check, names.index("Sync bundle into the deploy directory"))
         self.assertLess(check, names.index("Stop host-mode realtime services"))
@@ -197,6 +204,31 @@ sudo() {
         result, _, calls = self.disk(RPG_DEPLOY_DIR="/missing-cd-disk-guard/child")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("df -P -B1 -- /\n", calls)
+
+    def test_precheck_prune_never_fails_and_uses_the_fixed_wrapper(self):
+        name = "Prune superseded CD images before the disk check"
+        expected_output = {
+            0: None,
+            4: "::notice::",
+            75: "::warning::",
+            1: "::warning::pre-check prune failed (exit 1); continuing to the disk check",
+            2: "::warning::pre-check prune failed (exit 2); continuing to the disk check",
+        }
+        for status, annotation in expected_output.items():
+            with self.subTest(status=status):
+                result, summary, calls = self.run_step(
+                    step(name)["run"], {"SUDO_STATUS": str(status)})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(calls, "sudo -n /usr/local/sbin/rpg-host-maint prune\n")
+                self.assertEqual(summary, "")
+                if annotation is None:
+                    self.assertEqual(result.stdout, "")
+                else:
+                    self.assertIn(annotation, result.stdout)
+                if status in (4, 75):
+                    self.assertIn("continuing to the disk check" if status == 75 else "the disk check decides",
+                                  result.stdout)
+                self.assertNotIn("/", result.stdout + result.stderr)
 
     def test_maintenance_exit_codes_and_arguments(self):
         for name, operation in (
