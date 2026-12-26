@@ -144,6 +144,38 @@ End state: all three runner units active, no paused marker, hold file absent. No
 cancelled, no process killed. The realtime containers (gateway and game servers) were up (read-only check, none
 started or stopped). No tenant project, named volume, tenant directory, backup, DB data, `.env` or age key touched.
 
+## Third window (07:59Z to 08:04Z): target met
+
+The parent drained the queue from the GitHub side at 07:58:32Z. It removed the custom label `cuvara-vm` from runners
+`cuvara-vm-1` and `cuvara-vm-2`, so they took no new jobs while running jobs finished normally; the label was re-added
+after the window. No deploy hold was set and no runner unit was stopped by hand. Access was the same, with the rule
+added 07:59:57Z, revoked 08:04:47Z and read back (0 rules for that /32). 5 of the 30 granted minutes were used.
+
+| Point | Available on `/` | Used |
+|-------|------------------|------|
+| Before (08:00Z) | 3466477568 B (3.23 GiB) | 94% |
+| After disk-hygiene apply | 10582159360 B (9.86 GiB) | 80% |
+| After (08:04:35Z) | 12682932224 B (11.81 GiB) | 76% |
+
+Steps:
+
+1. One ghrunner `Runner.Worker` was running at 08:00:11Z. It ended by itself, and from 08:03:53Z the ghrunner runners
+   were idle. No `Runner.Worker` ran at all.
+2. `rpg-disk-hygiene`, installed from `b1c4faeb`, run through `systemd-run` with `-E DISK_HYGIENE_HOLD_FILES=`:
+   - Dry run: `rootless_skipped_busy=0`, `rootless_would_prune=1`, `rootless_volumes_would_prune=1`, tenant gate clean.
+   - Apply: `rootless_pruned=1`, `rootless_volumes_pruned=1`, `rootless_volume_prune_skipped_old=0` (Docker 29.10.1),
+     `runner_entries_removed=331`, `buildx_builders=4`, `step_failures=0`, `disk_alert=ok`.
+   - The anonymous volume prune took the rootless daemon from 115 volumes to 4, all 4 in use.
+   - The step-7 runner-dir cleanup fenced the idle runners for a few seconds (`runners_fenced=2`,
+     `runner_restart_failed=0`). That is existing behaviour of the script.
+3. Rootless `docker system prune -a -f`, without `--volumes`, on the rootless daemon only: 935.4 MB reclaimed.
+4. ghrunner caches, each checked with `lsof` first while no worker ran: `~/.cache/ms-playwright` (701M),
+   `~/.npm/_cacache` (259M), NuGet `http-cache` (140M).
+
+End state: rootless daemon with 1 image (365.6 MB, in use), 4 containers, 4 volumes (1.545 GB, in use) and no build
+cache. All three runner units were active. No job was cancelled and no process was killed. No tenant project,
+named volume in use, tenant directory, backup, DB data, `.env` or age key was touched.
+
 ## Follow-ups
 
 - Durable rule, in this PR: the disk-hygiene rootless step also runs `docker volume prune -f` without `-a` on the
@@ -164,4 +196,8 @@ started or stopped). No tenant project, named volume, tenant directory, backup, 
 - Second window, with CI drained first, to reach and confirm at least 10 GB free. Set a deploy hold 30 min or more
   ahead, so ci-runner-gate pauses the runners as their jobs end. Then run the rootless prune by the operator
   sequence in `RUNBOOK-CLOUD-VM.md` and clear the hold.
-- Capacity still needs its own decision (disk growth costs money; human gate) if the prune does not reach 10 GB.
+- The 10 GB target was met in the third window. The rootless daemon and the CI caches refill with CI use, so the
+  next drained window is again needed when free space falls. A drain from the GitHub side (runner label removed and
+  re-added) worked where the deploy hold did not, under the old gate.
+- disk-hygiene step 7 briefly stops idle runner units even in a window that says "no unit stops". Mention it in
+  the window grant, or run the rootless prune with the runner-dir step off.
