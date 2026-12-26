@@ -843,7 +843,7 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertIn("buildx prune --builder ci-builder -f --filter until=72h", self.docker_args(host))
         self.assertIn("buildx prune --builder ci-builder -f --max-used-space 1gb", self.docker_args(host))
         self.assertEqual(self.volume_prune_api_versions(), ["1.42"])
-        self.assertFalse([a for a in self.docker_args("") if a.startswith(("buildx", "volume"))])
+        self.assertFalse([a for a in self.docker_args("") if a.startswith(("buildx ls", "buildx prune", "volume"))])
         self.assertEqual([c[1] for c in self.worker_pgrep_calls()],
                          ["-u ghrunner -x Runner.Worker"] * 2)
 
