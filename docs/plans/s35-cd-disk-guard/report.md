@@ -1,4 +1,4 @@
-PENDING: round 2 PR not opened yet
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/679, CI green (15 of 15 checks pass on 19d349ab)
 
 # Run report - s35-cd-disk-guard / server (integration, round 1 then round 2)
 
@@ -116,7 +116,7 @@ PR scope: base develop already contains task cd-disk-guard (PR #677). This PR ca
 | plan | actionlint clean | PASS | `actionlint .github/workflows/cd.yml` exit 0, no output |
 | plan | host-maint, disk-hygiene and cd deploy suites green | PASS | Linux (WSL Ubuntu, HEAD archive): `test_host_maint` Ran 23 OK; `test_disk_hygiene` Ran 214 OK; `test_disk_hygiene_install` Ran 47 OK; `test_cd_disk_guard` Ran 14 OK; `test_cd_deploy` Ran 60 OK; `test_build_offline` Ran 43 OK (skipped=12) |
 | plan | full `backend/deploy/tests` discover | PASS | Ran 838 tests, OK (skipped=25), four identical runs |
-| external | CI green | see CI below | |
+| external | CI green | PASS | PR #679: 15 of 15 checks pass (see CI) |
 
 ## Regressions
 - Full `backend/deploy/tests` discover on Linux: 838 tests, 0 failures, 25 skipped.
@@ -145,10 +145,17 @@ Fixed: none
 The wrapper `/usr/local/sbin/rpg-host-maint` does not update itself. After merge, the parent must re-run `backend/deploy/host/install-disk-hygiene.sh` on the VM (human gated) so the fixed wrapper replaces the installed one; until then the CD `Host disk maintenance` install step keeps failing with `source is writable by group or others`. Merging deploys to the test VM; the owner merges in a granted window.
 
 ## Gate
-Command: `factory-pipeline.py gate <plan>`   Result: see below
+Command: `factory-pipeline.py gate <plan>`   Result: READY (Gate: READY_FOR_PR, exit 0), run after the report commit 19d349ab
+- Blockers: none (first gate run flagged the committed round 1 report for machine-specific drive-path text; fixed by this report; NOTE ci-run HUMAN_REQUIRED, covered by the PR CI below)
+- Commands the gate printed: `git push -u origin fix/deploy/s35-cd-disk-guard`; `gh pr create --base <sha> ...` (run with `--base develop`, the branch name GitHub accepts); `gh pr checks <pr> --watch`
 
 ## PR
-See the first line of this file and the PR description.
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/679
+- Title: fix(deploy): accept user-private group-writable source in rpg-host-maint and prune before CD disk check
+- Base: develop   Head: fix/deploy/s35-cd-disk-guard
+- Not merged: the owner merges in a granted window.
+
+
 
 ## Cost
 - Sessions: 1 task lead (host-maint-source-fix), 2 subtask implementers (cd-precheck-prune, private-group-source), 1 integrator (this session)
