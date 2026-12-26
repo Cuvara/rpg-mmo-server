@@ -1,4 +1,4 @@
-BLOCKED: round 3 gate NOT_READY; integration checkout has the inherited uncommitted report edit.
+QA PASS: round 3 gate READY_FOR_PR; PR delivery and current-head CI pending.
 
 # Run report - s35-cd-disk-guard / server (integration, round 1 then round 2)
 
@@ -168,7 +168,7 @@ VERDICT (round 2 QA): PASS
 
 # Round 3 - rootless-prune
 
-BLOCKED: resume gate NOT_READY because this integration checkout has an uncommitted report edit. The previous cross-model review blocker is cleared.
+QA PASS: resume gate READY_FOR_PR at c626dbf8. The run lead committed the inherited report draft, and the cross-model review blocker is cleared. Current-head CI is pending PR creation.
 
 PR scope: develop already contains rounds 1 and 2. Round 3 carries 7c8f1eb0, 16952fe6, 98124b43 and merge 7fd749a4, plus any future run-report commit.
 
@@ -234,11 +234,13 @@ VERDICT: PASS
 
 ## Gate
 
-Command: factory-pipeline.py gate <plan>. Resume result: NOT_READY, exit 1.
+Command: factory-pipeline.py gate <plan>. Resume result: READY_FOR_PR at c626dbf8, exit 0.
 
-- BLOCKER server: integration tree has uncommitted changes (the inherited docs/plans/s35-cd-disk-guard/report.md edit).
+- Blockers: none. Run lead committed the inherited report draft at c626dbf8.
 - Previous rootless-prune cross-model blocker: cleared by recorded Claude review PASS.
-- Resume fast checks at 7fd749a4: python-compile PASS (exit 0); canonical-checkout-guard PASS. Evidence: server-20261226T195815-26756-efe77a25.json. External ci-run remains HUMAN_REQUIRED.
+- Resume fast checks at c626dbf8: python-compile PASS (exit 0); canonical-checkout-guard PASS. Evidence: server-20261226T200020-7328-24719d1c.json. External ci-run remains HUMAN_REQUIRED until PR CI completes.
+- Gate confirms QA at 7fd749a4 covers c626dbf8 because only run lead files changed.
+- Delivery commands: git push -u origin fix/deploy/s35-cd-disk-guard; gh pr create --base develop --head fix/deploy/s35-cd-disk-guard --body-file docs/plans/s35-cd-disk-guard/report.md; gh pr checks <pr> --watch. The task explicitly selects develop instead of the gate's pinned base SHA.
 - Resume verified HEAD equals the specified candidate; deploy suites were not rerun, as instructed by the run lead. The recorded integration QA covers 843 tests: 830 passed, 13 skipped, 0 failures/errors.
 - NOTE server: ci-run HUMAN_REQUIRED.
 - NOTE host-maint-source-fix: SAME_MODEL (fallback: codex unavailable).
@@ -247,11 +249,14 @@ Command: factory-pipeline.py gate <plan>. Resume result: NOT_READY, exit 1.
 
 ## PR
 
-Not opened for round 3: the integration gate blocked delivery. No push, report commit, merge, tag or branch switch was performed. Prior PR links above describe rounds 1 and 2 only.
+- URL: pending creation after this report commit and topic push.
+- Title: fix(deploy): prune idle rootless runner images during CD maintenance
+- Base: develop. Head: fix/deploy/s35-cd-disk-guard.
+- Owner retains merge control; no merge is authorized.
 
 ## CI
 
-Current-candidate CI was not run because gate failure requires stopping before push/PR. Historical CI above does not validate round 3. No report commit or push was performed on resume; the coordinator must resolve the report-commit/gate ordering before delivery can continue.
+Current-head CI pending PR creation. Run gh pr checks <pr> --watch until settled and record every result here. Historical CI above does not validate round 3.
 
 ## Cost
 
@@ -259,4 +264,4 @@ Current-candidate CI was not run because gate failure requires stopping before p
 - Models: Codex integration and original verification; claude-sonnet-5-5 cross-model review PASS.
 - Tokens: not recorded.
 
-VERDICT: BLOCKED
+VERDICT: QA PASS; delivery pending
