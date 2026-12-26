@@ -200,4 +200,5 @@ named volume in use, tenant directory, backup, DB data, `.env` or age key was to
   next drained window is again needed when free space falls. A drain from the GitHub side (runner label removed and
   re-added) worked where the deploy hold did not, under the old gate.
 - disk-hygiene step 7 briefly stops idle runner units even in a window that says "no unit stops". Mention it in
-  the window grant, or run the rootless prune with the runner-dir step off.
+  the window grant, or run the rootless prune with the runner-dir step off. The parent run accepted the window-3 case after the
+  fact: it is script behaviour, the units restarted (`runner_restart_failed=0`) and no job was affected.
