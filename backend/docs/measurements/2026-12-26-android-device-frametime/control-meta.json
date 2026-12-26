@@ -1,0 +1,12 @@
+{
+  "arm": "control",
+  "start_utc": "2026-12-26T17:19:25.509+00:00",
+  "cadence_seconds": 30,
+  "samples_requested": 6,
+  "layer": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0(BLAST)#0",
+  "frames_source": "SurfaceFlinger actual-present timestamps (second column)",
+  "note": "Ring-buffer point samples; no cross-sample interval is calculated.",
+  "end_utc": "2026-12-26T17:22:26.594+00:00",
+  "elapsed_seconds": 180.9150879000008,
+  "samples_completed": 6
+}

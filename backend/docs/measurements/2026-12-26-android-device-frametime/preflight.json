@@ -1,0 +1,128 @@
+{
+  "utc": "2026-12-26T17:13:17.240+00:00",
+  "build": {
+    "attempt": 2,
+    "conclusion": "success",
+    "createdAt": "2026-12-26T15:33:24Z",
+    "headBranch": "develop",
+    "headSha": "2a7932826b103febab3d854a16f32552dd806316",
+    "status": "completed",
+    "updatedAt": "2026-12-26T16:41:11Z",
+    "url": "https://github.com/Cuvara/IndieRPGMMOAdventure/actions/runs/51968822133"
+  },
+  "apk_sha256": "2018e4759643e495b210a21e999952fd0fb10afcce25b761e0a8adb8a1958a70",
+  "badging": [
+    "package: name='com.cuvara.indierpgmmo' versionCode='16' versionName='0.5.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+    "sdkVersion:'26'",
+    "targetSdkVersion:'36'",
+    "application-label:'IndieRPGMMOAdventure'",
+    "native-code: 'arm64-v8a' 'armeabi-v7a'"
+  ],
+  "libraries": {
+    "armeabi-v7a": [
+      "lib/armeabi-v7a/lib_burst_generated.so",
+      "lib/armeabi-v7a/libc++_shared.so",
+      "lib/armeabi-v7a/libgame.so",
+      "lib/armeabi-v7a/libil2cpp.so",
+      "lib/armeabi-v7a/libmain.so",
+      "lib/armeabi-v7a/libunity.so"
+    ],
+    "arm64-v8a": [
+      "lib/arm64-v8a/lib_burst_generated.so",
+      "lib/arm64-v8a/libc++_shared.so",
+      "lib/arm64-v8a/libgame.so",
+      "lib/arm64-v8a/libil2cpp.so",
+      "lib/arm64-v8a/libmain.so",
+      "lib/arm64-v8a/libunity.so"
+    ]
+  },
+  "client_sha": "2a7932826b103febab3d854a16f32552dd806316",
+  "netcode_pin": "https://github.com/Cuvara/Netcode.git#v0.57.1",
+  "netcode_lock": {
+    "version": "https://github.com/Cuvara/Netcode.git#v0.57.1",
+    "depth": 0,
+    "source": "git",
+    "dependencies": {
+      "com.cysharp.unitask": "2.5.11",
+      "org.nuget.system.runtime.compilerservices.unsafe": "6.0.0",
+      "com.unity.modules.unitywebrequest": "1.0.0",
+      "com.unity.modules.physics": "1.0.0"
+    },
+    "hash": "54a076d2e2c365add895b7e0be7286235eedb542"
+  },
+  "protocol_path": "Runtime/Protocol/WireProtocolVersion.cs",
+  "client_protocol": 3,
+  "server_sha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+  "server_min_protocol": 2,
+  "server_max_protocol": 3,
+  "deployed_cd": {
+    "conclusion": "success",
+    "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+    "status": "completed",
+    "updatedAt": "2026-12-26T15:15:54Z"
+  },
+  "recent_cd": [
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-26T15:00:59Z",
+      "databaseId": 51964962519,
+      "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-26T13:15:52Z",
+      "databaseId": 51953023671,
+      "headSha": "0ed2d128f74e67137865c02e0edbcefeb3ec4191",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-26T12:06:21Z",
+      "databaseId": 51945282382,
+      "headSha": "0954685b14bcd99c0265abd9f551103284e68a6b",
+      "status": "completed"
+    },
+    {
+      "conclusion": "failure",
+      "createdAt": "2026-12-26T10:25:31Z",
+      "databaseId": 51934422101,
+      "headSha": "8971dbc930a612605b8a729f679035749531e032",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-26T08:45:31Z",
+      "databaseId": 51923663362,
+      "headSha": "4d8278e9422c02a13d62183c01ab63d76910ba4d",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-26T07:12:33Z",
+      "databaseId": 51913884276,
+      "headSha": "b1c4faeb8b509b8971e6093f1f872c07a888d8c8",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-25T20:39:38Z",
+      "databaseId": 51844901983,
+      "headSha": "3e03559bdd320774d613551cfbf205a2a012066a",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-25T19:53:10Z",
+      "databaseId": 51839420240,
+      "headSha": "f56cf0f841b1c47d30654f88b722e2953f0efeff",
+      "status": "completed"
+    }
+  ],
+  "host_ram_kib": {
+    "FreePhysicalMemory": 7006948,
+    "TotalVisibleMemorySize": 33328124
+  },
+  "device_touched": false,
+  "local_unity_player_started": false
+}
