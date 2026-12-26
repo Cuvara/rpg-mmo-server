@@ -26,6 +26,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (timer)" and `host/disk-hygiene.env.example`. Installing or applying on the VM stays a human-gated step.
 
 ### Added
+- Disk hygiene rootless anonymous-volume prune and drained-CI window (s34 vm-disk-capacity). `rpg-disk-hygiene
+  --apply` now also runs `docker volume prune -f` WITHOUT `-a`/`--all` on each idle rootless runner daemon, between the
+  image and the build cache prune: unused anonymous volumes only, named volumes such as buildx builder state stay. It
+  runs only when `docker version` of that rootless daemon reports a server major version >= 23 (an older or unreadable
+  version skips it and counts `rootless_volume_prune_skipped_old`) and sets `DOCKER_API_VERSION=1.42` in that one call's
+  env, overriding any inherited value, because below API 1.42 the daemon adds `all=true` and would prune named volumes
+  too (an older server rejects the request: a failed step, nothing pruned). Never on the system daemon, never in a dry
+  run, a failure counts as a failed step. New summary keys `rootless_volumes_pruned` (`rootless_volumes_would_prune` in
+  dry run) and `rootless_volume_prune_skipped_old`, appended at the end of the line. The rootless step is unchanged
+  otherwise: it still runs only while no `Runner.Worker` process exists. A low-disk fence-and-prune that would stop the
+  runner listeners to get that window was considered and dropped, because a runner listener cannot refuse jobs locally
+  and stopping its unit cancels a job it just accepted (the same race exists in `ci-runner-gate`); a label-based
+  acceptance block through the GitHub API is a follow-up. Tests: `tests/test_disk_hygiene.py` (no `-a`, never the
+  system daemon, API pin with an inherited `1.41`, rejected pinned request, Docker 23 gate, unreadable version, dry run,
+  failing prune, image prune `-a` with 24h, empty `DISK_HYGIENE_HOLD_FILES` disables the hold check). Docs:
+  `RUNBOOK-CLOUD-VM.md` "Rootless runner daemons" with the drained-CI window sequence (deploy hold 30+ min ahead, no
+  `Runner.Worker`, dry run and apply through `systemd-run` with `-E DISK_HYGIENE_HOLD_FILES=`, clear the hold, confirm
+  the gate restarted the runners), `host/disk-hygiene.env.example`.
 - Drill record `docs/drills/2026-12-25-disk-hygiene-apply.md`: the s31 disk hygiene follow-up installed and run once with
   `--apply` on the cloud test VM after a dry run and a keep-set gate (2 CD images removed, step failures 0, about
   103 MiB freed, disk still at 90%), plus the capacity and CI flake follow-ups.
