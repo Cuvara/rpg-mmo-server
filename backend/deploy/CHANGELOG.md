@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- VM disk steady state (s37). `rpg-disk-hygiene` no longer skips a rootless runner daemon while its user owns a
+  `Runner.Worker` (it was busy almost always, so `rootless_skipped_busy=1` and rootless images were never reclaimed).
+  While busy it still runs `image prune -a --filter until=<DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS>h` (default lowered
+  from 24 to 2; Docker never removes an image any container uses) and the rootless build cache prune by the new
+  `DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS` (default 2) plus the size cap. The anonymous-volume prune stays
+  idle-only. Rootless `buildx_buildkit_*` containers of image `moby/buildkit` older than the new
+  `DISK_HYGIENE_BUILDX_STALE_DAYS` (default 2, `0` disables) are removed with their exact `<name>_state` volume
+  (leaked `setup-buildx-action` builders; no job runs that long). New summary keys `rootless_busy_pruned` and
+  `buildx_stale_removed` (dry run: `*_would_*`); `rootless_skipped_busy` now counts only skipped volume prunes.
+  The CD prune before the `CD_MIN_FREE_GB` gate is pinned by a test, and CICD.md documents the per-deploy
+  rebuild budget (about 6 GB) and the reduction options considered, with no measured reduction yet.
 - CD now builds the realtime images before stopping services, preventing a runner disk-full build failure from
   taking down the running stack (fix for run 51913884276). A pre-deploy free-space check uses
   `vars.CD_MIN_FREE_GB` (default `6`) and stops the run when available space is below the configured minimum.

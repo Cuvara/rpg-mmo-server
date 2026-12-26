@@ -4,7 +4,7 @@
 # repositories, oversized container json logs, stale runner workspaces and oversized journals.
 # Runs as root from systemd, or after CD with --scope cd.
 # --scope cd runs only hold/lock/keep checks, CD images, dangling images, system build cache
-# plus idle rootless runner daemons and the disk alert/summary; it never touches runner units,
+# plus rootless runner daemons and the disk alert/summary; it never touches runner units,
 # logs or journals.
 #
 # Dry run by default; --apply performs the deletions. Safety rules, all enforced here:
@@ -26,7 +26,9 @@
 #     is never removed, and the next older candidate ID of the same repository (by CreatedAt)
 #     is kept too, because a CD rollback re-runs the previous SHA (images_kept_rollback);
 #   - buildx docker-container builders are pruned (their cache is not reached by the system
-#     build cache prune), never removed: no buildx rm, no builder or builder volume deletion;
+#     build cache prune). System builders are never removed. Only rootless moby/buildkit
+#     containers named buildx_buildkit_* older than BUILDX_STALE_DAYS (default 2, 0 = off)
+#     are removed with their exact <container>_state volume; age wins over runner activity;
 #   - an oversized container json log is truncated in place (dockerd appends with O_APPEND)
 #     only when its driver is json-file and it is a regular file, not a symlink, at exactly
 #     <DOCKER_ROOT>/containers/<id>/<id>-json.log; rotated files and other paths are untouched;
@@ -34,9 +36,10 @@
 #     all-images prune with one documented exception: the rootless runner daemons (DISK_HYGIENE_ROOTLESS_USERS) get
 #     `image prune -a --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (0 = dangling only, as before),
 #     never on the system daemon. That daemon holds CI build images only; docker itself never
-#     prunes an image a container uses. Each rootless daemon is skipped while its owner's
-#     Runner.Worker runs or pgrep fails (fail closed, counted as rootless_skipped_busy), with
-#     the per-user check repeated right before that daemon's prune. Other users do not block it.
+#     prunes an image a container uses. Image and build-cache pruning run even while busy;
+#     active BuildKit records stay. Both rootless age defaults are 2 hours. Only anonymous
+#     volume pruning is skipped when Runner.Worker runs or pgrep fails (fail closed,
+#     rootless_skipped_busy), with the per-user check repeated before volume pruning.
 #     Each idle rootless daemon also gets `docker volume prune -f` (no -a/--all: unused anonymous
 #     volumes only, named volumes stay) when `docker version` of that daemon reports a server
 #     major version >= 23; an older or unreadable version skips it
@@ -70,7 +73,7 @@ Usage: rpg-disk-hygiene [--apply | --dry-run] [--scope all|cd] [--help]
 
 Dry run is the default: the script reads state and prints what it would remove.
 --scope all is the default. --scope cd runs only hold/lock/keep checks, CD images, dangling
-images, system build cache (age and size cap), idle rootless daemons, then the disk alert and
+images, system build cache (age and size cap), rootless daemons, then the disk alert and
 summary. It skips other repositories, system buildx builders, container logs, runner dirs and journald,
 and never stops or starts a systemd unit.
 DISK_HYGIENE_SUPERSEDED=1 (default) removes CD images older than the newest image of the same
@@ -80,12 +83,14 @@ control-plane and non-CD-tag keeps still apply. Set it to 0 for age/keep-count r
 the image a container uses or its rollback image), old unused images of every other repository
 (DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS, default 1, 0 = off; newest DISK_HYGIENE_UNUSED_IMAGE_KEEP
 kept per repository, never an image any container uses nor its rollback image), the build cache
-of the system daemon, the buildx docker-container builders and the rootless daemons (only while
-no Runner.Worker process runs as that daemon's owner; pgrep errors skip that daemon:
+of the system daemon, the buildx docker-container builders and the rootless daemons (even busy:
 unused images older than DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS,
-default 24, 0 = dangling images only, then `volume prune -f` (Docker 23+ only; no -a: unused
-anonymous volumes only, named volumes stay), then the build cache with its size cap; never a
-volume on the system daemon),
+default 2, 0 = dangling images only, then build cache older than
+DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS (default 2) and its size cap. Only idle users get
+`volume prune -f` (Docker 23+ only; API 1.42, no -a: unused anonymous volumes only).
+Rootless moby/buildkit containers named buildx_buildkit_* older than
+DISK_HYGIENE_BUILDX_STALE_DAYS (default 2, 0 = off) and their exact state volumes are removed;
+never a volume on the system daemon),
 truncates container json logs over
 DISK_HYGIENE_CONTAINER_LOG_MAX, cleans idle runner _work and _diag and vacuums the journal.
 Both modes estimate the bytes freed; a dry run prints one "would free about" line with the total.
@@ -150,7 +155,9 @@ TEXTFILE=${DISK_HYGIENE_TEXTFILE:-}
 ROOTLESS_USERS=${DISK_HYGIENE_ROOTLESS_USERS-ghrunner}
 # Age in hours of an unused image the rootless runner daemons prune (`image prune -a`); 0 keeps
 # the dangling-only prune with IMAGE_AGE_DAYS.
-ROOTLESS_IMAGE_AGE_HOURS=${DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS:-24}
+ROOTLESS_IMAGE_AGE_HOURS=${DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS:-2}
+ROOTLESS_BUILD_CACHE_AGE_HOURS=${DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS:-2}
+BUILDX_STALE_DAYS=${DISK_HYGIENE_BUILDX_STALE_DAYS:-2}
 RUNNER_DIRS=${DISK_HYGIENE_RUNNER_DIRS-/home/gha-runner/actions-runner /home/ghrunner/actions-runner-1 /home/ghrunner/actions-runner-2}
 WORKSPACE_AGE_DAYS=${DISK_HYGIENE_WORKSPACE_AGE_DAYS:-7}
 DIAG_AGE_DAYS=${DISK_HYGIENE_DIAG_AGE_DAYS:-2}
@@ -183,6 +190,8 @@ need_match DISK_HYGIENE_UNUSED_IMAGE_AGE_DAYS "$UNUSED_IMAGE_AGE_DAYS" '^[0-9]+$
 need_match DISK_HYGIENE_UNUSED_IMAGE_KEEP "$UNUSED_IMAGE_KEEP" '^[0-9]+$'
 need_match DISK_HYGIENE_UNUSED_IMAGE_EXCLUDE_REPOS "$UNUSED_IMAGE_EXCLUDE_REPOS" '^[A-Za-z0-9._/:@ -]*$'
 need_match DISK_HYGIENE_ROOTLESS_IMAGE_AGE_HOURS "$ROOTLESS_IMAGE_AGE_HOURS" '^[0-9]+$'
+need_match DISK_HYGIENE_ROOTLESS_BUILD_CACHE_AGE_HOURS "$ROOTLESS_BUILD_CACHE_AGE_HOURS" '^[0-9]+$'
+need_match DISK_HYGIENE_BUILDX_STALE_DAYS "$BUILDX_STALE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_WORKSPACE_AGE_DAYS "$WORKSPACE_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_DIAG_AGE_DAYS "$DIAG_AGE_DAYS" '^[0-9]+$'
 need_match DISK_HYGIENE_JOURNAL_MAX "$JOURNAL_MAX" '^[0-9]+[KMGT]?$'
@@ -235,6 +244,8 @@ read -r -a unused_excl_arr <<<"$UNUSED_IMAGE_EXCLUDE_REPOS"
 UNUSED_AGE_DAYS=$((10#$UNUSED_IMAGE_AGE_DAYS))
 UNUSED_KEEP=$((10#$UNUSED_IMAGE_KEEP))
 ROOTLESS_AGE_HOURS=$((10#$ROOTLESS_IMAGE_AGE_HOURS))
+ROOTLESS_CACHE_HOURS=$((10#$ROOTLESS_BUILD_CACHE_AGE_HOURS))
+BUILDX_STALE_AGE_DAYS=$((10#$BUILDX_STALE_DAYS))
 read -r -a user_arr <<<"$ROOTLESS_USERS"
 read -r -a runner_arr <<<"$RUNNER_DIRS"
 
@@ -297,6 +308,8 @@ use_after_pct=''
 unused_images_kept_rollback=0
 rootless_skipped_busy=0
 rootless_pruned=0
+rootless_busy_pruned=0
+buildx_stale_removed=0
 # Rootless daemons that got (dry run: would get) the anonymous volume prune, and those whose
 # volume prune was skipped because the daemon is older than Docker 23 or its version is unreadable.
 rootless_volumes_pruned=0
@@ -408,10 +421,12 @@ compute_alert() { # avail_bytes use_pct
 print_summary() {
   local removed_key=images_removed entries_key=runner_entries_removed truncated_key=container_logs_truncated
   local unused_key=unused_images_removed dangling_key=dangling_removed rootless_key=rootless_pruned
-  local volumes_key=rootless_volumes_pruned
+  local volumes_key=rootless_volumes_pruned busy_key=rootless_busy_pruned stale_key=buildx_stale_removed
   if ! is_apply; then
     rootless_key=rootless_would_prune
     volumes_key=rootless_volumes_would_prune
+    busy_key=rootless_busy_would_prune
+    stale_key=buildx_stale_would_remove
     removed_key=images_would_remove
     unused_key=unused_images_would_remove
     dangling_key=dangling_would_remove
@@ -453,6 +468,7 @@ print_summary() {
     "$unused_images_kept_rollback" "$rootless_skipped_busy" "$rootless_key" "$rootless_pruned"
   printf ' %s=%s rootless_volume_prune_skipped_old=%s' \
     "$volumes_key" "$rootless_volumes_pruned" "$rootless_volume_prune_skipped_old"
+  printf ' %s=%s %s=%s' "$busy_key" "$rootless_busy_pruned" "$stale_key" "$buildx_stale_removed"
   printf ' scope=%s images_superseded_removed=%s\n' "$SCOPE" "$images_superseded_removed"
 }
 
@@ -1345,16 +1361,15 @@ fi # scope all: system buildx builders and container logs
 
 # --- 6. rootless runner daemons: unused images, build cache and buildx builders ------------
 # These daemons belong to the CI runners (DISK_HYGIENE_ROOTLESS_USERS) and hold build images
-# only. Both scopes run this step. A Runner.Worker owned by a daemon's user, or pgrep failing
-# (rc other than 0 or 1), skips that daemon (fail closed, rootless_skipped_busy counts the
-# daemons skipped); the per-user check is repeated right before each daemon's prune. For an idle
+# only. Both scopes run this step. Image and cache pruning are busy-safe; only anonymous-volume
+# pruning is skipped for Runner.Worker or pgrep failure (rootless_skipped_busy). Every
 # daemon --apply runs `image prune -a -f --filter until=<ROOTLESS_IMAGE_AGE_HOURS>h` (docker
 # never prunes an image a container uses; ROOTLESS_IMAGE_AGE_HOURS=0 keeps the dangling-only
 # prune with IMAGE_AGE_DAYS), then the build cache by age and by size cap, then the buildx
-# builders. Between the image and the cache prune each rootless daemon gets `docker volume prune
+# builders. After the image and cache prune each idle rootless daemon gets `docker volume prune
 # -f` WITHOUT -a/--all (Docker 23+ removes only unused anonymous volumes; named volumes such as
 # buildx builder state stay); never on the system daemon, never a system prune. A failure counts as
-# a failed step. A dry run changes nothing and counts the idle daemons an apply run would prune
+# a failed step. A dry run changes nothing and counts the daemons an apply run would prune
 # (rootless_would_prune, rootless_volumes_would_prune).
 # buildx keeps builder state under $HOME/.docker/buildx and `runuser -u` does not reset HOME, so
 # the rootless user's home (from getent passwd; absolute and existing, else empty) is passed in
@@ -1421,8 +1436,46 @@ user_home() { # prints the home directory of user $1 when it is an absolute exis
   return 0
 }
 
+# Only rootless CI builders are eligible. Age wins even for a running builder owned by a busy
+# user: a CI job cannot run for the stale interval (default two days). Young running builders
+# are always kept, including when pgrep cannot establish idleness. No system-daemon calls here.
+rootless_stale_builders() { # user uid
+  ((BUILDX_STALE_AGE_DAYS > 0)) || return 0
+  local rows name image stamp epoch now
+  now=$(date +%s)
+  if ! rows=$(rootless_docker "$1" "$2" ps -a --filter 'name=^buildx_buildkit_' --format '{{.Names}} {{.Image}}' 2>/dev/null); then
+    is_apply && fail_step
+    return 0
+  fi
+  while read -r name image; do
+    [[ $name =~ ^buildx_buildkit_[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || continue
+    # Match the repository reference, not an arbitrary image with a similar name.
+    [[ $image =~ ^(docker.io/|index.docker.io/)?moby/buildkit(:[^[:space:]]+|@sha256:[a-f0-9]{64})?$ ]] || continue
+    stamp=$(rootless_docker "$1" "$2" inspect --format '{{.Created}}' "$name" 2>/dev/null) || { is_apply && fail_step; continue; }
+    [[ -n $stamp ]] || continue
+    epoch=$(date -d "$stamp" +%s 2>/dev/null) || continue
+    [[ $epoch =~ ^[0-9]+$ ]] || continue
+    ((now - epoch > BUILDX_STALE_AGE_DAYS * 86400)) || continue
+    if ! is_apply; then
+      buildx_stale_removed=$((buildx_stale_removed + 1))
+      continue
+    fi
+    # Remove only this exact builder and its exact state volume. Docker refuses a volume
+    # removal if another container uses it; a failed container removal never removes state.
+    if rootless_docker "$1" "$2" rm -f "$name" >/dev/null 2>&1; then
+      buildx_stale_removed=$((buildx_stale_removed + 1))
+      if rootless_docker "$1" "$2" volume inspect "${name}_state" >/dev/null 2>&1; then
+        rootless_docker "$1" "$2" volume rm "${name}_state" >/dev/null 2>&1 || fail_step
+      fi
+    else
+      fail_step
+    fi
+  done <<<"$rows"
+  return 0
+}
+
 rootless_step() {
-  local user uid i
+  local user uid i busy
   local -a users=() uids=()
   for user in ${user_arr[@]+"${user_arr[@]}"}; do
     uid=$(id -u "$user" 2>/dev/null) || continue
@@ -1435,41 +1488,43 @@ rootless_step() {
   for ((i = 0; i < ${#users[@]}; i++)); do
     user=${users[i]}
     uid=${uids[i]}
-    if rootless_user_busy "$user"; then
-      rootless_skipped_busy=$((rootless_skipped_busy + 1))
-      continue
-    fi
-    if ! is_apply; then
-      rootless_pruned=$((rootless_pruned + 1))
-      rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
-      continue
-    fi
-    # Re-check right before this daemon's prune: a job may have started meanwhile.
-    if rootless_user_busy "$user"; then
-      rootless_skipped_busy=$((rootless_skipped_busy + 1))
-      continue
-    fi
-    rootless_pruned=$((rootless_pruned + 1))
+    busy=0
+    rootless_user_busy "$user" && busy=1
     ROOTLESS_HOME=$(user_home "$user")
-    # Images first, then unused anonymous volumes, then the build cache.
+    rootless_pruned=$((rootless_pruned + 1))
+    ((busy == 0)) || rootless_busy_pruned=$((rootless_busy_pruned + 1))
+    if ! is_apply; then
+      rootless_stale_builders "$user" "$uid"
+      if ((busy)); then
+        rootless_skipped_busy=$((rootless_skipped_busy + 1))
+      else
+        rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
+      fi
+      continue
+    fi
+    # Busy-safe: Docker keeps images used by any container and BuildKit keeps active records.
     if ((ROOTLESS_AGE_HOURS > 0)); then
       rootless_docker "$user" "$uid" image prune -a -f --filter "until=${ROOTLESS_AGE_HOURS}h" >/dev/null 2>&1 || fail_step
     else
       rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
     fi
-    # No -a/--all: Docker 23+ removes only unused anonymous volumes, named volumes stay. Before 23
-    # `volume prune -f` removes every unused volume, so an older or unreadable daemon is skipped.
-    if rootless_volume_prune_safe "$user" "$uid"; then
+    rootless_docker "$user" "$uid" builder prune -f --filter "until=${ROOTLESS_CACHE_HOURS}h" >/dev/null 2>&1 || fail_step
+    rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
+    # Idle-only: re-check immediately before the version check and anonymous-volume prune.
+    # pgrep failure remains fail closed for this part; no -a/--all and API 1.42 stays pinned.
+    if rootless_user_busy "$user"; then
+      rootless_skipped_busy=$((rootless_skipped_busy + 1))
+    elif rootless_volume_prune_safe "$user" "$uid"; then
       rootless_volumes_pruned=$((rootless_volumes_pruned + 1))
       rootless_volume_prune "$user" "$uid" || fail_step
     else
       rootless_volume_prune_skipped_old=$((rootless_volume_prune_skipped_old + 1))
     fi
-    rootless_docker "$user" "$uid" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
-    rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
     if [[ -n $ROOTLESS_HOME ]]; then
       buildx_step rootless_docker "$user" "$uid"
     fi
+    # Last: a later buildx cache command must not restart a builder just removed as stale.
+    rootless_stale_builders "$user" "$uid"
   done
   return 0
 }
