@@ -1,0 +1,9 @@
+{
+  "run_id": "aft-20261226-51968822133",
+  "go_message_id": "msg_ce1e4eef33c5",
+  "start_utc": "2026-12-26T17:15:00Z",
+  "hard_stop_utc": "2026-12-26T17:45:00Z",
+  "authority": "Task lead relayed run lead GO; deploy and merge freeze confirmed",
+  "scope": "Phone app; read-only public HTTPS GET /status with documented SNI; zero owner clicks",
+  "no_device_or_vm_read_before_go": true
+}

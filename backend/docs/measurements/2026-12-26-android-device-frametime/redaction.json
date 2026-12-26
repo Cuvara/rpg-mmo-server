@@ -1,0 +1,46 @@
+{
+  "text_files_changed": [],
+  "package_fields_reduced": [],
+  "package_fields_minimized": [
+    "device-end.json",
+    "device-start.json"
+  ],
+  "evidence_text_files_scanned": 34,
+  "document_files_scanned": 2,
+  "total_text_files_scanned": 36,
+  "matches_before": {
+    "addresses": 0,
+    "deployment_hosts": 0,
+    "uuid_identities": 0,
+    "jwt_tokens": 0,
+    "pem_blocks": 0,
+    "local_user_paths": 0,
+    "third_party_app_ids": 0,
+    "adb_serial": 0,
+    "local_username": 0
+  },
+  "matches_after": {
+    "addresses": 0,
+    "deployment_hosts": 0,
+    "uuid_identities": 0,
+    "jwt_tokens": 0,
+    "pem_blocks": 0,
+    "local_user_paths": 0,
+    "third_party_app_ids": 0,
+    "adb_serial": 0,
+    "local_username": 0
+  },
+  "third_party_app_id_replacement": "<other-app>",
+  "package_scan_scope": "Reverse-domain application identifiers; measured app and Android/Samsung/Google system prefixes allowed; explicit build dependency identifiers and Unity activity class are not installed-app evidence",
+  "screenshot_masks": {
+    "screen-picker-ready.png": [
+      [
+        300,
+        754,
+        400,
+        780
+      ]
+    ]
+  },
+  "mask_reason": "Character display identity; gameplay view and timing evidence retained"
+}
