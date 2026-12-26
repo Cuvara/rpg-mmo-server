@@ -1,0 +1,39 @@
+{
+  "utc": "2026-12-26T23:54:20.287+00:00",
+  "scanned_text_files": 24,
+  "counts": {
+    "raw_ipv4": 0,
+    "endpoint_host": 0,
+    "user_character_uuid": 0,
+    "private_key_marker": 0,
+    "third_party_package_id": 5
+  },
+  "targeted_values": {
+    "FRAMETIME_ADB_SERIAL": 0,
+    "USERNAME": 0,
+    "UI_CHECK_CHARACTER": 0
+  },
+  "finding_files": {
+    "raw_ipv4": {},
+    "endpoint_host": {},
+    "user_character_uuid": {},
+    "private_key_marker": {},
+    "third_party_package_id": {
+      "device.py": 2,
+      "operations.jsonl": 2,
+      "preflight.py": 1
+    }
+  },
+  "third_party_review": {
+    "engine_activity_namespace_matches": 4,
+    "redaction_rule_optional_class_matches": 1,
+    "unrelated_package_id_matches": 0,
+    "explanation": "Unity activity namespace is required for app launch/correction evidence; optional class package occurs only in the redaction rule; no unrelated installed-app package ID is retained"
+  },
+  "screenshots": {
+    "inspected": 11,
+    "masked": 1
+  },
+  "cloud_variable_targets_available": 0,
+  "limitations": "Static text scan cannot inspect pixels; all retained screenshots were visually inspected"
+}

@@ -1,0 +1,22 @@
+{
+  "python_syntax": {
+    "passed": 6,
+    "failed": 0,
+    "command": "python -B check-evidence.py (compile in memory; no bytecode files)"
+  },
+  "json_parse": {
+    "passed": 9,
+    "failed": 0,
+    "includes_checks_json": true
+  },
+  "jsonl_parse": {
+    "files": 1,
+    "rows": 64,
+    "failed": 0
+  },
+  "test_suites": {
+    "status": "NOT_RUN",
+    "command": "test suites",
+    "reason": "Implementation spec permits syntax checks only; verify session owns tests"
+  }
+}
