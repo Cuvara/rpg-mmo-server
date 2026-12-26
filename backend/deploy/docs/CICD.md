@@ -1061,6 +1061,41 @@ before any service is stopped. The post-deploy `host-maintenance` job (develop o
 deployed commit, then prunes again. Setup and variables:
 [RUNBOOK-CLOUD-VM.md](RUNBOOK-CLOUD-VM.md).
 
+**Realtime rebuild disk budget (2026-12-26).** The incident planning figures are
+about **6 GB per realtime rebuild** on the VM system Docker daemon and **4-5 GB/h**
+of rootless CI refill. These are capacity estimates, not guaranteed reclaimable
+bytes. `CD_MIN_FREE_GB=6` checks **6 GiB** at one point before the build; it does
+not reserve that space against concurrent CI writes. An hour of CI refill plus
+one rebuild therefore budgets roughly 10-11 GB of writes before reclamation.
+The [capacity drill](drills/2026-12-26-vm-disk-capacity.md) records 0.41 GiB free
+after a failed build, 2.877 GB recovered from 54 inactive system build-cache records,
+and **0 B** recovered by dangling-image pruning on either daemon. Its final
+11.81 GiB free was a snapshot after draining CI, not a steady-state guarantee.
+
+The chosen approach retains the existing BuildKit cache reuse and documents the
+remaining rebuild cost; this change claims **no measured reduction** from 6 GB.
+The runner's ordinary `docker build` uses BuildKit on the supported modern Docker
+engine. Both Dockerfiles declare `GIT_REVISION` in the final runtime stage after
+the binary copy, so a revision-only change reuses compilation layers and stamps
+the new revision label. The gameserver also copies content in the runtime stage,
+so a content-only change can reuse NativeAOT output. Keep building with the new
+`GITHUB_SHA`, without `--no-cache`, and retain the SHA tags used for deployment
+and rollback. The options considered are:
+
+| Option | Decision and disk implications |
+|---|---|
+| Reuse BuildKit layers with the current builds | Retained. Avoids unnecessary compilation when inputs match; source changes can still incur the approximately 6 GB rebuild budget. No new builder or exported cache store is created. |
+| Prune cache immediately after each build | Deferred. `docker builder prune` targets the selected builder's cache, not one build's records; `until` is an age/last-use filter, not a build identifier. A conservative age filter can miss the fresh records, while aggressive pruning loses reuse and increases later cold-build work. Keep cleanup in the existing host-maintenance policy, which preserves deployed and rollback images. The drill's 2.877 GB recovery was after a failed build, not a measured saving on every successful deploy. |
+| Skip an unchanged image and retag an older revision | Rejected. Retagging does not update `org.opencontainers.image.revision`; `k8s/dev-up.sh` checks that label against the deployed commit. Running the cached build stamps the correct revision without recompiling unchanged layers. |
+| Prune dangling images or use broad image/system pruning | No extra prune in the build step. Dangling-image pruning recovered 0 B in the incident; broad image removal can lose the new SHA image before containers reference it or remove rollback tags. |
+
+Measure a cold source build and a warm revision-only build in an owner-granted
+VM window before selecting more aggressive cleanup: record filesystem free
+bytes and system `docker system df` before/after build and after maintenance,
+plus cache hits and elapsed time. No local Docker or VM measurement was run for
+this change. A post-build cleanup cannot reduce the peak space needed to finish
+that same build; the pre-build gate and continuous rootless hygiene remain needed.
+
 **Smoke from the VM.** `post-deploy-smoke` runs **on the VM** and dials
 `GAMESERVER_PUBLIC_ADDR`, the Elastic IP. The UDP packets leave through the
 internet gateway and come back, so the security group must allow the VM's own
