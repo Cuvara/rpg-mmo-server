@@ -1,6 +1,6 @@
 # J5 two-device run: Android phone + Windows PC on the cloud test stack (2026-12-26)
 
-**Result: attempt 1 J5 FAIL; attempt 2 J5 FAIL (section "Attempt 2": the `343ddad` builds bake the `cloud-test` profile and the APK installs on the armv7 phone, but both clients fail login on the missing certificate pin, and with the pin copied by hand on `Server key invalid`); attempt 3 J5 PASS (section "Attempt 3": the `2a79328` builds bake the server key and the TLS pin; both clients join `map_01`, each sees the other, `/status` shows `players_online: 2`; the Windows login click was the owner's).** Attempt 1: neither client reached the cloud test stack, for two independent causes that sit in the
+**Result: attempt 1 J5 FAIL; attempt 2 J5 FAIL (section "Attempt 2": the `343ddad` builds bake the `cloud-test` profile and the APK installs on the armv7 phone, but both clients fail login on the missing certificate pin, and with the pin copied by hand on `Server key invalid`); attempt 3 J5 PASS (section "Attempt 3": the `2a79328` builds bake the server key and the TLS pin; both clients join `map_01`, each sees the other, `/status` shows `players_online: 2`; the Windows login click was the owner's, so the predeclared 120 s join bound of A2 is NOT_RUN and the A2 line is PASS for the join only; the J5 claim, both clients join and each sees the other, does not include that bound).** Attempt 1: neither client reached the cloud test stack, for two independent causes that sit in the
 builds, not in the server:
 
 1. **Neither build has a baked backend profile.** Both runs were dispatched with `environment: cloud-test`, but the
@@ -428,17 +428,23 @@ are the two `/status` requests below.
 |------|---------|------------------|
 | P1-P4 pre-use | **PASS** | A3.3 |
 | A1 Android client joins | **PASS** | Installed (after removing the attempt 2 copy, A3.4), launched with `monkey`, nothing pushed; guest login, gateway, KCP join and verified sealed session; `IN WORLD` on `map_01` 126 s after the guest tap, inside 180 s. Logcat lines in A3.4 |
-| A2 Windows client joins | **PASS** (time bound not measured) | Display flags only; same login and join path, `IN WORLD` on `map_01` with a verified sealed session (`attempt3-windows-Player.log` lines 29-35, 42-46, 3854-3864). The login click was the owner's (human step, A3.4) and its time is not recorded, so "within 120 s of the click" is not measured |
+| A2 Windows client joins (join part) | **PASS** | Display flags only; same login and join path, `IN WORLD` on `map_01` with a verified sealed session (`attempt3-windows-Player.log` lines 29-35, 42-46, 3854-3864). This verdict covers the join only; the complete A2 criterion predeclared in A3.1 also has the 120 s bound, graded on the next row |
+| A2t Windows 120 s join bound (part of A2 in A3.1) | **NOT_RUN** | A3.1 predeclared "in world on `map_01` within 120 s of the click". The click was the owner's, by hand (human step, A3.4), bracketed only as 16:56-17:05Z, and `Player.log` has no timestamps (`IN WORLD` seen at 17:05:04Z). Click time and join time are not measured, so the bound is neither met nor missed. A2 as predeclared in A3.1, join and bound together, is **not** PASS |
 | B1 Android sees Windows | **PASS** | Android screenshot 17:05:10Z shows a second player capsule besides its own; `/status` at the same second lists exactly two player connections |
 | B2 Windows sees Android | **PASS** | Windows screenshot 17:05:10Z shows two player capsules |
 | C1 Server-side evidence | **PASS** | `/status` over public HTTPS 443 by the content-site host name, inside the window: `players_online: 2` with the two user ids the clients logged (`attempt3-status.txt`) |
 | C2 Evidence recorded | **PASS** | A3.2 evidence list; IPs, host names, user and character ids, Nakama usernames, adb serial and the local user name redacted; no server key, PEM or other secret in any file (checked by search) |
-| J5 acceptance | **PASS** | A customer-like client on each platform (baked cloud-test build, nothing copied, no dev flags) joins the cloud test stack and each sees the other, confirmed by the server. Caveats in A3.6 |
+| J5 acceptance | **PASS** | A customer-like client on each platform (baked cloud-test build, nothing copied, no dev flags) joins the cloud test stack and each sees the other, confirmed by the server. This rests on the section 1 claim (both clients join and each sees the other), not on the 120 s bound of A2, which is NOT_RUN (row A2t) and is not part of that claim. Caveats in A3.6 |
 
 ### A3.6 Limitations
 
 - The Windows login click and the Windows character creation were done by the owner by hand (owner decision (a)),
-  not by the harness. That is the customer path, but the A2 time bound is not measured.
+  not by the harness. That is the customer path, but the A2 time bound (120 s, A3.1) is NOT_RUN (row A2t): the
+  click time is bracketed only as 16:56-17:05Z and `Player.log` has no timestamps.
+- The owner-click step breaks the owner rule that device runs need zero owner clicks (agents do all input). It
+  happened because synthetic input could not reach the Windows player, which ran windowed, while another
+  full-screen application on the owner PC held the pointer (see the next limitation); the human step is recorded,
+  not excused.
 - Synthetic Windows input failed while another full-screen application on the owner PC held the pointer. The failed
   attempts moved the real cursor and sent Alt/Tab/Enter key events to the foreground; they sent nothing that changed
   the player. Android taps used `adb shell input tap` and `input text`.
@@ -469,3 +475,7 @@ are the two `/status` requests below.
   datagram posture is no longer wanted.
 - Harness: a Windows input path that does not depend on the owner's pointer (for example a dedicated test session or
   an in-player automation hook), so A2 can be timed.
+- Next device run (zero owner clicks): the player already ran windowed, so that alone does not fix it. Deliver input
+  without the shared pointer, for example a testlab autologin/guest flag or command that needs no click, or input
+  injected into the player window that does not depend on the foreground pointer. Record the A2 join time from
+  `Player.log` or a timestamped watcher, so the 120 s bound of A2 (row A2t, NOT_RUN here) can be graded.
