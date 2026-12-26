@@ -17,6 +17,12 @@ SERVICE = DEPLOY / "systemd" / "rpg-disk-hygiene.service"
 TIMER = DEPLOY / "systemd" / "rpg-disk-hygiene.timer"
 NOTIFIER = DEPLOY / "systemd" / "rpg-notify-failure@.service"
 PROBE = DEPLOY / "host" / "disk-hygiene-probe.sh"
+HOST_MAINT = DEPLOY / "host" / "rpg-host-maint"
+HOST_MAINT_ENV = DEPLOY / "host" / "host-maint.env.example"
+HOST_MAINT_RULE = (
+    "gha-runner ALL=(root) NOPASSWD: /usr/local/sbin/rpg-host-maint install *, "
+    "/usr/local/sbin/rpg-host-maint prune\n"
+)
 
 
 def read_unit(path):
@@ -72,6 +78,8 @@ class InstallerTests(unittest.TestCase):
         shutil.copy(TIMER, self.tree / "systemd" / TIMER.name)
         shutil.copy(NOTIFIER, self.tree / "systemd" / NOTIFIER.name)
         shutil.copy(PROBE, self.tree / "host" / PROBE.name)
+        shutil.copy(HOST_MAINT, self.tree / "host" / HOST_MAINT.name)
+        shutil.copy(HOST_MAINT_ENV, self.tree / "host" / HOST_MAINT_ENV.name)
         self.script_src = self.tree / "host" / "disk-hygiene.sh"
         self.env_src = self.tree / "host" / "disk-hygiene.env.example"
         self.write(self.script_src, "#!/usr/bin/env bash\necho v1\n")
@@ -88,6 +96,10 @@ class InstallerTests(unittest.TestCase):
         fake.chmod(0o755)
         # python3 shim: the host python3 may be a broken Store alias.
         self.write_shim("python3", 'exec "%s" "$@"' % posix(pathlib.Path(sys.executable)))
+        self.visudo_log = base / "visudo.log"
+        self.visudo_fail = base / "visudo.fail"
+        self.write_shim("visudo", 'echo "$@" >> "%s"\n[ ! -f "%s" ]'
+                        % (posix(self.visudo_log), posix(self.visudo_fail)))
         # Fake docker: no test ever reaches a real daemon. It logs its arguments, prints
         # docker.out (default: nothing) and exits 1 when docker.fail exists, else 0.
         self.docker_log = base / "docker.log"
@@ -135,12 +147,15 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.files(), [
             "etc/docker/daemon.json",
             "etc/rpg-mmo/disk-hygiene.env",
+            "etc/rpg-mmo/host-maint.env",
+            "etc/sudoers.d/rpg-host-maint",
             "etc/systemd/journald.conf.d/60-rpg-disk-hygiene.conf",
             "etc/systemd/system/rpg-disk-hygiene.service",
             "etc/systemd/system/rpg-disk-hygiene.timer",
             "etc/systemd/system/rpg-notify-failure@.service",
             "usr/local/sbin/rpg-disk-hygiene",
             "usr/local/sbin/rpg-disk-hygiene-probe",
+            "usr/local/sbin/rpg-host-maint",
         ])
         self.assertEqual(self.dest("etc/systemd/system/rpg-notify-failure@.service").read_bytes(),
                          NOTIFIER.read_bytes())
@@ -150,14 +165,63 @@ class InstallerTests(unittest.TestCase):
                          TIMER.read_bytes())
         self.assertEqual(self.dest("etc/rpg-mmo/disk-hygiene.env").read_text(),
                          self.env_src.read_text())
+        self.assertEqual(self.dest("usr/local/sbin/rpg-host-maint").read_bytes(), HOST_MAINT.read_bytes())
+        self.assertEqual(self.dest("etc/rpg-mmo/host-maint.env").read_bytes(), HOST_MAINT_ENV.read_bytes())
+        self.assertEqual(self.dest("etc/sudoers.d/rpg-host-maint").read_text(), HOST_MAINT_RULE)
         for label in ("script", "probe", "service", "timer", "notifier", "env"):
             self.assertIn(label + ": installed", result.stdout)
         if os.name == "posix":
             mode = self.dest("usr/local/sbin/rpg-disk-hygiene").stat().st_mode & 0o777
             self.assertEqual(mode, 0o755)
+            self.assertEqual(self.dest("usr/local/sbin/rpg-host-maint").stat().st_mode & 0o777, 0o755)
+            self.assertEqual(self.dest("etc/sudoers.d/rpg-host-maint").stat().st_mode & 0o777, 0o440)
+            if os.geteuid() == 0:
+                for path in ("usr/local/sbin/rpg-host-maint", "etc/rpg-mmo/host-maint.env",
+                             "etc/sudoers.d/rpg-host-maint"):
+                    self.assertEqual(self.dest(path).stat().st_uid, 0)
+                    self.assertEqual(self.dest(path).stat().st_gid, 0)
         # --root never touches systemctl.
         self.assertEqual(self.systemctl_calls(), [])
         self.assertIn("systemctl: skipped", result.stdout)
+
+    def test_existing_host_maint_config_is_preserved(self):
+        config = self.dest("etc/rpg-mmo/host-maint.env")
+        config.parent.mkdir(parents=True)
+        self.write(config, "RPG_HOST_MAINT_BRANCH=release\n")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(config.read_text(), "RPG_HOST_MAINT_BRANCH=release\n")
+        self.assertIn("host-maint-env: kept", result.stdout)
+
+    def test_root_mode_skips_visudo(self):
+        self.visudo_fail.touch()
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.visudo_log.exists())
+
+    def test_real_destination_validates_sudoers_before_any_install(self):
+        self.visudo_fail.touch()
+        result = self.run_install("--dry-run", "--no-docker-log-caps", use_root=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.files(), [])
+        self.assertTrue(self.visudo_log.read_text().startswith("-c -f "))
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertNotIn(": would be installed", result.stdout)
+
+    def test_host_maint_mode_preserves_config_and_skips_bootstrap_files(self):
+        config = self.dest("etc/rpg-mmo/disk-hygiene.env")
+        config.parent.mkdir(parents=True)
+        self.write(config, "# operator values\nDISK_HYGIENE_JOURNAL_MAX=17M\n")
+        self.docker_out.write_text("example/control-plane:current\n")
+        result = self.run_install("--host-maint", "--no-docker-log-caps")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(config.read_text(), "# operator values\nDISK_HYGIENE_JOURNAL_MAX=17M\n")
+        for path in ("usr/local/sbin/rpg-host-maint", "etc/rpg-mmo/host-maint.env",
+                     "etc/sudoers.d/rpg-host-maint", "etc/docker/daemon.json"):
+            self.assertFalse(self.dest(path).exists(), path)
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertFalse(self.docker_log.exists())
+        self.assertFalse(self.visudo_log.exists())
 
     def test_second_run_is_unchanged(self):
         self.assertEqual(self.run_install().returncode, 0)

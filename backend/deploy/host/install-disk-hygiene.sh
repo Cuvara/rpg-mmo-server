@@ -5,6 +5,7 @@
 #
 # Usage: install-disk-hygiene.sh [--dry-run] [--root <dir>] [--no-docker-log-caps]
 #                                [--tenant-state-dirs <dirs>] [--control-plane-repos <repos>] [--help]
+# --host-maint is the wrapper's files-only mode: no self-update or service activation.
 #   --dry-run              print what would happen, write nothing, run no systemctl
 #   --root <dir>           prefix every destination with <dir> and skip systemctl (tests)
 #   --no-docker-log-caps   leave /etc/docker/daemon.json alone
@@ -22,10 +23,17 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage: install-disk-hygiene.sh [--dry-run] [--root <dir>] [--no-docker-log-caps]
-                               [--tenant-state-dirs <dirs>] [--control-plane-repos <repos>] [--help]
+                               [--tenant-state-dirs <dirs>] [--control-plane-repos <repos>]
+                               [--host-maint] [--help]
 
 Installs (run as root on the VM):
   /usr/local/sbin/rpg-disk-hygiene              from host/disk-hygiene.sh (0755)
+  /usr/local/sbin/rpg-host-maint                from host/rpg-host-maint (0755 root:root);
+                                                manual/bootstrap installs only, no self-update
+  /etc/rpg-mmo/host-maint.env                   from host/host-maint.env.example (0644),
+                                                only when absent; root-owned configuration
+  /etc/sudoers.d/rpg-host-maint                 restricted gha-runner install/prune rule (0440),
+                                                validated with visudo before any install
   /usr/local/sbin/rpg-disk-hygiene-probe        from host/disk-hygiene-probe.sh (0755):
                                                 read-only report of timer state, last run,
                                                 df and the home .local breakdown
@@ -73,6 +81,9 @@ then runs systemctl daemon-reload and enable --now rpg-disk-hygiene.timer.
   --dry-run              print what would happen, write nothing, run no systemctl
   --root <dir>           prefix destinations with <dir>; no systemctl (for tests)
   --no-docker-log-caps   do not touch /etc/docker/daemon.json
+  --host-maint           internal wrapper mode: skip the wrapper, its config and sudoers;
+                         keep disk-hygiene.env verbatim when present, skip detection,
+                         Docker log caps and ALL systemctl calls (caller handles reload)
   --tenant-state-dirs <dirs>
                          value for DISK_HYGIENE_TENANT_STATE_DIRS: ONE argument, absolute
                          directories separated by spaces (characters A-Za-z0-9._/- only);
@@ -119,6 +130,7 @@ bad_option() {
 dry_run=0
 root=""
 docker_log_caps=1
+host_maint=0
 tenant_dirs_set=0
 tenant_dirs_val=""
 cp_repos_set=0
@@ -132,6 +144,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --no-docker-log-caps) docker_log_caps=0 ;;
+    --host-maint) host_maint=1 ;;
     --tenant-state-dirs)
       [ $# -ge 2 ] || bad_option "--tenant-state-dirs needs one argument (\"\" means none)"
       tenant_dirs_set=1
@@ -149,6 +162,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+if [ "$host_maint" -eq 1 ]; then docker_log_caps=0; fi
 
 # Validate both option values before anything is written.
 if [ "$tenant_dirs_set" -eq 1 ]; then
@@ -178,12 +192,17 @@ unit_src="$(cd -- "$here/../systemd" && pwd)"
 script_src="$here/disk-hygiene.sh"
 probe_src="$here/disk-hygiene-probe.sh"
 env_src="$here/disk-hygiene.env.example"
+maint_src="$here/rpg-host-maint"
+maint_env_src="$here/host-maint.env.example"
 service_src="$unit_src/rpg-disk-hygiene.service"
 timer_src="$unit_src/rpg-disk-hygiene.timer"
 notifier_src="$unit_src/rpg-notify-failure@.service"
 
 script_dst="$root/usr/local/sbin/rpg-disk-hygiene"
 probe_dst="$root/usr/local/sbin/rpg-disk-hygiene-probe"
+maint_dst="$root/usr/local/sbin/rpg-host-maint"
+maint_env_dst="$root/etc/rpg-mmo/host-maint.env"
+maint_sudoers_dst="$root/etc/sudoers.d/rpg-host-maint"
 service_dst="$root/etc/systemd/system/rpg-disk-hygiene.service"
 timer_dst="$root/etc/systemd/system/rpg-disk-hygiene.timer"
 notifier_dst="$root/etc/systemd/system/rpg-notify-failure@.service"
@@ -194,6 +213,11 @@ daemon_dst="$root/etc/docker/daemon.json"
 for f in "$script_src" "$probe_src" "$env_src" "$service_src" "$timer_src" "$notifier_src"; do
   [ -f "$f" ] || { echo "install-disk-hygiene: missing source file: $f" >&2; exit 1; }
 done
+if [ "$host_maint" -eq 0 ]; then
+  for f in "$maint_src" "$maint_env_src"; do
+    [ -f "$f" ] || { echo "install-disk-hygiene: missing source file: $f" >&2; exit 1; }
+  done
+fi
 
 # Only set owner when really root on the real filesystem.
 owner_args=()
@@ -208,6 +232,15 @@ tmpd="$(mktemp -d)"
 trap 'rm -rf "$tmpd"' EXIT
 
 # Generated sources.
+maint_sudoers_src="$tmpd/rpg-host-maint"
+if [ "$host_maint" -eq 0 ]; then
+  printf '%s\n' 'gha-runner ALL=(root) NOPASSWD: /usr/local/sbin/rpg-host-maint install *, /usr/local/sbin/rpg-host-maint prune' > "$maint_sudoers_src"
+  chmod 0440 "$maint_sudoers_src"
+  # Validate before installing anything. Only --root is allowed to skip validation.
+  if [ -z "$root" ]; then
+    visudo -c -f "$maint_sudoers_src" >/dev/null
+  fi
+fi
 journald_src="$tmpd/60-rpg-disk-hygiene.conf"
 printf '[Journal]\nSystemMaxUse=200M\n' > "$journald_src"
 
@@ -438,6 +471,10 @@ env_key() {
 # Base content: the installed file, else the example. Written once, through a temp file.
 put_env() {
   local state tmp
+  if [ "$host_maint" -eq 1 ]; then
+    put "$env_src" "$env_dst" 0644 "env" keep
+    return 0
+  fi
   if [ -e "$env_dst" ]; then env_base="$env_dst"; else env_base="$env_src"; fi
   cp -- "$env_base" "$env_new"
   env_key DISK_HYGIENE_TENANT_STATE_DIRS --tenant-state-dirs "$tenant_dirs_set" "$tenant_dirs_val" detect_tenant_dirs
@@ -465,6 +502,11 @@ put_env() {
 
 put "$script_src"  "$script_dst"  0755 "script"
 put "$probe_src"   "$probe_dst"   0755 "probe"
+if [ "$host_maint" -eq 0 ]; then
+  put "$maint_src" "$maint_dst" 0755 "host-maint"
+  put "$maint_env_src" "$maint_env_dst" 0644 "host-maint-env" keep
+  put "$maint_sudoers_src" "$maint_sudoers_dst" 0440 "host-maint-sudoers"
+fi
 put "$service_src" "$service_dst" 0644 "service"
 put "$timer_src"   "$timer_dst"   0644 "timer"
 put "$notifier_src" "$notifier_dst" 0644 "notifier" keep
@@ -472,7 +514,9 @@ put_env
 put "$journald_src" "$journald_dst" 0644 "journald"
 
 if [ -n "$put_state" ]; then
-  if [ -n "$root" ]; then
+  if [ "$host_maint" -eq 1 ]; then
+    echo "journald: restart skipped (--host-maint)"
+  elif [ -n "$root" ]; then
     echo "journald: restart skipped (--root)"
   elif [ "$dry_run" -eq 1 ]; then
     echo "journald: would restart systemd-journald (dry run)"
@@ -505,7 +549,9 @@ case "$daemon_action" in
     ;;
 esac
 
-if [ -n "$root" ]; then
+if [ "$host_maint" -eq 1 ]; then
+  echo "systemctl: skipped (--host-maint)"
+elif [ -n "$root" ]; then
   echo "systemctl: skipped (--root)"
 elif [ "$dry_run" -eq 1 ]; then
   echo "systemctl: would run daemon-reload and enable --now rpg-disk-hygiene.timer (dry run)"
