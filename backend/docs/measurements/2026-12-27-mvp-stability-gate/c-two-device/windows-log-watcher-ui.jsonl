@@ -1,0 +1,23 @@
+{"observed_utc": "2026-12-27T15:50:26.129+00:00", "monotonic": 122077.6121004, "line": "[Physics::Module] Initialized fallback backend."}
+{"observed_utc": "2026-12-27T15:50:26.130+00:00", "monotonic": 122077.6132924, "line": "[Physics::Module] Id: 0xdecafbad"}
+{"observed_utc": "2026-12-27T15:50:26.131+00:00", "monotonic": 122077.6135184, "line": "[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes"}
+{"observed_utc": "2026-12-27T15:50:26.131+00:00", "monotonic": 122077.6137312, "line": "[Subsystems] Discovering subsystems at path <local-path>"}
+{"observed_utc": "2026-12-27T15:50:37.574+00:00", "monotonic": 122089.0573427, "line": "[Physics::Module] Selected backend (deferred post-plugins)."}
+{"observed_utc": "2026-12-27T15:50:37.575+00:00", "monotonic": 122089.0576366, "line": "[Physics::Module] Name: PhysX"}
+{"observed_utc": "2026-12-27T15:50:37.575+00:00", "monotonic": 122089.0578378, "line": "[Physics::Module] Id: 0xf2b8ea05"}
+{"observed_utc": "2026-12-27T15:50:37.575+00:00", "monotonic": 122089.058042, "line": "[Physics::Module] SDK Version: 4.1.2"}
+{"observed_utc": "2026-12-27T15:50:37.575+00:00", "monotonic": 122089.0582379, "line": "[Physics::Module] Integration Version: 1.0.0"}
+{"observed_utc": "2026-12-27T15:50:37.576+00:00", "monotonic": 122089.0584323, "line": "[Physics::Module] Threading Mode: Multi-Threaded"}
+{"observed_utc": "2026-12-27T15:50:41.021+00:00", "monotonic": 122092.5040446, "line": "[FrameRateCap] targetFrameRate = -1 (platform default = 0 for WindowsPlayer; vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N."}
+{"observed_utc": "2026-12-27T15:50:41.022+00:00", "monotonic": 122092.5043661, "line": "[Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, statusUrl, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed"}
+{"observed_utc": "2026-12-27T15:50:41.022+00:00", "monotonic": 122092.504564, "line": "[transport-security] Nakama (auth, meta) \u2192 <address>: https, pinned to the baked certificate"}
+{"observed_utc": "2026-12-27T15:50:41.022+00:00", "monotonic": 122092.5047627, "line": "[transport-security] gateway \u2192 <address>: TLS, pinned to the baked certificate"}
+{"observed_utc": "2026-12-27T15:50:41.022+00:00", "monotonic": 122092.5049352, "line": "[transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set \u2014 datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP."}
+{"observed_utc": "2026-12-27T15:50:41.022+00:00", "monotonic": 122092.5051482, "line": "[transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade."}
+{"observed_utc": "2026-12-27T15:50:41.022+00:00", "monotonic": 122092.505351, "line": "[Economy] Using game server catalog source because a content origin is configured."}
+{"observed_utc": "2026-12-27T15:50:41.837+00:00", "monotonic": 122093.3203194, "line": "[DOTSNet] backend gateway=<address>:8000 nakama=<endpoint> map=map_01 device=<identity>"}
+{"observed_utc": "2026-12-27T15:50:41.838+00:00", "monotonic": 122093.3205851, "line": "[DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected"}
+{"observed_utc": "2026-12-27T15:50:41.838+00:00", "monotonic": 122093.3207823, "line": "[DOTSNet] login: waiting for the login screen"}
+{"observed_utc": "2026-12-27T15:51:22.362+00:00", "monotonic": 122133.8446333, "line": "[DOTSNet] session driver #1 disposed (phase not started)"}
+{"observed_utc": "2026-12-27T15:51:22.671+00:00", "monotonic": 122134.1539919, "line": "[Physics::Module] Cleanup current backend."}
+{"observed_utc": "2026-12-27T15:51:22.671+00:00", "monotonic": 122134.1542744, "line": "[Physics::Module] Id: 0xf2b8ea05"}

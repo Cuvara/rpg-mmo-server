@@ -1,0 +1,73 @@
+{
+  "settings_panels": [
+    {
+      "window": "mobile",
+      "source": "screen-settings-mobile.png",
+      "exported": "quality-mobile-selected.png",
+      "crop": [
+        60,
+        305,
+        660,
+        1256
+      ]
+    },
+    {
+      "window": "mobile",
+      "source": "screen-low-selected.png",
+      "exported": "quality-low-selected.png",
+      "crop": [
+        60,
+        305,
+        660,
+        1256
+      ]
+    },
+    {
+      "window": "mobile",
+      "source": "screen-low-reopened.png",
+      "exported": "quality-low-reopened.png",
+      "crop": [
+        60,
+        305,
+        660,
+        1256
+      ]
+    },
+    {
+      "window": "low",
+      "source": "screen-settings-low.png",
+      "exported": "quality-low-persisted.png",
+      "crop": [
+        60,
+        305,
+        660,
+        1256
+      ]
+    },
+    {
+      "window": "low",
+      "source": "screen-mobile-restored.png",
+      "exported": "quality-mobile-restored.png",
+      "crop": [
+        60,
+        305,
+        660,
+        1256
+      ]
+    },
+    {
+      "window": "low",
+      "source": "screen-mobile-reopened.png",
+      "exported": "quality-mobile-reopened.png",
+      "crop": [
+        60,
+        305,
+        660,
+        1256
+      ]
+    }
+  ],
+  "review": "Six source Settings panels visually reviewed in a private contact sheet before export; only the Settings panel is exported",
+  "analysed_arm_screenshots_reviewed": 10,
+  "raw_images": "All full screenshots remain outside the repository"
+}

@@ -1,0 +1,52 @@
+Read-only git show of client e5bbe442d69eeeea3a185e27eee16ab8ac9960ad.
+This is setup/source evidence, not observed device behavior.
+
+ProjectSettings/QualitySettings.asset:
+- Mobile: shadows 2, vSyncCount 0, resolutionScalingFixedDPIFactor 1;
+  enabled Android; default Android index 0.
+- PC: excluded Android and iPhone.
+- Low: shadows 0, pixelLightCount 0, vSyncCount 0,
+  resolutionScalingFixedDPIFactor 1; enabled Android, distinct render-pipeline asset.
+
+Assets/Scripts/UI/Settings/SettingsRuntime.cs:
+- QualityNames reads QualitySettings.names.
+- ApplyQualityLevel calls QualitySettings.SetQualityLevel(qualityLevel, true).
+- Saved graphics quality uses PlayerPrefs key settings.graphics_quality.
+- ApplySavedPreferences applies the saved quality at scene startup.
+- No quality-application log statement exists at this SHA.
+
+Assets/Scripts/UI/Settings/SettingsViewModel.cs:
+- GraphicsQualityIndex maps into the runtime quality name order.
+- GraphicsQuality setter applies the quality, persists, then notifies bindings.
+- CanChooseQuality requires more than one runtime level.
+
+Assets/Scripts/UI/Settings/SettingsView.cs:
+- graphics-quality RadioButtonGroup choices are runtime QualityChoices.
+
+Assets/Scripts/UI/Settings/SettingsTapDiagnostic.cs and SettingsEntryPoint.cs:
+- FormatPicked emits [Settings] picked <element> (<picking mode>).
+- The diagnostic and entry-opening logs are app-local headlines.
+- Panel coordinates are not physical adb coordinates.
+
+Assets/Scripts/FrameRateCap.cs:
+- DefaultTargetFps = 0.
+- Apply sets Application.targetFrameRate = target > 0 ? target : -1.
+- Runtime log includes targetFrameRate and QualitySettings.vSyncCount.
+- On Android, -1 is not evidence of uncapped rendering: Unity's mobile default
+  target may be 30 fps. Treat frame pacing as a hypothesis until trace evidence.
+
+Prior UI attempt 4, portrait 720x1600 physical pixels:
+- Guest approximately (360,742), Play approximately (360,824).
+- Settings HUD entry (80,1450), prior Mobile radio approximately (102,705).
+- Actual current layout must be inspected before selecting Low or closing.
+
+Additional attribution review at the same SHA, after the registered expectations:
+- ProjectSettings has androidUseSwappy: 0.
+- Mobile_RPAsset: HDR 1, render scale 0.8, main-light shadow support 1.
+- Mobile_Low_RPAsset: HDR 0, render scale 0.7, main-light shadow support 0.
+- BOTH URP assets retain additional-light rendering mode 1 and per-object limit 4.
+- The preregistered additional-light-removal rationale was therefore incorrect
+  for the URP asset; pixelLightCount 0 is a legacy quality setting, not proof
+  that URP additional lighting is disabled. No active-light cost was measured.
+- SettingsEntryPoint.Start calls ApplySavedPreferences before constructing the
+  HUD entry document. The entry is visually inspected after the picker control.

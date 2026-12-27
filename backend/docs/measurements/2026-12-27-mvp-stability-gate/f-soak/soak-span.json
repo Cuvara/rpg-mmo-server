@@ -1,0 +1,10 @@
+{
+  "start_utc": "2026-12-27T15:57:17.202+00:00",
+  "end_utc": "2026-12-27T16:27:17.758+00:00",
+  "start_monotonic": 122488.685129,
+  "end_monotonic": 124289.2406506,
+  "elapsed_seconds": 1800.555521599992,
+  "requested_seconds": 1800,
+  "requested_samples": 31,
+  "sample_interval_seconds": 60
+}

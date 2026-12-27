@@ -1,0 +1,12 @@
+{
+    "attempt":  1,
+    "conclusion":  "failure",
+    "databaseId":  52119327529,
+    "headSha":  "17be89d9bfec4520188d168662e7832398ce69b9",
+    "status":  "completed",
+    "updatedAt":  "2026-12-27T14:05:06Z",
+    "observed_utc":  "2026-12-27T14:33:33.6282907Z",
+    "failure_step":  "Build with GameCI (docker)",
+    "exit_137_line_count":  2,
+    "literal_oom_line_count":  0
+}

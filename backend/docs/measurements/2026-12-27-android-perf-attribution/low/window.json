@@ -1,0 +1,7 @@
+{
+  "start_utc": "2026-12-27T12:42:35Z",
+  "hard_stop_utc": "2026-12-27T13:12:35Z",
+  "quality": "low",
+  "parent_freeze": true,
+  "run_id": "perf-b-20261227-52094320270"
+}

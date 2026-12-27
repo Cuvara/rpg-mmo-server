@@ -1,0 +1,7 @@
+[SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.
+[PlayerBuilder] Building StandaloneWindows64 -> <local-path> (1 scene(s))
+[BackendProfileBaker] Environment cloud-test; fields set: backend.expectedSglId, backend.gatewayHost, backend.gatewayPort, backend.gatewayTls, backend.gatewayTlsCertFile, backend.mapId, backend.nakamaHost, backend.nakamaPort, backend.nakamaScheme, backend.nakamaTlsCertFile, backend.profileName, backend.sealed; local overlay present: False; gateway host from env: True; nakama host from env: True; status URL from env: True; status URL check: passed; server key supplied: True; transport key supplied: False; TLS pin supplied: True
+[SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.
+[BackendProfileBuildHook] Profile already baked by PlayerBuilder; skipping
+[PlayerBuilder] Build succeeded: <local-path> is 667136 bytes (uncompressed content 134252040 bytes)
+Exiting batchmode successfully now!

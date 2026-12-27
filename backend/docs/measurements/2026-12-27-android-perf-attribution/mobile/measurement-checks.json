@@ -1,0 +1,176 @@
+{
+  "arms": {
+    "control": {
+      "duration_seconds": 182.11573540000245,
+      "samples": 6,
+      "duration_met": true,
+      "absolute_bounds_passed": 6,
+      "non_overlap_passed": 6,
+      "cadence_min_seconds": 29.99960180000926,
+      "cadence_max_seconds": 30.00030539999716
+    },
+    "world": {
+      "duration_seconds": 603.0527048000076,
+      "samples": 20,
+      "duration_met": true,
+      "absolute_bounds_passed": 20,
+      "non_overlap_passed": 20,
+      "cadence_min_seconds": 29.998629900001106,
+      "cadence_max_seconds": 30.001237400007085
+    }
+  },
+  "same_process": true,
+  "rotation": {
+    "rotation-control-start.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-control-mid.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-control-end.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-start.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-mid.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-end.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    }
+  },
+  "orientation_valid": true,
+  "cleanup": true,
+  "window_seconds": 1229.62,
+  "within_window": true,
+  "status": [
+    {
+      "file": "status-start.json",
+      "utc": "2026-12-27T12:18:33.379+00:00",
+      "start_utc": "2026-12-27T12:18:32.513+00:00",
+      "start_monotonic": 109363.9961791,
+      "end_monotonic": 109364.8615121,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 59.99274471742485,
+        "players_online": 0,
+        "entities": 6,
+        "enemies_alive": 6,
+        "player_respawns": 0,
+        "uptime_seconds": 22462
+      }
+    },
+    {
+      "file": "status-world-start.json",
+      "utc": "2026-12-27T12:26:02.758+00:00",
+      "start_utc": "2026-12-27T12:26:02.278+00:00",
+      "start_monotonic": 109813.7606884,
+      "end_monotonic": 109814.2403902,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 60.001074951489734,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 2,
+        "uptime_seconds": 22912
+      }
+    },
+    {
+      "file": "status-world-mid.json",
+      "utc": "2026-12-27T12:31:04.615+00:00",
+      "start_utc": "2026-12-27T12:31:03.058+00:00",
+      "start_monotonic": 110114.5404575,
+      "end_monotonic": 110116.0977214,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 59.990314519100004,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 18,
+        "uptime_seconds": 23213
+      }
+    },
+    {
+      "file": "status-world-end.json",
+      "utc": "2026-12-27T12:36:03.514+00:00",
+      "start_utc": "2026-12-27T12:36:03.095+00:00",
+      "start_monotonic": 110414.5783414,
+      "end_monotonic": 110414.9966459,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 60.006884515471754,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 35,
+        "uptime_seconds": 23512
+      }
+    }
+  ],
+  "server_uptime_increases": true,
+  "world_players_present": true,
+  "operation_log_last_non_surface_matches": {
+    "passed": 26,
+    "total": 26
+  },
+  "validity": "VALID"
+}

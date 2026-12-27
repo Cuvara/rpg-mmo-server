@@ -1,0 +1,5 @@
+{"utc": "2026-12-27T15:34:53.421+00:00", "action": "authenticate", "peer": "peer-1", "created": true, "user_ref": "peer-1", "tls_verified": true}
+{"utc": "2026-12-27T15:34:53.855+00:00", "action": "add-friend", "peer": "peer-1", "target": "phone-1"}
+{"utc": "2026-12-27T15:34:54.279+00:00", "action": "list-friends", "peer": "peer-1", "count": 1, "states": ["invite_sent"]}
+{"utc": "2026-12-27T15:34:55.167+00:00", "action": "post-zone", "peer": "peer-1", "messages": 1, "text": "TEST controlled peer UI report check"}
+{"utc": "2026-12-27T15:34:55.167+00:00", "action": "quit", "peer": "peer-1", "account_left": true}

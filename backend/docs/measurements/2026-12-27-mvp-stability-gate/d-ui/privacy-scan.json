@@ -1,0 +1,38 @@
+{
+  "utc": "2026-12-27T15:45:53.313+00:00",
+  "scanned_text_files": 29,
+  "counts": {
+    "raw_ipv4": 0,
+    "endpoint_host": 0,
+    "account_character_uuid": 0,
+    "local_user_path": 0,
+    "private_key_marker": 0
+  },
+  "finding_files": {
+    "raw_ipv4": {},
+    "endpoint_host": {},
+    "account_character_uuid": {},
+    "local_user_path": {},
+    "private_key_marker": {}
+  },
+  "literal_target_counts": {
+    "USERNAME": 0,
+    "FRAMETIME_ADB_SERIAL": 0,
+    "nakama_server_key": 0,
+    "nakama_url": 0,
+    "phone-id": 0,
+    "peer-id": 0
+  },
+  "syntax": {
+    "python_files": 6,
+    "json_files": 8,
+    "jsonl_files": 2,
+    "jsonl_rows": 168
+  },
+  "screenshots": {
+    "exported": 21,
+    "manually_reviewed": 21,
+    "masked": 7
+  },
+  "limitations": "Static scan cannot inspect pixels; final literal-value scan before push is parent-owned"
+}

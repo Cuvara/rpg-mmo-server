@@ -1,0 +1,116 @@
+{
+  "schema": "rpg.mvp-stability.s01-window.v1",
+  "window_start_utc": "2026-12-27T14:04:42Z",
+  "hard_stop_utc": "2026-12-27T14:34:42Z",
+  "transport": "parent wrapper only; local HTTP relays replace SSH forwards",
+  "nakama_loopback_tcp_relay": true,
+  "attempts": 1,
+  "stack_ports": {
+    "REDIS_PORT": 7399
+  },
+  "server_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+  "disk_free_gib": 7.587,
+  "error": null,
+  "teardown": "stack.sh --scratch --wipe down exit=0; scratch env files removed",
+  "timeline": [
+    {
+      "utc": "2026-12-27T14:06:08Z",
+      "event": "disk_checked",
+      "free_gib": 7.587
+    },
+    {
+      "utc": "2026-12-27T14:06:12Z",
+      "event": "scratch_ports_checked",
+      "checks": 12,
+      "conflicts": 0
+    },
+    {
+      "utc": "2026-12-27T14:06:14Z",
+      "event": "scratch_clone_fast_forwarded",
+      "sha": "5ee299be4c2496bc8257703fd06ccfe737394555"
+    },
+    {
+      "utc": "2026-12-27T14:06:14Z",
+      "event": "s01_started",
+      "run_id": "20261227T140606Z-S01-ikay",
+      "build_server": true
+    },
+    {
+      "utc": "2026-12-27T14:08:26Z",
+      "event": "s01_finished"
+    },
+    {
+      "utc": "2026-12-27T14:08:33Z",
+      "event": "scratch_teardown_finished"
+    },
+    {
+      "utc": "2026-12-27T14:08:34Z",
+      "event": "local_relays_stopped",
+      "count": 3
+    }
+  ],
+  "read_only_port_checks": [
+    {
+      "protocol": "tcp",
+      "port": 6432,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 6433,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 7399,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 8349,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 8350,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 8351,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 9500,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 9000,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 9502,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 9501,
+      "free": true
+    },
+    {
+      "protocol": "tcp",
+      "port": 4100,
+      "free": true
+    },
+    {
+      "protocol": "udp",
+      "port": 9300,
+      "free": true
+    }
+  ],
+  "testlab_result": "PASS",
+  "window_end_utc": "2026-12-27T14:08:34Z"
+}

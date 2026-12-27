@@ -1,0 +1,10 @@
+{
+  "utc": "2026-12-27T16:49:27.669+00:00",
+  "already_installed": true,
+  "apk_sha256": "33dadd9796aa62195e4e20f2d1602d2f9e09ff1549d521767c301589747360e0",
+  "installed_apk_sha256": "33dadd9796aa62195e4e20f2d1602d2f9e09ff1549d521767c301589747360e0",
+  "installed_by_this_leg": true,
+  "prior_package_uninstalled": true,
+  "fresh_install_no_saved_quality": true,
+  "authorization": "Rerun gate-e-20261227-r2 session note: fresh install (uninstall first), quality left at default Low untouched"
+}

@@ -1,0 +1,48 @@
+{
+  "text_files_scanned": 113,
+  "matches": {
+    "addresses": 0,
+    "deployment_hosts": 0,
+    "uuid_identities": 0,
+    "jwt_tokens": 0,
+    "pem_blocks": 0,
+    "local_user_paths": 0,
+    "third_party_app_ids": 0,
+    "local_username": 0,
+    "character_name": 0,
+    "mobile_adb_serial": 0,
+    "mobile_character_name": 0,
+    "low_adb_serial": 0,
+    "low_character_name": 0
+  },
+  "finding_files": {},
+  "syntax": {
+    "python_files": 11,
+    "errors": 0,
+    "method": "ast.parse; python -I; no bytecode"
+  },
+  "parse": {
+    "json_documents": 66,
+    "jsonl_files": 8,
+    "jsonl_records": 861,
+    "errors": 0
+  },
+  "whitespace": {
+    "text_files": 113,
+    "trailing_whitespace_lines": 0,
+    "git_diff_check_exit_code": 0,
+    "scope": "Direct scan includes untracked task evidence; git diff --check covers tracked changes"
+  },
+  "scope": {
+    "branch": "test/measure/s38-mvp-stability-gate-device-perf-attribution",
+    "changed_paths": 120,
+    "outside_allowed_paths": 0,
+    "staged_task_paths": 0,
+    "evidence_files": 118,
+    "inventory_matches": true,
+    "unexpected_evidence_types": []
+  },
+  "tests": "NOT_RUN: implementation spec reserves test suites for verify session",
+  "raw_artifacts": "APK, phone screenshots, raw Perfetto and private serial outside repository; no raw trace exported",
+  "limitation": "Pattern checks cannot prove absence of arbitrary secrets; any exported screenshots require separate visual review"
+}

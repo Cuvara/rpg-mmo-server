@@ -1,0 +1,93 @@
+{
+  "package": "perfetto",
+  "version": "0.60.0",
+  "trace_processor": {
+    "arch": "windows-amd64",
+    "file_name": "trace_processor_shell.exe",
+    "file_size": 16110080,
+    "url": "https://commondatastorage.googleapis.com/perfetto-luci-artifacts/v60.0/windows-amd64/trace_processor_shell.exe",
+    "sha256": "3227674c9abb7338a6e2480dc887b09bb0d9dc8fd7a4ec840c8684e747327f4e",
+    "platform": "win32",
+    "machine": [
+      "amd64"
+    ]
+  },
+  "verified": true,
+  "offline_config_parse": {
+    "duration_ms": 20000,
+    "data_sources": 3,
+    "errors": 0
+  },
+  "offline_processor_ready": [
+    {
+      "ready": 1
+    }
+  ],
+  "thread_state_schema": [
+    "id",
+    "ts",
+    "dur",
+    "cpu",
+    "utid",
+    "state",
+    "io_wait",
+    "blocked_function",
+    "waker_utid",
+    "waker_id",
+    "irq_context",
+    "ucpu"
+  ],
+  "frame_timeline_schema": [
+    "id",
+    "ts",
+    "dur",
+    "track_id",
+    "category",
+    "name",
+    "depth",
+    "parent_id",
+    "arg_set_id",
+    "display_frame_token",
+    "surface_frame_token",
+    "upid",
+    "layer_name",
+    "present_type",
+    "on_time_finish",
+    "gpu_composition",
+    "jank_type",
+    "jank_severity_type",
+    "prediction_type",
+    "jank_tag",
+    "jank_tag_experimental",
+    "jank_score",
+    "latched_unsignaled_count",
+    "addressable_unsignaled_latch_count",
+    "latched_fence_state"
+  ],
+  "offline_sql_parse": {
+    "queries": 19,
+    "errors": 0,
+    "labels": [
+      "app_process",
+      "app_threads",
+      "app_thread_states",
+      "app_cpu_slices",
+      "cpu_frequency",
+      "app_choreographer",
+      "app_marker_categories",
+      "app_marker_names",
+      "app_graphics_wait_slices",
+      "system_pipeline_categories",
+      "gpu_counters",
+      "data_loss",
+      "source_setup_errors",
+      "frame_timeline_availability",
+      "system_display_frame_timeline",
+      "trace_buffer_overwrites",
+      "trace_bounds",
+      "monotonic_clock_mapping",
+      "app_frame_timeline"
+    ],
+    "scope": "Empty trace; syntax/source availability only, not measurement correctness"
+  }
+}

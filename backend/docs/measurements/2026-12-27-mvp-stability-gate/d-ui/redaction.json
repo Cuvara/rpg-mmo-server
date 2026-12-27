@@ -1,0 +1,295 @@
+{
+  "run_id": "gate-d-20261227",
+  "steps": {
+    "login": {
+      "source": "08-persist-before",
+      "start": "12-27 22:33:57.000",
+      "end": "12-27 22:34:30.000"
+    },
+    "hud": {
+      "source": "08-persist-before",
+      "start": "12-27 22:34:30.000",
+      "end": "12-27 22:35:05.000"
+    },
+    "settings-volume-quality-language": {
+      "source": "08-persist-before",
+      "start": "12-27 22:35:05.000",
+      "end": "12-27 22:35:57.000"
+    },
+    "settings-persistence-restore": {
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:36:02.000",
+      "end": "12-27 22:36:55.000"
+    },
+    "report-friends": {
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:36:55.000",
+      "end": "12-27 22:39:50.000"
+    },
+    "report-chat": {
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:39:50.000",
+      "end": "12-27 22:40:55.000"
+    },
+    "matchmaking-empty": {
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:40:55.000",
+      "end": "12-27 22:41:15.000"
+    },
+    "matchmaking-content": {
+      "source": "22-after-logout",
+      "start": "12-27 22:41:15.000",
+      "end": "12-27 22:42:25.000"
+    },
+    "secure-account": {
+      "source": "22-after-logout",
+      "start": "12-27 22:42:25.000",
+      "end": "12-27 22:42:45.000"
+    },
+    "logout": {
+      "source": "22-after-logout",
+      "start": "12-27 22:42:45.000",
+      "end": "12-27 22:43:10.000"
+    }
+  },
+  "screenshots": {
+    "screen-01-login.png": {
+      "source": "01b-login.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-01-picker.png": {
+      "source": "01c-after-guest.png",
+      "reviewed": true,
+      "masks": [
+        [
+          294,
+          736,
+          426,
+          753
+        ]
+      ]
+    },
+    "screen-02-hud.png": {
+      "source": "02-hud.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-03-settings-open.png": {
+      "source": "03-settings-open.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-04-quality-mobile-volume-half.png": {
+      "source": "05-quality-mobile.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-05-persistence-after-relaunch.png": {
+      "source": "09-persist-after.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-06-friends-invite.png": {
+      "source": "11e-friends-longpress.png",
+      "reviewed": true,
+      "masks": [
+        [
+          0,
+          74,
+          98,
+          88
+        ]
+      ]
+    },
+    "screen-07-report-friends-open.png": {
+      "source": "13-report-friends-open.png",
+      "reviewed": true,
+      "masks": [
+        [
+          288,
+          730,
+          450,
+          742
+        ]
+      ]
+    },
+    "screen-08-report-friends-filled.png": {
+      "source": "13d-keyboard-hidden.png",
+      "reviewed": true,
+      "masks": [
+        [
+          288,
+          737,
+          450,
+          749
+        ]
+      ]
+    },
+    "screen-09-report-friends-result.png": {
+      "source": "13e-friends-result.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-10-chat.png": {
+      "source": "14-chat.png",
+      "reviewed": true,
+      "masks": [
+        [
+          0,
+          76,
+          42,
+          104
+        ]
+      ]
+    },
+    "screen-11-report-chat-open.png": {
+      "source": "15-report-chat-open.png",
+      "reviewed": true,
+      "masks": [
+        [
+          288,
+          723,
+          450,
+          735
+        ]
+      ]
+    },
+    "screen-12-report-chat-filled.png": {
+      "source": "15c-filled.png",
+      "reviewed": true,
+      "masks": [
+        [
+          288,
+          730,
+          450,
+          742
+        ]
+      ]
+    },
+    "screen-13-report-chat-result.png": {
+      "source": "15d-chat-result.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-14-matchmaking-empty.png": {
+      "source": "16-mm-empty.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-15-matchmaking-content.png": {
+      "source": "17b-mm-content.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-16-matchmaking-queued.png": {
+      "source": "18-mm-queued.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-17-matchmaking-cancelled.png": {
+      "source": "18b-mm-cancelled.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-18-secure-account.png": {
+      "source": "19-secure-open.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-19-logout-confirm-low.png": {
+      "source": "21-logout-confirm.png",
+      "reviewed": true,
+      "masks": []
+    },
+    "screen-20-after-logout.png": {
+      "source": "22-after-logout.png",
+      "reviewed": true,
+      "masks": []
+    }
+  },
+  "utc": "2026-12-27T15:44:34.401+00:00",
+  "logs": {
+    "login": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 17,
+      "source": "08-persist-before",
+      "start": "12-27 22:33:57.000",
+      "end": "12-27 22:34:30.000"
+    },
+    "hud": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 13,
+      "source": "08-persist-before",
+      "start": "12-27 22:34:30.000",
+      "end": "12-27 22:35:05.000"
+    },
+    "settings-volume-quality-language": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 1,
+      "source": "08-persist-before",
+      "start": "12-27 22:35:05.000",
+      "end": "12-27 22:35:57.000"
+    },
+    "settings-persistence-restore": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 31,
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:36:02.000",
+      "end": "12-27 22:36:55.000"
+    },
+    "report-friends": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 1,
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:36:55.000",
+      "end": "12-27 22:39:50.000"
+    },
+    "report-chat": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 0,
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:39:50.000",
+      "end": "12-27 22:40:55.000"
+    },
+    "matchmaking-empty": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 0,
+      "source": "16b-mm-empty-queue-tap",
+      "start": "12-27 22:40:55.000",
+      "end": "12-27 22:41:15.000"
+    },
+    "matchmaking-content": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 30,
+      "source": "22-after-logout",
+      "start": "12-27 22:41:15.000",
+      "end": "12-27 22:42:25.000"
+    },
+    "secure-account": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 0,
+      "source": "22-after-logout",
+      "start": "12-27 22:42:25.000",
+      "end": "12-27 22:42:45.000"
+    },
+    "logout": {
+      "error_lines": 0,
+      "exception_mentions": 0,
+      "retained_lines": 7,
+      "source": "22-after-logout",
+      "start": "12-27 22:42:45.000",
+      "end": "12-27 22:43:10.000"
+    }
+  },
+  "originals": "Outside repositories only"
+}

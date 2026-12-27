@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-27T12:37:29.620+00:00",
+  "app_stopped": true,
+  "restored": {
+    "stay_on_while_plugged_in": "7",
+    "accelerometer_rotation": "1",
+    "user_rotation": "0"
+  },
+  "originals": {
+    "stay_on_while_plugged_in": "7",
+    "accelerometer_rotation": "1",
+    "user_rotation": "0"
+  },
+  "exact_restoration": true
+}

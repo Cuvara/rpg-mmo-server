@@ -1,0 +1,339 @@
+{
+  "aggregates": {
+    "control": {
+      "arm": "control",
+      "samples": 6,
+      "included_samples": 6,
+      "excluded_samples": 0,
+      "frames": 759,
+      "hwui_frames": 0,
+      "pids": [
+        "20872"
+      ],
+      "retained_interval_seconds": 25.107328949,
+      "intervals": 753,
+      "median_ms": 33.349323,
+      "mean_ms": 33.34306633333333,
+      "p90_ms": 33.585416,
+      "p99_ms": 33.74698,
+      "min_ms": 32.527135,
+      "max_ms": 34.014114,
+      "three_vsync_share_percent": 0.0,
+      "jank_share_percent": 0.0,
+      "pss_mib": {
+        "median": 354.044921875,
+        "min": 346.8984375,
+        "max": 354.078125,
+        "first": 346.8984375,
+        "last": 354.078125
+      },
+      "java_mib": {
+        "median": 9.03125,
+        "min": 2.41015625,
+        "max": 9.1015625,
+        "first": 2.41015625,
+        "last": 9.03125
+      },
+      "native_mib": {
+        "median": 35.2265625,
+        "min": 35.19921875,
+        "max": 35.2578125,
+        "first": 35.2578125,
+        "last": 35.19921875
+      },
+      "graphics_mib": {
+        "median": 28.01953125,
+        "min": 28.01953125,
+        "max": 28.01953125,
+        "first": 28.01953125,
+        "last": 28.01953125
+      },
+      "cadence_seconds": [
+        29.999462199994014,
+        29.999928200006252,
+        30.00044909999997,
+        29.999905499993474,
+        30.000000500003807
+      ]
+    },
+    "world": {
+      "arm": "world",
+      "samples": 20,
+      "included_samples": 20,
+      "excluded_samples": 0,
+      "frames": 2532,
+      "hwui_frames": 0,
+      "pids": [
+        "20872"
+      ],
+      "retained_interval_seconds": 92.194989132,
+      "intervals": 2512,
+      "median_ms": 33.407161,
+      "mean_ms": 36.70182688375796,
+      "p90_ms": 49.991667,
+      "p99_ms": 50.273072,
+      "min_ms": 16.625729,
+      "max_ms": 50.457396,
+      "three_vsync_share_percent": 20.18312101910828,
+      "jank_share_percent": 9.63375796178344,
+      "pss_mib": {
+        "median": 367.19287109375,
+        "min": 366.400390625,
+        "max": 367.9375,
+        "first": 367.1875,
+        "last": 367.091796875
+      },
+      "java_mib": {
+        "median": 8.697265625,
+        "min": 8.68359375,
+        "max": 9.24609375,
+        "first": 9.24609375,
+        "last": 8.6875
+      },
+      "native_mib": {
+        "median": 31.7109375,
+        "min": 31.69921875,
+        "max": 36.6640625,
+        "first": 36.6640625,
+        "last": 31.7109375
+      },
+      "graphics_mib": {
+        "median": 30.86328125,
+        "min": 30.6328125,
+        "max": 30.875,
+        "first": 30.6328125,
+        "last": 30.875
+      },
+      "cadence_seconds": [
+        30.00010230000771,
+        29.999679999993532,
+        30.0003216000041,
+        29.9998709000065,
+        29.9998726999911,
+        29.99996749999991,
+        30.000404499995057,
+        29.99950550000358,
+        30.002485100005288,
+        29.997679699998116,
+        30.000488799996674,
+        29.999623099996825,
+        29.9997546000086,
+        30.00333320000209,
+        29.999746200002846,
+        29.997242999990704,
+        29.999623600000632,
+        30.00166249999893,
+        29.998423600001843
+      ]
+    }
+  },
+  "checks": {
+    "arms": {
+      "control": {
+        "duration_seconds": 182.23107840000011,
+        "samples": 6,
+        "duration_met": true,
+        "absolute_bounds_passed": 6,
+        "non_overlap_passed": 6,
+        "cadence_min_seconds": 29.999462199994014,
+        "cadence_max_seconds": 30.00044909999997
+      },
+      "world": {
+        "duration_seconds": 603.3792860999965,
+        "samples": 20,
+        "duration_met": true,
+        "absolute_bounds_passed": 20,
+        "non_overlap_passed": 20,
+        "cadence_min_seconds": 29.997242999990704,
+        "cadence_max_seconds": 30.00333320000209
+      }
+    },
+    "same_process": true,
+    "rotation": {
+      "rotation-control-start.json": {
+        "settings_locked": true,
+        "display_rotation_values": [
+          "0",
+          "0",
+          "0"
+        ],
+        "portrait_proven": true
+      },
+      "rotation-control-mid.json": {
+        "settings_locked": true,
+        "display_rotation_values": [
+          "0",
+          "0",
+          "0"
+        ],
+        "portrait_proven": true
+      },
+      "rotation-control-end.json": {
+        "settings_locked": true,
+        "display_rotation_values": [
+          "0",
+          "0",
+          "0"
+        ],
+        "portrait_proven": true
+      },
+      "rotation-world-start.json": {
+        "settings_locked": true,
+        "display_rotation_values": [
+          "0",
+          "0",
+          "0"
+        ],
+        "portrait_proven": true
+      },
+      "rotation-world-mid.json": {
+        "settings_locked": true,
+        "display_rotation_values": [
+          "0",
+          "0",
+          "0"
+        ],
+        "portrait_proven": true
+      },
+      "rotation-world-end.json": {
+        "settings_locked": true,
+        "display_rotation_values": [
+          "0",
+          "0",
+          "0"
+        ],
+        "portrait_proven": true
+      }
+    },
+    "orientation_valid": true,
+    "cleanup": "DEFERRED_TO_LEG_D (no end.json)",
+    "last_phone_or_status_operation_utc": "2026-12-27T15:12:47.847+00:00",
+    "window_seconds": 1134.847,
+    "within_window": true,
+    "status": [
+      {
+        "file": "status-start.json",
+        "utc": "2026-12-27T14:54:34.372+00:00",
+        "start_utc": "2026-12-27T14:54:33.804+00:00",
+        "start_monotonic": 118725.2869506,
+        "end_monotonic": 118725.8551395,
+        "http_status": 200,
+        "body": {
+          "ok": true,
+          "tick_rate": 60,
+          "sim_critical_hz": 60,
+          "sim_world_hz": 15,
+          "sim_background_hz": 5,
+          "achieved_tick_hz": 60.02055061986065,
+          "players_online": 0,
+          "entities": 4,
+          "enemies_alive": 4,
+          "player_respawns": 80,
+          "uptime_seconds": 31823
+        }
+      },
+      {
+        "file": "status-world-start.json",
+        "utc": "2026-12-27T15:02:46.839+00:00",
+        "start_utc": "2026-12-27T15:02:46.378+00:00",
+        "start_monotonic": 119217.8609216,
+        "end_monotonic": 119218.321922,
+        "http_status": 200,
+        "body": {
+          "ok": true,
+          "tick_rate": 60,
+          "sim_critical_hz": 60,
+          "sim_world_hz": 15,
+          "sim_background_hz": 5,
+          "achieved_tick_hz": 59.98609891141742,
+          "players_online": 1,
+          "entities": 76,
+          "enemies_alive": 75,
+          "player_respawns": 82,
+          "uptime_seconds": 32316
+        }
+      },
+      {
+        "file": "status-world-mid.json",
+        "utc": "2026-12-27T15:07:47.940+00:00",
+        "start_utc": "2026-12-27T15:07:47.418+00:00",
+        "start_monotonic": 119518.9004929,
+        "end_monotonic": 119519.4229979,
+        "http_status": 200,
+        "body": {
+          "ok": true,
+          "tick_rate": 60,
+          "sim_critical_hz": 60,
+          "sim_world_hz": 15,
+          "sim_background_hz": 5,
+          "achieved_tick_hz": 59.98979726522502,
+          "players_online": 1,
+          "entities": 76,
+          "enemies_alive": 75,
+          "player_respawns": 99,
+          "uptime_seconds": 32617
+        }
+      },
+      {
+        "file": "status-world-end.json",
+        "utc": "2026-12-27T15:12:47.847+00:00",
+        "start_utc": "2026-12-27T15:12:47.336+00:00",
+        "start_monotonic": 119818.8185096,
+        "end_monotonic": 119819.3295253,
+        "http_status": 200,
+        "body": {
+          "ok": true,
+          "tick_rate": 60,
+          "sim_critical_hz": 60,
+          "sim_world_hz": 15,
+          "sim_background_hz": 5,
+          "achieved_tick_hz": 60.0031481618676,
+          "players_online": 1,
+          "entities": 76,
+          "enemies_alive": 75,
+          "player_respawns": 115,
+          "uptime_seconds": 32917
+        }
+      }
+    ],
+    "server_uptime_increases": true,
+    "world_players_present": true,
+    "operation_log_last_non_surface_matches": {
+      "passed": 26,
+      "total": 26
+    },
+    "registered_bounds": {
+      "p99_ms": 50.273072,
+      "p99_bound_ms": 50.5,
+      "p99_pass": true,
+      "ge45_share_percent": 20.18312101910828,
+      "ge45_bound_percent": 14.36,
+      "ge45_pass": false
+    },
+    "pooled_min_ms": 16.625729,
+    "pooled_min_pass": true,
+    "world_seconds_met": true,
+    "historical_low_reference": {
+      "source": "2026-12-27-android-perf-attribution.md Low world arm (perf-b-20261227-52094320270); historical, not a same-session control",
+      "median_ms": 33.366953,
+      "p90_ms": 49.979791,
+      "p99_ms": 50.314479,
+      "max_ms": 50.561979,
+      "mean_ms": 35.68,
+      "ge45_share_percent": 14.36,
+      "gt50_share_percent": 9.68,
+      "pss_median_mib": 362.687988,
+      "delta": {
+        "median_ms": 0.0402079999999998,
+        "p90_ms": 0.011876000000000886,
+        "p99_ms": -0.04140699999999953,
+        "max_ms": -0.1045829999999981,
+        "mean_ms": 1.02182688375796,
+        "ge45_share_percent": 5.823121019108282,
+        "gt50_share_percent": -0.04624203821656003,
+        "pss_median_mib": 4.5048830937499815
+      }
+    },
+    "validity": "VALID"
+  }
+}

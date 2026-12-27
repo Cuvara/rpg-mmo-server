@@ -1,0 +1,12 @@
+12-27 23:49:28.270  9536  9585 I Unity   : Built from '6000.6/staging' branch, Version '6000.6.7f1 (b22767f04f04)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'armeabi-v7a', Stripping 'Enabled'
+12-27 23:49:28.271  9536  9585 I Unity   : Device Model 'samsung SM-A025F', OS 'Android OS 12 (API 31)'
+12-27 23:49:34.643  9536  9585 I Unity   : [FrameRateCap] targetFrameRate = -1 (platform default = 0 for Android; vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-27 23:49:34.655  9536  9585 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, statusUrl, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+12-27 23:49:34.665  9536  9585 I Unity   : [transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+12-27 23:49:34.666  9536  9585 I Unity   : [transport-security] gateway → <address>: TLS, pinned to the baked certificate
+12-27 23:49:34.667  9536  9585 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-27 23:49:34.668  9536  9585 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-27 23:49:34.679  9536  9585 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-27 23:49:35.616  9536  9585 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=<endpoint> map=map_01 device=<identity>
+12-27 23:49:35.617  9536  9585 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-27 23:49:35.668  9536  9585 I Unity   : [DOTSNet] login: waiting for the login screen

@@ -1,0 +1,98 @@
+{
+  "platform": "windows",
+  "run_id": 52119327529,
+  "observed_utc": "2026-12-27T14:58:59.327+00:00",
+  "status": "completed",
+  "conclusion": "failure",
+  "headSha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "headBranch": "develop",
+  "attempt": 2,
+  "createdAt": "2026-12-27T13:59:53Z",
+  "updatedAt": "2026-12-27T14:56:06Z",
+  "failed_jobs": [
+    {
+      "name": "Dev / Windows / Standalone",
+      "job_id": 161180650197,
+      "started_utc": "2026-12-27T14:52:05Z",
+      "completed_utc": "2026-12-27T14:55:36Z",
+      "failed_steps": [
+        {
+          "name": "Build with GameCI (docker)",
+          "number": 28,
+          "startedAt": "2026-12-27T14:52:48Z",
+          "completedAt": "2026-12-27T14:55:29Z"
+        }
+      ]
+    },
+    {
+      "name": "Dev / Final Report",
+      "job_id": 161182049332,
+      "started_utc": "2026-12-27T14:55:42Z",
+      "completed_utc": "2026-12-27T14:55:49Z",
+      "failed_steps": [
+        {
+          "name": "Write step summary",
+          "number": 5,
+          "startedAt": "2026-12-27T14:55:46Z",
+          "completedAt": "2026-12-27T14:55:46Z"
+        }
+      ]
+    }
+  ],
+  "failure_excerpts": [
+    "Dev / Windows / Standalone\tUNKNOWN STEP\t2026-12-27T14:55:24.5663750Z Killed",
+    "Dev / Windows / Standalone\tUNKNOWN STEP\t2026-12-27T14:55:29.9299246Z ##[error]Build failed with exit code 137",
+    "Dev / Final Report\tUNKNOWN STEP\t2026-12-27T14:55:46.1150865Z ##[error]Pipeline failed at 03 BUILD ARTIFACTS / Windows64 (failure). See the matching job logs.",
+    "Dev / Final Report\tUNKNOWN STEP\t2026-12-27T14:55:46.1183721Z ##[error]Process completed with exit code 1."
+  ],
+  "artifacts": [
+    {
+      "id": 17982682647,
+      "name": "IndieRPGMMOAdventure_0.5.0_23_development_windows-manifest",
+      "size_in_bytes": 921,
+      "digest": "sha256:ea5c26155d21b1106e510a08ab568488fb94c46f20e0f726f4fe10796f30de13"
+    },
+    {
+      "id": 17982647963,
+      "name": "IndieRPGMMOAdventure_0.5.0_23_development_windows-log-summary",
+      "size_in_bytes": 226,
+      "digest": "sha256:575a396a9a4318c0967ee4b0bc9ce757a20cd4280ab84972f690b7929a50cd60"
+    },
+    {
+      "id": 17982469165,
+      "name": "pipeline-result-build-Windows64",
+      "size_in_bytes": 336,
+      "digest": "sha256:33318cd8a4b75457d76ef898af53cdf4f2c85734de560d601e956c57d4604d1e"
+    },
+    {
+      "id": 17982314728,
+      "name": "IndieRPGMMOAdventure_0.5.0_23_development_windows-logs",
+      "size_in_bytes": 1253,
+      "digest": "sha256:458a76c53c83b130c26fcb1cf48b0a5d66beac2e6bca74b6c811b670213a8363"
+    },
+    {
+      "id": 17979758060,
+      "name": "pipeline-result-build-Windows64",
+      "size_in_bytes": 338,
+      "digest": "sha256:f30899f6a85bcce1943e5e830c5afd0ef2ad2dc4dea265794480963457cea43b"
+    },
+    {
+      "id": 17979713117,
+      "name": "IndieRPGMMOAdventure_0.5.0_23_development_windows-manifest",
+      "size_in_bytes": 921,
+      "digest": "sha256:e6f118b40c38c0bc4e04ce6004746160b9e33a0023a24fbdb31783c3dcf2de2a"
+    },
+    {
+      "id": 17979653220,
+      "name": "IndieRPGMMOAdventure_0.5.0_23_development_windows-log-summary",
+      "size_in_bytes": 226,
+      "digest": "sha256:9e5f0996aeaafa04ac7aef3ab33832e527c250d12c2a5af298cf921e6c53580e"
+    },
+    {
+      "id": 17979483890,
+      "name": "IndieRPGMMOAdventure_0.5.0_23_development_windows-logs",
+      "size_in_bytes": 1251,
+      "digest": "sha256:842aa6868c8ffc163a6f2da19d5cf84281195ceb88db688e1e577c5d55222df2"
+    }
+  ]
+}

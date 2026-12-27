@@ -1,0 +1,20 @@
+{
+  "start_utc": "2026-12-27T15:06:32.853+00:00",
+  "source_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "unity_version": "6000.6.7f1",
+  "pid": 19396,
+  "free_ram_kib_before": 16789552,
+  "unity_lock_acquired": true,
+  "build_log_relative_to_scratch": "Logs/windows-build.log",
+  "options": "batchmode nographics Win64; job-worker-count 4",
+  "server_key_supplied": true,
+  "tls_pin_supplied": true,
+  "backend_hosts_supplied": 3,
+  "credentials_printed": false,
+  "local_build": true,
+  "cloud_windows_build_failing": true,
+  "end_utc": "2026-12-27T15:16:34.439+00:00",
+  "returncode": 0,
+  "lock_released_utc": "2026-12-27T15:16:35.676+00:00",
+  "unity_lock_exists_after": false
+}

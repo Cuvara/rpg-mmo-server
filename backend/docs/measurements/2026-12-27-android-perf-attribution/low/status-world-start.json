@@ -1,0 +1,20 @@
+{
+  "utc": "2026-12-27T12:49:12.126+00:00",
+  "start_utc": "2026-12-27T12:49:11.664+00:00",
+  "start_monotonic": 111203.1468833,
+  "end_monotonic": 111203.6092005,
+  "http_status": 200,
+  "body": {
+    "ok": true,
+    "tick_rate": 60,
+    "sim_critical_hz": 60,
+    "sim_world_hz": 15,
+    "sim_background_hz": 5,
+    "achieved_tick_hz": 60.02544054774188,
+    "players_online": 1,
+    "entities": 76,
+    "enemies_alive": 75,
+    "player_respawns": 42,
+    "uptime_seconds": 24301
+  }
+}

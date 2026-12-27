@@ -1,0 +1,14 @@
+{
+  "note": "Byte counts of the private soak-span client log segments, and the positive control that the same filters captured this client's lines during setup.",
+  "phone_soak_stream_bytes": 0,
+  "windows_soak_segment_bytes": 0,
+  "phone_filter": "adb logcat --pid=<app pid> -v threadtime Unity:V *:S (same PID in all 31 samples)",
+  "windows_source": "Player.log of the launched PID, bytes after the pre-soak offset",
+  "setup_positive_control": {
+    "phone_state_transition_lines": 4,
+    "windows_state_transition_lines": 4,
+    "phone_in_world_lines": 1,
+    "windows_in_world_lines": 1
+  },
+  "interpretation": "Both rendered clients wrote nothing during the soak. The client logs every NetworkClientState change ('[DOTSNet] State -> X', MainSessionDriver.OnStateChanged) and a reconnect passes through Ended and Reconnecting, so an empty segment means no state change was logged. This is evidence by silence plus process liveness and players_online, not a positive per-minute heartbeat."
+}

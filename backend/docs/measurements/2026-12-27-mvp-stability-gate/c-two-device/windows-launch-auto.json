@@ -1,0 +1,13 @@
+{
+  "utc": "2026-12-27T15:51:31.640+00:00",
+  "monotonic": 122143.1193124,
+  "windowed": true,
+  "width": 1280,
+  "height": 720,
+  "extra_flags": [
+    "-autoLogin"
+  ],
+  "backend_overrides": 0,
+  "free_ram_kib": 16154408,
+  "pid": 20040
+}

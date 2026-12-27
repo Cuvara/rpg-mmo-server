@@ -1,0 +1,34 @@
+12-27 19:43:32.270 20368 20393 I Unity   : Built from '6000.6/staging' branch, Version '6000.6.7f1 (b22767f04f04)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'armeabi-v7a', Stripping 'Enabled'
+12-27 19:43:32.270 20368 20393 I Unity   : Device Model 'samsung SM-A025F', OS 'Android OS 12 (API 31)'
+12-27 19:43:38.002 20368 20393 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-27 19:43:38.014 20368 20393 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, statusUrl, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+12-27 19:43:38.026 20368 20393 I Unity   : [transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+12-27 19:43:38.026 20368 20393 I Unity   : [transport-security] gateway → <address>: TLS, pinned to the baked certificate
+12-27 19:43:38.027 20368 20393 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-27 19:43:38.028 20368 20393 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-27 19:43:38.041 20368 20393 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-27 19:43:38.916 20368 20393 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=<endpoint> map=map_01 device=<identity>
+12-27 19:43:38.918 20368 20393 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-27 19:43:38.968 20368 20393 I Unity   : [DOTSNet] login: waiting for the login screen
+12-27 19:44:09.867 20368 20393 I Unity   : [Settings] picked guest (Position)
+12-27 19:44:09.868 20368 20393 I Unity   : [Settings] first tap at (960, 1978.667) picked guest in EconomyUI-container (entry button hit: False)
+12-27 19:44:10.853 20368 20393 I Unity   : [Nakama] Authenticated as <identity> (username=<identity>)
+12-27 19:44:10.920 20368 20393 I Unity   : [DOTSNet] login: Guest chosen
+12-27 19:44:10.923 20368 20393 I Unity   : [DOTSNet] Authenticating device=<identity>
+12-27 19:44:10.925 20368 20393 I Unity   : [DOTSNet] Auth OK, user_id=<identity>
+12-27 19:44:10.928 20368 20393 I Unity   : [DOTSNet] character picker: waiting for the player
+12-27 19:48:40.912 20368 20393 I Unity   : [DOTSNet] character picker: picked <character identity>
+12-27 19:48:40.914 20368 20393 I Unity   : [DOTSNet] character: <character identity>
+12-27 19:48:40.917 20368 20393 I Unity   : [DOTSNet] State -> Authenticating
+12-27 19:48:42.524 20368 20393 I Unity   : [Net] authenticated with the gateway as <identity>
+12-27 19:48:42.527 20368 20393 I Unity   : [DOTSNet] State -> Assigning
+12-27 19:48:42.714 20368 20393 I Unity   : [Net] map 'map_01' assigned to <address>:9000 over KCP/UDP
+12-27 19:48:42.722 20368 20393 I Unity   : [DOTSNet] State -> Joining
+12-27 19:48:43.218 20368 20393 I Unity   : [Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+12-27 19:48:43.293 20368 20393 I Unity   : [Net] joined <address>:9000 as <identity>
+12-27 19:48:43.295 20368 20393 I Unity   : [DOTSNet] State -> InWorld
+12-27 19:48:43.297 20368 20393 I Unity   : [DOTSNet] IN WORLD as <identity>
+12-27 19:48:43.334 20368 20393 I Unity   : [DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+12-27 19:48:43.338 20368 20393 I Unity   : [DotsWorldBridge] Session began: view generation 2, binder and predictor reset.
+12-27 19:48:55.042 20368 20393 I Unity   : [Settings] entry pressed: opening
+12-27 19:50:48.527 20368 20393 I Unity   : [Settings] entry pressed: opening

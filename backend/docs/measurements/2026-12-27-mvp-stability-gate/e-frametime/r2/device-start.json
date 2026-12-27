@@ -1,0 +1,12 @@
+{
+  "utc": "2026-12-27T16:49:09.922+00:00",
+  "model": "SM-A025F\r\n",
+  "android_release": "12\r\n",
+  "abis": "armeabi-v7a,armeabi\r\n",
+  "device_time": "2026-12-27T23:49:09+0700\r\n",
+  "size": "Physical size: 720x1600\r\n",
+  "density": "Physical density: 280\r\n",
+  "thermalservice": "IsStatusOverride: false\r\nThermalEventListeners:\r\n\tcallbacks: 1\r\n\tkilled: false\r\n\tbroadcasts count: -1\r\nThermalStatusListeners:\r\n\tcallbacks: 8\r\n\tkilled: false\r\n\tbroadcasts count: -1\r\nThermal Status: 0\r\nCached temperatures:\r\nHAL Ready: false\r\n",
+  "battery": "Current Battery Service state:\r\n  AC powered: false\r\n  USB powered: true\r\n  Wireless powered: false\r\n  Max charging current: 0\r\n  Max charging voltage: 0\r\n  Charge counter: 5175000\r\n  status: 5\r\n  health: 2\r\n  present: true\r\n  level: 100\r\n  scale: 100\r\n  voltage: 4393\r\n  temperature: 276\r\n  technology: Li-ion\r\n  batteryMiscEvent: 0\r\n  batteryCurrentEvent: 0\r\n  mSecPlugTypeSummary: 2\r\n  LED Charging: true\r\n  LED Low Battery: true\r\n  current now: 30212\r\n  charge counter: 5175000\r\n  Adaptive Fast Charging Settings: true\r\n  Super Fast Charging Settings: false\r\nUSE_FAKE_BATTERY: false\r\nFEATURE_WIRELESS_FAST_CHARGER_CONTROL: false\r\n  mWasUsedWirelessFastChargerPreviously: false\r\n  mWirelessFastChargingSettingsEnable: true\r\nLLB CAL: 20210524\r\nLLB MAN: 20210529\r\nLLB CURRENT: YEAR2026M10D1\r\nLLB DIFF: 278\r\n  mSavedBatteryBeginningDate: 0\r\nSEC_FEATURE_BATTERY_FULL_CAPACITY: false\r\n  mFullCapacityEnable: false\r\nFEATURE_HICCUP_CONTROL: false\r\nFEATURE_SUPPORTED_DAILY_BOARD: false\r\nSEC_FEATURE_BATTERY_LIFE_EXTENDER: false\r\nSEC_FEATURE_USE_WIRELESS_POWER_SHARING: false\r\nhealth: vendor.samsung.hardware.health@2.0::ISehHealth@Proxy\r\nBatteryInfoBackUp\r\n  mSavedBatteryAsoc: -1\r\n  mSavedBatteryMaxTemp: 446\r\n  mSavedBatteryMaxCurrent: 2705385\r\n  mSavedBatteryUsage: 12660\r\n  FEATURE_SAVE_BATTERY_CYCLE: true\r\n  SEC_FEATURE_PREVENT_SWELLING: false\r\n",
+  "display_refresh": "fps=60.000004\r\nrefreshRate=60.000004\r\n"
+}

@@ -1,0 +1,19 @@
+{
+  "utc": "2026-12-27T15:56:45.608+00:00",
+  "text_files_scanned": 45,
+  "generated_text_files_scanned": 39,
+  "generic_counts": {
+    "ipv4": 0,
+    "private_host": 0,
+    "uuid": 0,
+    "local_path": 0,
+    "secret_material": 0
+  },
+  "private_literal_target_count": 3,
+  "private_literal_matches": 0,
+  "findings": [],
+  "screenshot_count": 11,
+  "pixel_review": "Each exported screenshot must be visually inspected and listed in redaction.json; text scan cannot inspect pixels",
+  "peer_secrets_used": false,
+  "parent_final_literal_scan_required": true
+}

@@ -1,0 +1,14 @@
+Device clock UTC+7; 12-27 22:34:30.000 <= timestamp < 12-27 22:35:05.000.
+12-27 22:34:44.520   642   792 I Unity   : [DOTSNet] character picker: <character identity>
+12-27 22:34:44.522   642   792 I Unity   : [DOTSNet] character: <character identity>
+12-27 22:34:44.525   642   792 I Unity   : [DOTSNet] State -> Authenticating
+12-27 22:34:46.110   642   792 I Unity   : [Net] authenticated with the gateway as <identity>
+12-27 22:34:46.112   642   792 I Unity   : [DOTSNet] State -> Assigning
+12-27 22:34:46.296   642   792 I Unity   : [Net] map 'map_01' assigned to <address>:9000 over KCP/UDP
+12-27 22:34:46.308   642   792 I Unity   : [DOTSNet] State -> Joining
+12-27 22:34:46.824   642   792 I Unity   : [Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+12-27 22:34:46.896   642   792 I Unity   : [Net] joined <address>:9000 as <identity>
+12-27 22:34:46.898   642   792 I Unity   : [DOTSNet] State -> InWorld
+12-27 22:34:46.900   642   792 I Unity   : [DOTSNet] IN WORLD as <identity>
+12-27 22:34:46.940   642   792 I Unity   : [DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+12-27 22:34:46.940   642   792 I Unity   : [DotsWorldBridge] Session began: view generation 2, binder and predictor reset.

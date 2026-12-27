@@ -1,0 +1,33 @@
+{
+  "text_files_scanned": 56,
+  "matches": {
+    "ipv4": 0,
+    "deployment_host": 0,
+    "uuid_identity": 0,
+    "jwt": 0,
+    "pem": 0,
+    "local_user_path": 0,
+    "absolute_local_path": 0,
+    "local_username": 0,
+    "serial": 0,
+    "character": 0
+  },
+  "finding_files": {},
+  "syntax": {
+    "python_files": 8,
+    "errors": 0,
+    "method": "ast.parse; isolated Python; no bytecode"
+  },
+  "parse": {
+    "json_documents": 31,
+    "jsonl_streams": 3,
+    "jsonl_records": 332,
+    "errors": 0
+  },
+  "whitespace": {
+    "trailing_lines": 0,
+    "git_diff_check_exit_code": 0
+  },
+  "tests": "NOT_RUN: task spec reserves test suites for the verify session",
+  "limitation": "Patterns and known local identity literals only; final secret literal scan belongs to parent; exported image pixels require visual review"
+}

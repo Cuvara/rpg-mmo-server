@@ -1,0 +1,147 @@
+{
+  "screenshots": [
+    {
+      "file": "screen-phone-start.png",
+      "captured_utc": "2026-12-27T15:50:55.648+00:00",
+      "content": "phone login screen after fresh install",
+      "size": [
+        720,
+        1600
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-phone-after-guest.png",
+      "captured_utc": "2026-12-27T15:51:14.955+00:00",
+      "content": "phone character picker after guest login",
+      "size": [
+        720,
+        1600
+      ],
+      "masked": [
+        {
+          "box": [
+            290,
+            732,
+            430,
+            758
+          ],
+          "reason": "character name in picker row"
+        }
+      ],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-phone-sees-windows-1.png",
+      "captured_utc": "2026-12-27T15:51:47.375+00:00",
+      "content": "phone in world, first capture: only one capsule visible (green)",
+      "size": [
+        720,
+        1600
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-phone-sees-windows-2.png",
+      "captured_utc": "2026-12-27T15:52:16.756+00:00",
+      "content": "phone in world: local blue capsule only, remote off-frame",
+      "size": [
+        720,
+        1600
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-phone-burst-6.png",
+      "captured_utc": "2026-12-27T15:53:05.158+00:00",
+      "content": "phone in world: local blue capsule and remote green capsule (Windows player)",
+      "size": [
+        720,
+        1600
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-phone-end.png",
+      "captured_utc": "2026-12-27T15:54:09.511+00:00",
+      "content": "phone at end of hold: local blue only, remote off-frame",
+      "size": [
+        720,
+        1600
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-win-login-1.png",
+      "captured_utc": "2026-12-27T15:50:46.530+00:00",
+      "content": "Windows login screen, first launch (posted input did not land)",
+      "size": [
+        1280,
+        720
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-win-sees-phone-1.png",
+      "captured_utc": "2026-12-27T15:51:47.633+00:00",
+      "content": "Windows in world: local blue and remote green (phone player)",
+      "size": [
+        1280,
+        720
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-win-sees-phone-2.png",
+      "captured_utc": "2026-12-27T15:52:17.036+00:00",
+      "content": "Windows in world: local blue and remote green",
+      "size": [
+        1280,
+        720
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-win-sees-phone-3.png",
+      "captured_utc": "2026-12-27T15:53:32.601+00:00",
+      "content": "Windows in world: local blue and remote green",
+      "size": [
+        1280,
+        720
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    },
+    {
+      "file": "screen-win-end.png",
+      "captured_utc": "2026-12-27T15:54:09.767+00:00",
+      "content": "Windows at end of hold: local blue and remote green",
+      "size": [
+        1280,
+        720
+      ],
+      "masked": [],
+      "visually_inspected": true,
+      "identity_text_visible_after_mask": false
+    }
+  ],
+  "originals": "kept outside the repository"
+}

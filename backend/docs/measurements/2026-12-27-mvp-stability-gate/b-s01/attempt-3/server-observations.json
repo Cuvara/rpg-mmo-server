@@ -1,0 +1,87 @@
+{
+  "source": "server/status.ndjson from fresh wrapper HTTP requests",
+  "note": "Sparse observations, not the configured 1 Hz/5 Hz probe cadence",
+  "status_samples": [
+    {
+      "_mono": 115908.3407788,
+      "_st": null,
+      "ok": true,
+      "players_online": 0,
+      "current_tick": 2218,
+      "tick_rate": 60,
+      "achieved_tick_hz": 60.00394361786269
+    },
+    {
+      "_mono": 115912.3853611,
+      "_st": null,
+      "ok": true,
+      "players_online": 0,
+      "current_tick": 2461,
+      "tick_rate": 60,
+      "achieved_tick_hz": 59.9975786777173
+    },
+    {
+      "_mono": 115916.5052535,
+      "_st": null,
+      "ok": true,
+      "players_online": 3,
+      "current_tick": 2707,
+      "tick_rate": 60,
+      "achieved_tick_hz": 60.00234106324021
+    },
+    {
+      "_mono": 115920.7868467,
+      "_st": 0.8528390999999829,
+      "ok": true,
+      "players_online": 3,
+      "current_tick": 2964,
+      "tick_rate": 60,
+      "achieved_tick_hz": 60.02000843866438
+    },
+    {
+      "_mono": 115925.1366326,
+      "_st": 5.202625000005355,
+      "ok": true,
+      "players_online": 3,
+      "current_tick": 3225,
+      "tick_rate": 60,
+      "achieved_tick_hz": 59.994236170277674
+    },
+    {
+      "_mono": 115929.4800569,
+      "_st": 9.546049300013692,
+      "ok": true,
+      "players_online": 3,
+      "current_tick": 3486,
+      "tick_rate": 60,
+      "achieved_tick_hz": 59.992184938052496
+    },
+    {
+      "_mono": 115933.7870564,
+      "_st": 13.853048800010583,
+      "ok": true,
+      "players_online": 3,
+      "current_tick": 3745,
+      "tick_rate": 60,
+      "achieved_tick_hz": 59.98909275340892
+    },
+    {
+      "_mono": 115938.0554809,
+      "_st": 18.1214733000088,
+      "ok": true,
+      "players_online": 0,
+      "current_tick": 4000,
+      "tick_rate": 60,
+      "achieved_tick_hz": 60.01846343526476
+    },
+    {
+      "_mono": 115942.1001174,
+      "_st": 22.16610980000405,
+      "ok": true,
+      "players_online": 0,
+      "current_tick": 4243,
+      "tick_rate": 60,
+      "achieved_tick_hz": 59.98001732733731
+    }
+  ]
+}
