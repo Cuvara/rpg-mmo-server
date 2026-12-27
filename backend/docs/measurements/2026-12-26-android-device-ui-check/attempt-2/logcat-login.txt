@@ -1,0 +1,19 @@
+Device clock UTC+7; 12-27 06:45:50 <= timestamp < 12-27 06:46:28.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 06:45:50.336  3693  3716 E Unity   : java.lang.ClassNotFoundException: Didn't find class "<optional AssetPackManager class>" on path: DexPathList[[zip file "<app-install-path>],nativeLibraryDirectories=[<app-install-path> <app-install-path> /system/lib, /system/system_ext/lib]]
+12-27 06:45:57.249  3693  3716 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-27 06:45:57.281  3693  3716 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, statusUrl, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+12-27 06:45:57.302  3693  3716 I Unity   : [transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+12-27 06:45:57.302  3693  3716 I Unity   : [transport-security] gateway → <address>: TLS, pinned to the baked certificate
+12-27 06:45:57.303  3693  3716 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-27 06:45:57.304  3693  3716 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-27 06:45:57.331  3693  3716 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-27 06:45:58.392  3693  3716 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=https://<address>:7350 map=map_01 device=<identity>
+12-27 06:45:58.393  3693  3716 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-27 06:45:58.451  3693  3716 I Unity   : [DOTSNet] login: waiting for the login screen
+12-27 06:46:01.017  3693  3716 W Unity   : Additional Lights Cookie Format (GrayscaleHigh) is not supported by the platform. Falling back to 32-bit format (RGBA8 UNorm)
+12-27 06:46:17.854  3693  3716 I Unity   : [Nakama] Authenticated as <identity> (username=<identity>)
+12-27 06:46:17.862  3693  3716 I Unity   : [DOTSNet] login: Guest chosen
+12-27 06:46:17.871  3693  3716 I Unity   : [DOTSNet] Authenticating device=<identity>
+12-27 06:46:17.872  3693  3716 I Unity   : [DOTSNet] Auth OK, user_id=<identity>
+12-27 06:46:17.878  3693  3716 I Unity   : [DOTSNet] character picker: waiting for the player

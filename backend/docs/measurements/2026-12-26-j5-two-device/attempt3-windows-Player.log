@@ -1,0 +1,46 @@
+# J5 attempt 3: Windows Player.log, filtered (2026-12-26)
+# Player: StandaloneWindows64.exe from run 51968826287, PID 26156, started 16:52:36Z with display flags only:
+#   -screen-fullscreen 0 -screen-width 1280 -screen-height 720   (no backend flag, no override file)
+# Player.log has no timestamps. Log closed at 17:05:30Z when the player was closed by its PID.
+# Filter: lines with their original line number that start with a [Tag] or an exception type, plus the Unity version
+# header; repeated exception lines shown once with a count at the end. Redacted: VM address, user/character ids,
+# Nakama username, local user name.
+
+7:Initialize engine version: 6000.6.7f1 (b22767f04f04)
+8:[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+28:[FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+29:[Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+30:[transport-security] Nakama (auth, meta) → <vm-ip>: https, pinned to the baked certificate
+31:[transport-security] gateway → <vm-ip>: TLS, pinned to the baked certificate
+32:[transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+33:[transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+34:[Economy] Using game server catalog source because a content origin is configured.
+35:[DOTSNet] backend gateway=<vm-ip>:8000 nakama=https://<vm-ip>:7350 map=map_01 device=<machine>
+36:[DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+37:[DOTSNet] login: waiting for the login screen
+42:[Nakama] Authenticated as <windows-user-id> (username=<windows-username>)
+43:[DOTSNet] login: Guest chosen
+44:[DOTSNet] Authenticating device=<machine>
+45:[DOTSNet] Auth OK, user_id=<windows-user-id>
+46:[DOTSNet] character picker: waiting for the player
+47:TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+54:Rethrow as AuthenticationException: Authentication failed, see inner exception.
+66:Rethrow as SocialTransportException: Authentication failed, see inner exception.
+74:Rethrow as SocialException: Authentication failed, see inner exception.
+3854:[DOTSNet] character picker: created '<windows-character-name>' (<windows-character-id>)
+3855:[DOTSNet] character: <windows-character-name> (id=<windows-character-id>, created)
+3856:[DOTSNet] State -> Authenticating
+3857:[Net] authenticated with the gateway as '<windows-user-id>'
+3858:[DOTSNet] State -> Assigning
+3859:[Net] map 'map_01' assigned to <vm-ip>:9000 over KCP/UDP
+3860:[DOTSNet] State -> Joining
+3861:[Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+3862:[Net] joined <vm-ip>:9000 as '<windows-user-id>'
+3863:[DOTSNet] State -> InWorld
+3864:[DOTSNet] IN WORLD as <windows-user-id>
+3865:[DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+3866:[DotsWorldBridge] Session began: view generation 2, binder and predictor reset.
+3949:[Economy] initial catalog load failed: could not fetch http://127.0.0.1:9101/content: Cannot connect to destination host
+3950:[Content] could not fetch http://127.0.0.1:9101/content: Cannot connect to destination host
+
+# Counts in the full log: 93 'TlsException ... UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED' lines and 93 'Rethrow as SocialException' lines (Nakama social socket retrying); 'Curl error 60' or 'Server key invalid' lines: 0; one 'Curl error 7: Failed to connect to 127.0.0.1 port 9101' (line 3948, the content fetch to the loopback default).

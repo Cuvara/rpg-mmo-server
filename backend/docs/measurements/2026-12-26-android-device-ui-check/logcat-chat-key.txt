@@ -1,0 +1,4 @@
+Device clock UTC+7; 2026-12-27 00:44:07 <= timestamp < 00:44:10.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 00:44:07.432 23375 23395 W Unity   : [Social] Cannot open chat while social services are disconnected.
+12-27 00:44:07.695 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED

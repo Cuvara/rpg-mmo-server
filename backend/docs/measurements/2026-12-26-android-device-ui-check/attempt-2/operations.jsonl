@@ -1,0 +1,64 @@
+{"utc": "2026-12-26T23:45:01.612+00:00", "command": "input keyevent KEYCODE_WAKEUP", "result": ""}
+{"utc": "2026-12-26T23:45:03.782+00:00", "command": "svc power stayon usb", "result": ""}
+{"utc": "2026-12-26T23:45:13.664+00:00", "command": "uninstall tested package after signature mismatch", "result": "Success\r\n"}
+{"utc": "2026-12-26T23:45:22.237+00:00", "command": "adb install -r <verified APK>", "result": "Performing Streamed Install\r\nSuccess\r\n"}
+{"utc": "2026-12-26T23:45:22.636+00:00", "command": "launch with Unity auto-login override", "result": "Starting: Intent { cmp=com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerActivity (has extras) }\r\n"}
+{"utc": "2026-12-26T23:45:50.254+00:00", "command": "open aapt launchable GameActivity with auto-login override", "result": "Starting: Intent { cmp=com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity (has extras) }\r\n"}
+{"utc": "2026-12-26T23:45:56.483+00:00", "command": "snapshot login", "result": "12-27 06:45:55\r\n"}
+{"utc": "2026-12-26T23:46:08.977+00:00", "command": "snapshot login-ready", "result": "12-27 06:46:08\r\n"}
+{"utc": "2026-12-26T23:46:17.444+00:00", "command": "input tap 360 742", "result": ""}
+{"utc": "2026-12-26T23:46:18.729+00:00", "command": "snapshot picker", "result": "12-27 06:46:18\r\n"}
+{"utc": "2026-12-26T23:46:27.188+00:00", "command": "snapshot picker-ready", "result": "12-27 06:46:26\r\n"}
+{"utc": "2026-12-26T23:46:45.377+00:00", "command": "input tap 388 780", "result": ""}
+{"utc": "2026-12-26T23:46:46.375+00:00", "command": "input keyevent <character-entry keys>", "result": ""}
+{"utc": "2026-12-26T23:46:46.647+00:00", "command": "input keyevent KEYCODE_BACK", "result": ""}
+{"utc": "2026-12-26T23:46:47.958+00:00", "command": "snapshot character-entry", "result": "12-27 06:46:47\r\n"}
+{"utc": "2026-12-26T23:46:57.667+00:00", "command": "input tap 360 803", "result": ""}
+{"utc": "2026-12-26T23:46:58.930+00:00", "command": "snapshot character-created", "result": "12-27 06:46:58\r\n"}
+{"utc": "2026-12-26T23:47:10.177+00:00", "command": "snapshot picker-final", "result": "12-27 06:47:09\r\n"}
+{"utc": "2026-12-26T23:47:17.797+00:00", "command": "input tap 360 824", "result": ""}
+{"utc": "2026-12-26T23:47:19.236+00:00", "command": "snapshot world-loading", "result": "12-27 06:47:18\r\n"}
+{"utc": "2026-12-26T23:47:28.762+00:00", "command": "snapshot hud", "result": "12-27 06:47:28\r\n"}
+{"utc": "2026-12-26T23:47:29.013+00:00", "command": "input tap 658 186", "result": ""}
+{"utc": "2026-12-26T23:47:29.671+00:00", "command": "input swipe 360 1595 360 1300 400", "result": ""}
+{"utc": "2026-12-26T23:47:31.363+00:00", "command": "snapshot hud-system-bars", "result": "12-27 06:47:30\r\n"}
+{"utc": "2026-12-26T23:47:38.477+00:00", "command": "input tap 690 1503", "result": ""}
+{"utc": "2026-12-26T23:47:40.049+00:00", "command": "snapshot hud-touch", "result": "12-27 06:47:39\r\n"}
+{"utc": "2026-12-26T23:47:48.584+00:00", "command": "input tap 360 850", "result": ""}
+{"utc": "2026-12-26T23:47:48.818+00:00", "command": "input keyevent KEYCODE_F", "result": ""}
+{"utc": "2026-12-26T23:47:50.401+00:00", "command": "snapshot friends", "result": "12-27 06:47:49\r\n"}
+{"utc": "2026-12-26T23:48:01.703+00:00", "command": "input keyevent KEYCODE_T", "result": ""}
+{"utc": "2026-12-26T23:48:03.379+00:00", "command": "snapshot chat", "result": "12-27 06:48:02\r\n"}
+{"utc": "2026-12-26T23:48:13.866+00:00", "command": "input keyevent KEYCODE_M", "result": ""}
+{"utc": "2026-12-26T23:48:15.725+00:00", "command": "snapshot matchmaking", "result": "12-27 06:48:15\r\n"}
+{"utc": "2026-12-26T23:48:24.520+00:00", "command": "input tap 390 789", "result": ""}
+{"utc": "2026-12-26T23:48:24.815+00:00", "command": "input keyevent <character-entry keys>", "result": ""}
+{"utc": "2026-12-26T23:48:25.099+00:00", "command": "input keyevent KEYCODE_BACK", "result": ""}
+{"utc": "2026-12-26T23:48:25.317+00:00", "command": "input tap 315 811", "result": ""}
+{"utc": "2026-12-26T23:48:27.049+00:00", "command": "snapshot matchmaking-queue", "result": "12-27 06:48:26\r\n"}
+{"utc": "2026-12-26T23:48:40.060+00:00", "command": "input tap 402 802", "result": ""}
+{"utc": "2026-12-26T23:48:40.287+00:00", "command": "input keyevent KEYCODE_F", "result": ""}
+{"utc": "2026-12-26T23:48:41.603+00:00", "command": "snapshot friends-retry", "result": "12-27 06:48:40\r\n"}
+{"utc": "2026-12-26T23:48:51.465+00:00", "command": "input tap 699 60", "result": ""}
+{"utc": "2026-12-26T23:48:51.695+00:00", "command": "input keyevent KEYCODE_T", "result": ""}
+{"utc": "2026-12-26T23:48:53.576+00:00", "command": "snapshot chat-retry", "result": "12-27 06:48:52\r\n"}
+{"utc": "2026-12-26T23:49:08.419+00:00", "command": "snapshot chat-ready", "result": "12-27 06:49:07\r\n"}
+{"utc": "2026-12-26T23:49:17.255+00:00", "command": "input tap 500 400", "result": ""}
+{"utc": "2026-12-26T23:49:17.486+00:00", "command": "input keyevent KEYCODE_T", "result": ""}
+{"utc": "2026-12-26T23:49:19.189+00:00", "command": "snapshot chat-final", "result": "12-27 06:49:18\r\n"}
+{"utc": "2026-12-26T23:49:19.411+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-26T23:49:20.689+00:00", "command": "snapshot settings", "result": "12-27 06:49:20\r\n"}
+{"utc": "2026-12-26T23:49:28.765+00:00", "command": "input tap 699 60", "result": ""}
+{"utc": "2026-12-26T23:49:28.959+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-26T23:49:30.667+00:00", "command": "snapshot settings-open", "result": "12-27 06:49:29\r\n"}
+{"utc": "2026-12-26T23:49:37.833+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-26T23:49:39.545+00:00", "command": "snapshot settings-ready", "result": "12-27 06:49:38\r\n"}
+{"utc": "2026-12-26T23:49:50.023+00:00", "command": "snapshot settings-panel", "result": "12-27 06:49:49\r\n"}
+{"utc": "2026-12-26T23:50:08.444+00:00", "command": "input tap 55 1420", "result": ""}
+{"utc": "2026-12-26T23:50:08.701+00:00", "command": "input keyevent KEYCODE_ENTER", "result": ""}
+{"utc": "2026-12-26T23:50:08.945+00:00", "command": "input tap 115 1480", "result": ""}
+{"utc": "2026-12-26T23:50:10.700+00:00", "command": "snapshot settings-touch-retry", "result": "12-27 06:50:10\r\n"}
+{"utc": "2026-12-26T23:50:31.964+00:00", "command": "input swipe 80 1460 80 1420 350", "result": ""}
+{"utc": "2026-12-26T23:50:33.736+00:00", "command": "snapshot settings-final", "result": "12-27 06:50:33\r\n"}
+{"utc": "2026-12-26T23:50:43.736+00:00", "command": "am force-stop com.cuvara.indierpgmmo", "result": ""}
+{"utc": "2026-12-26T23:50:43.846+00:00", "command": "restore stay awake 7", "result": ""}

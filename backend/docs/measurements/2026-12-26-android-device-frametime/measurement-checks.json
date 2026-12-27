@@ -1,0 +1,140 @@
+{
+  "control": {
+    "samples": 6,
+    "retained_frames": 756,
+    "duration_seconds": 180.9150879000008,
+    "cadence_min_seconds": 29.999588899998344,
+    "cadence_max_seconds": 30.000254600003245,
+    "all_frame_and_memory_bounds_met": true
+  },
+  "world": {
+    "samples": 20,
+    "retained_frames": 2520,
+    "duration_seconds": 600.933795099998,
+    "cadence_min_seconds": 29.998542500004987,
+    "cadence_max_seconds": 30.001059400005033,
+    "all_frame_and_memory_bounds_met": true
+  },
+  "window_seconds": 1089.771,
+  "screenshots": {
+    "screen-login.png": {
+      "width": 720,
+      "height": 1600
+    },
+    "screen-picker-ready.png": {
+      "width": 720,
+      "height": 1600
+    },
+    "screen-picker.png": {
+      "width": 720,
+      "height": 1600
+    },
+    "screen-world-end.png": {
+      "width": 1600,
+      "height": 720
+    },
+    "screen-world-mid.png": {
+      "width": 1600,
+      "height": 720
+    },
+    "screen-world-start.png": {
+      "width": 720,
+      "height": 1600
+    }
+  },
+  "control_comparison_validity": "CONFOUNDED: portrait picker/world-start, landscape world-mid/end; rotation time and cause unknown",
+  "status_readings": [
+    {
+      "file": "status-control.json",
+      "utc": "2026-12-26T17:21:01.226+00:00",
+      "sim_critical_hz": 60,
+      "sim_world_hz": 15,
+      "sim_background_hz": 5,
+      "achieved_tick_hz": 59.99348948668835,
+      "players_online": 0,
+      "entities": 6,
+      "enemies_alive": 6,
+      "player_respawns": 49,
+      "uptime_seconds": 7526
+    },
+    {
+      "file": "status-preflight.json",
+      "utc": "2026-12-26T17:16:43.700+00:00",
+      "sim_critical_hz": 60,
+      "sim_world_hz": 15,
+      "sim_background_hz": 5,
+      "achieved_tick_hz": 59.98540857415169,
+      "players_online": 0,
+      "entities": 6,
+      "enemies_alive": 6,
+      "player_respawns": 49,
+      "uptime_seconds": 7268
+    },
+    {
+      "file": "status-world-end.json",
+      "utc": "2026-12-26T17:33:09.136+00:00",
+      "sim_critical_hz": 60,
+      "sim_world_hz": 15,
+      "sim_background_hz": 5,
+      "achieved_tick_hz": 59.994492385610016,
+      "players_online": 1,
+      "entities": 76,
+      "enemies_alive": 75,
+      "player_respawns": 84,
+      "uptime_seconds": 8254
+    },
+    {
+      "file": "status-world-mid.json",
+      "utc": "2026-12-26T17:26:45.505+00:00",
+      "sim_critical_hz": 60,
+      "sim_world_hz": 15,
+      "sim_background_hz": 5,
+      "achieved_tick_hz": 59.99190826141774,
+      "players_online": 1,
+      "entities": 76,
+      "enemies_alive": 75,
+      "player_respawns": 63,
+      "uptime_seconds": 7870
+    },
+    {
+      "file": "status-world-start.json",
+      "utc": "2026-12-26T17:22:42.605+00:00",
+      "sim_critical_hz": 60,
+      "sim_world_hz": 15,
+      "sim_background_hz": 5,
+      "achieved_tick_hz": 59.991578982058286,
+      "players_online": 1,
+      "entities": 63,
+      "enemies_alive": 62,
+      "player_respawns": 49,
+      "uptime_seconds": 7627
+    }
+  ],
+  "unity_fps_lines": 0,
+  "social_tls_exception_lines": 164,
+  "catalog_failure_lines": 2,
+  "privacy_scan": {
+    "text_files": 35,
+    "hits": {
+      "address": 0,
+      "deployment_host": 0,
+      "uuid_identity": 0,
+      "jwt": 0,
+      "pem": 0,
+      "adb_serial": 0,
+      "local_username": 0
+    }
+  },
+  "artifact_parse": {
+    "json_files": 19,
+    "jsonl_files": 4,
+    "jsonl_records": 37,
+    "records_by_file": {
+      "control-samples.jsonl": 6,
+      "diagnostic-background-layer-samples.jsonl": 1,
+      "operations.jsonl": 10,
+      "world-samples.jsonl": 20
+    },
+    "parse_errors": 0
+  }
+}

@@ -1,0 +1,12 @@
+Device clock UTC+7; 12-27 09:35:59 <= timestamp < 12-27 09:36:20.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 09:36:00.212 15099 15163 I Unity   : [Net] authenticated with the gateway as <identity>
+12-27 09:36:00.215 15099 15163 I Unity   : [DOTSNet] State -> Assigning
+12-27 09:36:00.400 15099 15163 I Unity   : [Net] map 'map_01' assigned to <address>:9000 over KCP/UDP
+12-27 09:36:00.417 15099 15163 I Unity   : [DOTSNet] State -> Joining
+12-27 09:36:01.017 15099 15163 I Unity   : [Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+12-27 09:36:01.100 15099 15163 I Unity   : [Net] joined <address>:9000 as <identity>
+12-27 09:36:01.101 15099 15163 I Unity   : [DOTSNet] State -> InWorld
+12-27 09:36:01.103 15099 15163 I Unity   : [DOTSNet] IN WORLD as <identity>
+12-27 09:36:01.152 15099 15163 I Unity   : [DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+12-27 09:36:01.153 15099 15163 I Unity   : [DotsWorldBridge] Session began: view generation 2, binder and predictor reset.

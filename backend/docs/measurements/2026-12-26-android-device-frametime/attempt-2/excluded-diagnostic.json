@@ -1,0 +1,9 @@
+{
+  "prefix": "diagnostic-unlocked-",
+  "arm": "control",
+  "samples": 6,
+  "start_utc": "2026-12-27T00:29:15.650+00:00",
+  "reason": "OS accelerometer_rotation was 0 before launch but 1 at control checks after launch. Display stayed portrait. Lock was reapplied after this diagnostic and the entire three-minute control was restarted in the same process/session.",
+  "included_in_main_aggregates": false,
+  "raw_screenshot_originals": "Outside repository; diagnostic screenshots are not exported."
+}

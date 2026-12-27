@@ -1,0 +1,263 @@
+{
+  "arms": {
+    "control": {
+      "duration_seconds": 182.15201309999975,
+      "samples": 6,
+      "absolute_bounds_passed": 6,
+      "non_overlap_passed": 6,
+      "excluded": 0,
+      "cadence_min_seconds": 29.991055499995127,
+      "cadence_max_seconds": 30.000727499995264
+    },
+    "world": {
+      "duration_seconds": 603.1968973000039,
+      "samples": 20,
+      "absolute_bounds_passed": 20,
+      "non_overlap_passed": 20,
+      "excluded": 0,
+      "cadence_min_seconds": 29.99808380000468,
+      "cadence_max_seconds": 30.002112600006512
+    }
+  },
+  "same_process": true,
+  "rotation": {
+    "rotation-control-end.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-control-mid.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-control-start.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-locked.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-relocked-world.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-relocked.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-end.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-mid.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-start.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    }
+  },
+  "screenshots": {
+    "screen-launch.png": {
+      "width": 720,
+      "height": 1600,
+      "portrait": true
+    },
+    "screen-picker-end.png": {
+      "width": 720,
+      "height": 1600,
+      "portrait": true
+    },
+    "screen-picker-start.png": {
+      "width": 720,
+      "height": 1600,
+      "portrait": true
+    },
+    "screen-world-end.png": {
+      "width": 720,
+      "height": 1600,
+      "portrait": true
+    },
+    "screen-world-mid.png": {
+      "width": 720,
+      "height": 1600,
+      "portrait": true
+    },
+    "screen-world-start.png": {
+      "width": 720,
+      "height": 1600,
+      "portrait": true
+    }
+  },
+  "orientation_valid": true,
+  "cleanup": true,
+  "window_seconds": 1180.995,
+  "within_window": true,
+  "status": [
+    {
+      "file": "status-start.json",
+      "utc": "2026-12-27T00:28:11.696+00:00",
+      "start_utc": "2026-12-27T00:28:10.975+00:00",
+      "start_monotonic": 66742.4582395,
+      "end_monotonic": 66743.1785893,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 59.99241236965693,
+        "players_online": 0,
+        "entities": 6,
+        "enemies_alive": 6,
+        "player_respawns": 109,
+        "uptime_seconds": 33156
+      }
+    },
+    {
+      "file": "status-world-end.json",
+      "utc": "2026-12-27T00:46:26.507+00:00",
+      "start_utc": "2026-12-27T00:46:26.001+00:00",
+      "start_monotonic": 67837.483895,
+      "end_monotonic": 67837.989848,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 59.984941650180374,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 143,
+        "uptime_seconds": 34251
+      }
+    },
+    {
+      "file": "status-world-mid.json",
+      "utc": "2026-12-27T00:41:26.574+00:00",
+      "start_utc": "2026-12-27T00:41:25.910+00:00",
+      "start_monotonic": 67537.3929277,
+      "end_monotonic": 67538.0563844,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 59.99703200682366,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 127,
+        "uptime_seconds": 33951
+      }
+    },
+    {
+      "file": "status-world-start.json",
+      "utc": "2026-12-27T00:36:25.667+00:00",
+      "start_utc": "2026-12-27T00:36:25.213+00:00",
+      "start_monotonic": 67236.6958589,
+      "end_monotonic": 67237.1494893,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 60.00405231664456,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 110,
+        "uptime_seconds": 33650
+      }
+    }
+  ],
+  "server_uptime_increases": true,
+  "world_players_present": true,
+  "diagnostics": {
+    "class_not_found_exception_headlines": 1,
+    "tls_exception_headlines": 0,
+    "unity_fps_lines": 0,
+    "catalog_failure_lines": 0
+  },
+  "operation_log_last_non_surface_matches": {
+    "passed": 26,
+    "total": 26
+  },
+  "python_syntax": {
+    "files": 6,
+    "errors": 0,
+    "method": "ast.parse; python -B; no bytecode"
+  },
+  "artifact_parse": {
+    "json_files": 33,
+    "jsonl_files": 4,
+    "jsonl_records": 352,
+    "records_by_file": {
+      "control-samples.jsonl": 6,
+      "diagnostic-unlocked-control-samples.jsonl": 6,
+      "operations.jsonl": 320,
+      "world-samples.jsonl": 20
+    },
+    "errors": 0
+  },
+  "test_suites": "NOT_RUN: implementation spec reserves suites for verification",
+  "attempt_1_preservation": {
+    "content_after_result_line_unchanged": true,
+    "baseline_table_rows": 68,
+    "baseline_ref": "71551169df77d9adbab67ad6780a22c1902a764e"
+  }
+}

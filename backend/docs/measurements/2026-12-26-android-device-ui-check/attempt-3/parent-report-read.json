@@ -1,0 +1,28 @@
+{
+  "evidence_source": "Relayed parent VM read; worker did not run the staff RPC",
+  "rpc": "moderation_reports_list",
+  "game": "cuvara",
+  "status": "open",
+  "count": 2,
+  "reporter_matches_phone_1": true,
+  "both_targets_match_peer_1": true,
+  "reports": [
+    {
+      "dialog": "friends",
+      "note": "TEST_FRIENDS_CONTROLLED_PEER",
+      "submitted_utc_from_operations": "2026-12-27T02:39:02.943Z",
+      "created_utc_from_parent": "2026-12-27T02:39:04Z"
+    },
+    {
+      "dialog": "chat",
+      "note": "TEST_CHAT_CONTROLLED_PEER",
+      "submitted_utc_from_operations": "2026-12-27T02:41:58.425Z",
+      "created_utc_from_parent": "2026-12-27T02:41:59Z",
+      "channel_reference": "zone.*"
+    }
+  ],
+  "verdict": "PASS",
+  "reports_left_open": true,
+  "peer_accounts_left": true,
+  "runtime_credential_files": "Task lead deleted runtime key/URL/certificate files and directory after the report relay; parent performs the final literal-value key/host scan in its own environment"
+}

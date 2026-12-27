@@ -1,0 +1,114 @@
+{
+  "screenshot_masks": {
+    "screen-login.png": [],
+    "screen-picker.png": [
+      [
+        302,
+        736,
+        397,
+        754
+      ]
+    ],
+    "screen-hud.png": [],
+    "screen-hud-system-bars.png": [
+      [
+        104,
+        0,
+        210,
+        45
+      ]
+    ],
+    "screen-hud-touch.png": [],
+    "screen-friends.png": [],
+    "screen-chat.png": [],
+    "screen-matchmaking.png": [],
+    "screen-matchmaking-response.png": [],
+    "screen-settings-first.png": [],
+    "screen-settings-final.png": []
+  },
+  "screenshot_sources": {
+    "screen-login.png": "login-ready.png",
+    "screen-picker.png": "picker-final.png",
+    "screen-friends.png": "friends-retry.png",
+    "screen-chat.png": "settings.png",
+    "screen-matchmaking-response.png": "matchmaking-queue.png",
+    "screen-settings-first.png": "settings-ready.png"
+  },
+  "windows": {
+    "login": [
+      "12-27 06:45:50",
+      "12-27 06:46:28"
+    ],
+    "hud": [
+      "12-27 06:47:17",
+      "12-27 06:47:49"
+    ],
+    "friends": [
+      "12-27 06:48:40",
+      "12-27 06:48:52"
+    ],
+    "chat": [
+      "12-27 06:48:51",
+      "12-27 06:49:29"
+    ],
+    "matchmaking": [
+      "12-27 06:48:13",
+      "12-27 06:48:41"
+    ],
+    "settings": [
+      "12-27 06:49:28",
+      "12-27 06:50:34"
+    ]
+  },
+  "log_sources": {
+    "login": "settings-final",
+    "hud": "settings-final",
+    "friends": "settings-final",
+    "chat": "settings-final",
+    "matchmaking": "settings-final",
+    "settings": "settings-final"
+  },
+  "inspection": "All 11 selected screenshots re-inspected; picker character name and the system-bar notification-icon area are black-box masked. Clock and status-bar geometry remain visible. Other retained screenshots do not show a revealed status bar. Empty Friends and Zone chat contain no row identities. Settings entry screenshots show the world because panel never opened. Early launcher screenshots containing other apps are excluded.",
+  "utc": "2026-12-26T23:52:13.946+00:00",
+  "screenshot_count": 11,
+  "logs": {
+    "login": {
+      "headlines": 17,
+      "error_lines_including_stack": 1,
+      "device_start": "12-27 06:45:50",
+      "device_end_exclusive": "12-27 06:46:28"
+    },
+    "hud": {
+      "headlines": 13,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 06:47:17",
+      "device_end_exclusive": "12-27 06:47:49"
+    },
+    "friends": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 06:48:40",
+      "device_end_exclusive": "12-27 06:48:52"
+    },
+    "chat": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 06:48:51",
+      "device_end_exclusive": "12-27 06:49:29"
+    },
+    "matchmaking": {
+      "headlines": 1,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 06:48:13",
+      "device_end_exclusive": "12-27 06:48:41"
+    },
+    "settings": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 06:49:28",
+      "device_end_exclusive": "12-27 06:50:34"
+    }
+  },
+  "raw_originals": "Outside repository only",
+  "redaction_regex": "Word boundaries anchor identity prefixes; diagnostic phrase 'was thrown' is preserved"
+}

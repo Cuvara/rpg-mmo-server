@@ -1,0 +1,8 @@
+Device clock UTC+7; 2026-12-27 00:43:41 <= timestamp < 00:44:05.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 00:43:41.370 23375 23395 E Unity   : UnityEngine.AddressableAssets.InvalidKeyException: Exception of type 'UnityEngine.AddressableAssets.InvalidKeyException' was <identity> No Location found for Key=Social/Matchmaking
+12-27 00:43:41.379 23375 23395 W Unity   : [Matchmaking] matchmaking screen did not open (KeyNotFoundException).
+12-27 00:43:46.088 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:43:51.506 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:43:56.943 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED
+12-27 00:44:02.306 23375 23395 E Unity   : TlsException: Handshake failed - error code: UNITYTLS_INTERNAL_ERROR, verify result: UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED

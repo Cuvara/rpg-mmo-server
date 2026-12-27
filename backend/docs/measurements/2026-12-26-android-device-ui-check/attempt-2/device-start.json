@@ -1,0 +1,22 @@
+{
+  "model": "SM-A025F\r\n",
+  "android": "12\r\n",
+  "abis": "armeabi-v7a,armeabi\r\n",
+  "size": "Physical size: 720x1600\r\n",
+  "density": "Physical density: 280\r\n",
+  "clock": "2026-12-27T06:45:00+0700\r\n",
+  "stay_awake": "7\r\n",
+  "display": [
+    "mStableDisplaySize=Point(720, 1600)"
+  ],
+  "window": [
+    "initCutout=DisplayCutout{insets=Rect(0, 45 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(272, 0 - 448, 45), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=720 displayHeight=1600 density={1.75} cutoutSpec={M 0,0 H -88 V 45 H 88 V 0 H 0 Z} rotation={0} scale={1.0}}}}",
+    "baseCutout=DisplayCutout{insets=Rect(0, 45 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(272, 0 - 448, 45), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=720 displayHeight=1600 density={1.75} cutoutSpec={M 0,0 H -88 V 45 H 88 V 0 H 0 Z} rotation={0} scale={1.0}}}}",
+    "mDisplayCutout=DisplayCutout{insets=Rect(0, 45 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(272, 0 - 448, 45), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=720 displayHeight=1600 density={1.75} cutoutSpec={M 0,0 H -88 V 45 H 88 V 0 H 0 Z} rotation={0} scale={1.0}}}}",
+    "InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][720,45] visible=true",
+    "InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,1516][720,1600] visible=true",
+    "mSource=InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,1516][720,1600] visible=true",
+    "mSource=InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][720,45] visible=true"
+  ],
+  "utc": "2026-12-26T23:45:01.510+00:00"
+}

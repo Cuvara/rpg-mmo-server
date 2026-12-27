@@ -1,0 +1,10 @@
+{"utc": "2026-12-26T17:17:54.394+00:00", "command": "adb install -r <verified APK outside repository>", "result": "Performing Streamed Install\r\nSuccess\r\n"}
+{"utc": "2026-12-26T17:17:56.459+00:00", "command": "svc power stayon usb", "result": ""}
+{"utc": "2026-12-26T17:17:56.578+00:00", "command": "input keyevent KEYCODE_WAKEUP", "result": ""}
+{"utc": "2026-12-26T17:17:56.679+00:00", "command": "logcat -c", "result": ""}
+{"utc": "2026-12-26T17:17:57.573+00:00", "command": "monkey -p com.cuvara.indierpgmmo -c android.intent.category.LAUNCHER 1", "result": "  bash arg: -p\r\n  bash arg: com.cuvara.indierpgmmo\r\n  bash arg: -c\r\n  bash arg: android.intent.category.LAUNCHER\r\n  bash arg: 1\r\nEvents injected: 1\r\n## Network stats: elapsed time=87ms (0ms mobile, 0ms wifi, 87ms not connected)\r\n"}
+{"utc": "2026-12-26T17:18:17.350+00:00", "command": "input tap 360 760", "result": ""}
+{"utc": "2026-12-26T17:22:28.872+00:00", "command": "input tap 360 844", "result": ""}
+{"utc": "2026-12-26T17:33:09.556+00:00", "command": "am force-stop com.cuvara.indierpgmmo", "result": ""}
+{"utc": "2026-12-26T17:33:09.666+00:00", "command": "settings put global stay_on_while_plugged_in 7", "result": ""}
+{"utc": "2026-12-26T17:33:09.771+00:00", "command": "pidof com.cuvara.indierpgmmo", "result": ""}

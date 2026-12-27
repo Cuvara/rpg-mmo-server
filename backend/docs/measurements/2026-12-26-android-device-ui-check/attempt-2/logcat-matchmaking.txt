@@ -1,0 +1,3 @@
+Device clock UTC+7; 12-27 06:48:13 <= timestamp < 12-27 06:48:41.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 06:48:25.029  3693  3716 W Unity   : [Matchmaking] matchmaking call failed (MatchmakingClientException): Matchmaking queue failed: InvalidArgument.

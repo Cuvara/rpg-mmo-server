@@ -1,0 +1,52 @@
+{
+  "utc": "2026-12-27T02:49:59.133+00:00",
+  "markers": {
+    "initial_process": {
+      "class_not_found": 0,
+      "asset_pack_manager": 0,
+      "settings_entry_pressed": 0,
+      "unknown_content": 0,
+      "exception_mentions": 0,
+      "unity_error_lines": 0
+    },
+    "content_process": {
+      "class_not_found": 0,
+      "asset_pack_manager": 0,
+      "settings_entry_pressed": 0,
+      "unknown_content": 0,
+      "exception_mentions": 0,
+      "unity_error_lines": 0
+    }
+  },
+  "peer": {
+    "authentications": 3,
+    "total_test_chat_messages": 2,
+    "reports_submitted": 2,
+    "report_target": "peer-1 (third guest only)",
+    "phone": "phone-1",
+    "account_cleanup": "All three guests left per parent instruction; no delete called",
+    "alias_limitation": "As-run peer process logs reused peer-1 across restarts; authentication rows in order identify auxiliary guest 1, auxiliary guest 2, then the sole report-target peer. The second and third guests each posted one message; the third alone friended phone-1.",
+    "harness_deviations": [
+      "First noninteractive serve authenticated then stdin EOF ended the process; token/device id unrecoverable.",
+      "Second interactive peer native friends REST calls refused by server hooks; it posted one TEST message then quit.",
+      "Harness corrected to game-scoped friend_add/friend_list RPCs, requiring a third guest because credentials were memory-only."
+    ]
+  },
+  "submits": [
+    {
+      "dialog": "friends",
+      "utc": "2026-12-27T02:39:02.943Z",
+      "reason": "other",
+      "note": "TEST_FRIENDS_CONTROLLED_PEER",
+      "ui_success": true
+    },
+    {
+      "dialog": "chat",
+      "utc": "2026-12-27T02:41:58.425Z",
+      "reason": "other",
+      "note": "TEST_CHAT_CONTROLLED_PEER",
+      "ui_success": true
+    }
+  ],
+  "source": "Marker counts from cumulative Unity-filtered phone logs; submit timestamps from audited adb input; parent read tracked separately"
+}

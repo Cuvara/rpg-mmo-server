@@ -1,0 +1,104 @@
+Read-only git show at client c52a01ab501ae6939714a6b2d4c93957b85b6585; no checkout or edits.
+
+Assets/Scripts/Session/BackendCommandLine.cs
+222:             /// <c>-cuvara-auto-login</c> / <c>CUVARA_AUTO_LOGIN</c>, or the bare switch
+229:             /// Precedence: <c>-cuvara-auto-login &lt;bool&gt;</c> on the command line, then the
+235:             public bool? AutoLogin;
+306:                 AutoLogin = AutoLoginOf(args, env),
+349:                 return Environment.GetCommandLineArgs() ?? Array.Empty<string>();
+418:         /// Resolves <see cref="Settings.AutoLogin"/>: the <c>-cuvara-auto-login</c> value, then
+425:         /// <c>-cuvara-auto-login 0</c> beats the bare switch because it is the more specific
+428:         private static bool? AutoLoginOf(string[] args, Func<string, string> env)
+430:             const string flag = "-cuvara-auto-login";
+
+Assets/Scripts/Session/LoginPolicy.cs
+45:         /// <see cref="BackendCommandLine.Settings.AutoLogin"/> has a value
+46:         /// (<c>-cuvara-auto-login</c>, <c>-autoLogin</c> or <c>CUVARA_AUTO_LOGIN</c>): that value,
+73:         public static bool ShouldAutoLogin(in BackendCommandLine.Settings settings, bool testLabBuild, bool isBatchMode)
+75:             if (settings.AutoLogin.HasValue) return settings.AutoLogin.Value;
+
+Assets/Scripts/UI/Settings/SettingsEntryPoint.cs
+19:     public sealed class SettingsEntryPoint : IDisposable
+34:         private DocumentSafeArea safeArea;
+35:         private SettingsEntryView view;
+36:         private SettingsEntryViewModel viewModel;
+40:         public SettingsEntryPoint(ISettingsSession session, ISettingsScreenToggle toggle,
+68:         public void Tick() => this.viewModel?.Refresh(this.session.HasSession);
+74:                 var layout = await this.loader.LoadAsync(SettingsEntryView.AssetKey);
+77:                 this.host = new GameObject("SettingsEntry");
+86:                 this.view = new SettingsEntryView(layout);
+88:                 this.safeArea = DocumentSafeArea.Attach(this.documentRoot);
+89:                 this.viewModel = new SettingsEntryViewModel(this.toggle);
+
+Assets/Scripts/UI/Settings/SettingsView.cs
+17:             var volume = this.Root.Require<Slider>("master-volume");
+18:             var quality = this.Root.Require<RadioButtonGroup>("graphics-quality");
+19:             var language = this.Root.Require<RadioButtonGroup>("language");
+29:             bindings.Command(this.Root.Require<Button>("logout"), viewModel.RequestLogout);
+30:             bindings.Command(this.Root.Require<Button>("confirm-logout"), viewModel.Logout);
+31:             bindings.Command(this.Root.Require<Button>("cancel-logout"), viewModel.CancelLogout);
+32:             bindings.Visible(this.Root.Require<VisualElement>("logout-confirmation"), nameof(SettingsViewModel.ConfirmingLogout));
+
+Assets/Scripts/UI/Settings/SettingsViewModel.cs
+22:         private bool confirmingLogout;
+34:             this.RequestLogout = new UICommand(() => this.ConfirmingLogout = true, () => this.open && !this.Busy);
+35:             this.CancelLogout = new UICommand(() => this.ConfirmingLogout = false, () => !this.Busy);
+36:             this.Logout = this.AsyncCommand(this.LogoutAsync, () => this.open && this.ConfirmingLogout && !this.Busy);
+106:         [CreateProperty] public bool CanEdit => this.open && !this.busy && !this.confirmingLogout;
+111:         public bool ConfirmingLogout
+113:             get => this.confirmingLogout;
+116:                 if (this.Set(ref this.confirmingLogout, value)) this.RefreshCommands();
+121:         public UICommand RequestLogout { get; }
+122:         public UICommand CancelLogout { get; }
+123:         public AsyncUICommand Logout { get; }
+142:             this.confirmingLogout = false;
+156:                 nameof(this.Language), nameof(this.LanguageIndex), nameof(this.ConfirmingLogout));
+163:             if (!this.ConfirmingLogout) return false;
+164:             this.ConfirmingLogout = false;
+183:         private async UniTask LogoutAsync(CancellationToken cancellationToken)
+185:             if (!this.open || this.Busy || !this.ConfirmingLogout) return;
+192:             try { await this.session.LogoutAsync(linked.Token); }
+196:                 if (this.open && !linked.IsCancellationRequested) this.SetError("Logout failed. Please try again.");
+214:             this.RequestLogout.RaiseCanExecuteChanged();
+215:             this.CancelLogout.RaiseCanExecuteChanged();
+216:             this.Logout.RaiseCanExecuteChanged();
+
+Assets/UI/Settings/Resources/Settings/SettingsEntry.uss
+1: /* Lower left: gameplay is upper right, account is lower right, HUD is upper left.
+6:     left: 48px;
+7:     bottom: 48px;
+10:     padding-left: 32px;
+
+Assets/Scripts/DI/SocialSceneDriver.cs
+58:                 ShouldIgnoreShortcuts(this.textFieldFocused) || Keyboard.current == null)
+63:             if (Keyboard.current.tKey.wasPressedThisFrame)
+67:             else if (Keyboard.current.fKey.wasPressedThisFrame)
+71:             else if (Keyboard.current.gKey.wasPressedThisFrame)
+114:             if (!this.social.IsConnected)
+116:                 Debug.LogWarning("[Social] Cannot open chat while social services are disconnected.");
+123:                 Debug.LogWarning("[Social] Cannot open zone chat before a map is current.");
+139:             if (!this.social.IsConnected)
+141:                 Debug.LogWarning("[Social] Cannot open a social screen while services are disconnected.");
+
+Assets/Scripts/DI/Matchmaking/MatchmakingSceneDriver.cs
+36:         /// <param name="togglePressed">True on the frame the toggle key went down; null reads <c>Keyboard.current.mKey</c>.</param>
+66:             var keyboard = Keyboard.current;
+67:             return keyboard != null && keyboard.mKey.wasPressedThisFrame;
+
+Assets/Scripts/UI/Social/FriendRowView.cs
+22:         private readonly Button reportButton;
+45:             this.reportButton = new Button { name = "report", text = "Report" };
+51:             this.Root.Add(this.reportButton);
+59:             bindings.Clicked(this.reportButton, () => this.report.Execute(this.Item));
+70:             this.reportButton.style.display = this.canReport(item) ? DisplayStyle.Flex : DisplayStyle.None;
+78:             this.reportButton.style.display = DisplayStyle.None;
+
+Assets/Scripts/UI/Social/ChatMessageRowView.cs
+15:         private readonly Button reportButton;
+30:             this.reportButton = new Button { name = "report", text = "Report" };
+32:             this.Root.Add(this.reportButton);
+38:             bindings.Clicked(this.reportButton, () => this.report.Execute(this.Item));
+46:             this.reportButton.style.display = this.canReport(item) ? DisplayStyle.Flex : DisplayStyle.None;
+52:             this.reportButton.style.display = DisplayStyle.None;
+
+Auto-login resolves Environment.GetCommandLineArgs. Try Android Unity intent extra '-cuvara-auto-login 0'; observe behavior, no source-only assertion it reaches managed arguments. If auto-login persists, use Settings logout and record the observed Login route.

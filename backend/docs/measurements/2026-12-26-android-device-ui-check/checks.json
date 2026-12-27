@@ -1,0 +1,23 @@
+{
+  "python_syntax": {
+    "passed": 5,
+    "failed": 0,
+    "command": "python check-evidence.py (py_compile.compile, doraise=True)"
+  },
+  "json_parse": {
+    "passed": 8,
+    "failed": 0,
+    "includes_checks_json": true
+  },
+  "jsonl_parse": {
+    "files": 1,
+    "rows": 18,
+    "failed": 0
+  },
+  "test_suites": {
+    "status": "NOT_RUN",
+    "command": "test suites",
+    "reason": "Implementation spec permits syntax checks only; verify session owns tests"
+  },
+  "tooling_note": "An initial inline Python invocation failed before checks due to PowerShell native argument quoting; replaced by this file-based invocation."
+}

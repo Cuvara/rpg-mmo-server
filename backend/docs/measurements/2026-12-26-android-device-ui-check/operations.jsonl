@@ -1,0 +1,18 @@
+{"utc": "2026-12-26T17:41:40.315+00:00", "command": "input keyevent KEYCODE_WAKEUP", "result": ""}
+{"utc": "2026-12-26T17:41:41.908+00:00", "command": "svc power stayon usb", "result": ""}
+{"utc": "2026-12-26T17:41:51.565+00:00", "command": "adb install -r <verified APK>", "result": "Performing Streamed Install\r\nSuccess\r\n"}
+{"utc": "2026-12-26T17:41:53.220+00:00", "command": "monkey launch", "result": "  bash arg: -p\r\n  bash arg: com.cuvara.indierpgmmo\r\n  bash arg: -c\r\n  bash arg: android.intent.category.LAUNCHER\r\n  bash arg: 1\r\nEvents injected: 1\r\n## Network stats: elapsed time=246ms (0ms mobile, 0ms wifi, 246ms not connected)\r\n"}
+{"utc": "2026-12-26T17:42:34.004+00:00", "command": "input tap 360 760", "result": ""}
+{"utc": "2026-12-26T17:42:55.176+00:00", "command": "input tap 355 765", "result": ""}
+{"utc": "2026-12-26T17:43:05.394+00:00", "command": "input tap 360 844", "result": ""}
+{"utc": "2026-12-26T17:43:41.790+00:00", "command": "input tap 657 142", "result": ""}
+{"utc": "2026-12-26T17:43:42.124+00:00", "command": "input keyevent KEYCODE_M", "result": ""}
+{"utc": "2026-12-26T17:44:05.876+00:00", "command": "input keyevent KEYCODE_F", "result": ""}
+{"utc": "2026-12-26T17:44:08.165+00:00", "command": "input keyevent KEYCODE_T", "result": ""}
+{"utc": "2026-12-26T17:44:10.578+00:00", "command": "input tap 692 1587", "result": ""}
+{"utc": "2026-12-26T17:44:53.728+00:00", "command": "input tap 360 870", "result": ""}
+{"utc": "2026-12-26T17:44:54.129+00:00", "command": "input keyevent KEYCODE_ESCAPE", "result": ""}
+{"utc": "2026-12-26T17:45:29.373+00:00", "command": "input keyevent KEYCODE_MENU", "result": ""}
+{"utc": "2026-12-26T17:45:54.657+00:00", "command": "input swipe 360 1599 360 1490 300", "result": ""}
+{"utc": "2026-12-26T17:46:21.688+00:00", "command": "am force-stop com.cuvara.indierpgmmo", "result": ""}
+{"utc": "2026-12-26T17:46:21.801+00:00", "command": "restore stay awake 7", "result": ""}

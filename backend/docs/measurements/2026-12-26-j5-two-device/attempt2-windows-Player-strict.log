@@ -1,0 +1,57 @@
+# Attempt 2, Windows player Player.log, strict leg (no PEM, no override), run 51938725473 player, PID started 12:27:08Z, closed 12:30:10Z
+# Stack-trace lines and blank lines dropped; IP -> <vm-ip>, local user -> <user>.
+Mono path[0] = 'C:/Users/<user>/j5a2b-artifacts-20261226T122445Z/windows/StandaloneWindows64/StandaloneWindows64_Data/Managed'
+Mono config path = 'C:/Users/<user>/j5a2b-artifacts-20261226T122445Z/windows/StandaloneWindows64/MonoBleedingEdge/etc'
+CodeReloadManager initialized
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.7f1 (b22767f04f04)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path C:/Users/<user>/j5a2b-artifacts-20261226T122445Z/windows/StandaloneWindows64/StandaloneWindows64_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 5060 (ID=0x2d05)
+    Vendor:   NVIDIA
+    VRAM:     7895 MB
+    Driver:   32.0.16.2124
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.012 seconds
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+<RI> Initializing input.
+Using Windows.Gaming.Input
+UnloadTime: 1.082500 ms
+[FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+[Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, mapId, gatewayTls, gatewayTlsCertFile, nakamaTlsCertFile, sealed
+[transport-security] Nakama (auth, meta) → <vm-ip>: https, pinned to C:/Users/<user>/AppData/LocalLow/Cuvara/IndieRPGMMOAdventure\nakama.pem
+[transport-security] gateway → <vm-ip>: TLS, pinned to C:/Users/<user>/AppData/LocalLow/Cuvara/IndieRPGMMOAdventure\gateway.pem
+[transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+[transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+[transport-security] could not load the pinned gateway certificate from 'C:/Users/<user>/AppData/LocalLow/Cuvara/IndieRPGMMOAdventure\gateway.pem': FileNotFoundException: Could not find file "C:\Users\<user>\AppData\LocalLow\Cuvara\IndieRPGMMOAdventure\gateway.pem". Falling back to the platform trust store, which will REFUSE a self-signed gateway — the refusal you see next is this, not the gateway.
+[transport-security] could not load the pinned Nakama certificate from 'C:/Users/<user>/AppData/LocalLow/Cuvara/IndieRPGMMOAdventure\nakama.pem': FileNotFoundException: Could not find file "C:\Users\<user>\AppData\LocalLow\Cuvara\IndieRPGMMOAdventure\nakama.pem". Falling back to the platform trust store, which will REFUSE a self-signed Nakama — the Curl error 60 you see next is this, not Nakama.
+[Economy] Using game server catalog source because a content origin is configured.
+[DOTSNet] backend gateway=<vm-ip>:8000 nakama=https://<vm-ip>:7350 map=map_01 device=<machine>
+[DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+[DOTSNet] login: waiting for the login screen
+Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/BokehDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldBokehPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/PaniniProjection' is not supported or has been stripped from the build (in 'PaniniProjectionPostProcessPass'). PostProcessing render passes will not execute.
+Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+Curl error 60: Cert verify failed. Certificate is not correctly signed by a trusted CA. UnityTls error code: 7
+[DOTSNet] session driver #1 disposed (phase not started)
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+CodeReloadManager destroyed

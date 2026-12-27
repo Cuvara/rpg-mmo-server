@@ -1,0 +1,233 @@
+{
+  "screenshot_masks": {
+    "screen-login.png": [],
+    "screen-picker-created.png": [
+      [
+        305,
+        736,
+        398,
+        754
+      ]
+    ],
+    "screen-hud.png": [],
+    "screen-hud-system-bars.png": [
+      [
+        106,
+        0,
+        207,
+        45
+      ]
+    ],
+    "screen-hud-secure-final.png": [],
+    "screen-friends-invite.png": [
+      [
+        4,
+        73,
+        79,
+        91
+      ]
+    ],
+    "screen-report-friends-open.png": [
+      [
+        292,
+        725,
+        445,
+        750
+      ]
+    ],
+    "screen-report-friends-reason.png": [
+      [
+        292,
+        725,
+        445,
+        750
+      ]
+    ],
+    "screen-report-friends-filled.png": [
+      [
+        292,
+        725,
+        445,
+        750
+      ]
+    ],
+    "screen-report-friends-result.png": [],
+    "screen-chat-after-back.png": [
+      [
+        3,
+        74,
+        43,
+        101
+      ]
+    ],
+    "screen-report-chat-open.png": [
+      [
+        292,
+        720,
+        445,
+        750
+      ]
+    ],
+    "screen-report-chat-reason.png": [
+      [
+        292,
+        720,
+        445,
+        750
+      ]
+    ],
+    "screen-report-chat-filled.png": [
+      [
+        292,
+        720,
+        445,
+        750
+      ]
+    ],
+    "screen-report-chat-result.png": [],
+    "screen-matchmaking-empty.png": [],
+    "screen-matchmaking-empty-tap.png": [],
+    "screen-matchmaking-content-ready.png": [],
+    "screen-matchmaking-ticket.png": [],
+    "screen-matchmaking-cancel-result.png": [],
+    "screen-settings-unobstructed.png": [],
+    "screen-settings-first.png": [],
+    "screen-settings-final.png": []
+  },
+  "windows": {
+    "login": [
+      "12-27 09:34:37",
+      "12-27 09:35:59"
+    ],
+    "hud-early": [
+      "12-27 09:35:59",
+      "12-27 09:36:20"
+    ],
+    "friends": [
+      "12-27 09:36:19",
+      "12-27 09:39:32"
+    ],
+    "chat": [
+      "12-27 09:39:32",
+      "12-27 09:42:26"
+    ],
+    "matchmaking-empty": [
+      "12-27 09:42:26",
+      "12-27 09:43:38"
+    ],
+    "relaunch": [
+      "12-27 09:43:58",
+      "12-27 09:44:52"
+    ],
+    "matchmaking-content": [
+      "12-27 09:44:52",
+      "12-27 09:46:36"
+    ],
+    "hud-touch": [
+      "12-27 09:46:36",
+      "12-27 09:47:32"
+    ],
+    "settings": [
+      "12-27 09:47:32",
+      "12-27 09:48:40"
+    ]
+  },
+  "log_sources": {
+    "login": "hud-secure",
+    "hud-early": "hud-secure",
+    "friends": "hud-secure",
+    "chat": "hud-secure",
+    "matchmaking-empty": "hud-secure",
+    "relaunch": "settings-final",
+    "matchmaking-content": "settings-final",
+    "hud-touch": "settings-final",
+    "settings": "settings-final"
+  },
+  "screenshot_sources": {
+    "screen-login.png": "login.png",
+    "screen-picker-created.png": "picker-created.png",
+    "screen-hud.png": "hud.png",
+    "screen-hud-system-bars.png": "hud-system-bars.png",
+    "screen-hud-secure-final.png": "hud-secure-final.png",
+    "screen-friends-invite.png": "friends-invite.png",
+    "screen-report-friends-open.png": "report-friends-open.png",
+    "screen-report-friends-reason.png": "report-friends-reason.png",
+    "screen-report-friends-filled.png": "report-friends-filled.png",
+    "screen-report-friends-result.png": "report-friends-result.png",
+    "screen-chat-after-back.png": "chat-after-back.png",
+    "screen-report-chat-open.png": "report-chat-open.png",
+    "screen-report-chat-reason.png": "report-chat-reason.png",
+    "screen-report-chat-filled.png": "report-chat-filled.png",
+    "screen-report-chat-result.png": "report-chat-result.png",
+    "screen-matchmaking-empty.png": "matchmaking-empty.png",
+    "screen-matchmaking-empty-tap.png": "matchmaking-empty-tap.png",
+    "screen-matchmaking-content-ready.png": "matchmaking-content-ready.png",
+    "screen-matchmaking-ticket.png": "matchmaking-ticket.png",
+    "screen-matchmaking-cancel-result.png": "matchmaking-cancel-result.png",
+    "screen-settings-unobstructed.png": "settings-unobstructed.png",
+    "screen-settings-first.png": "settings-first.png",
+    "screen-settings-final.png": "settings-final.png"
+  },
+  "inspection": "All 23 selected source screenshots and all 23 exported screenshots visually inspected, including the exported review sheet and full-size identity-sensitive views. Identity masks cover picker, friend row, chat rows, report targets and notification icons. All intermediate/raw images and review sheet remain outside repository.",
+  "log_coverage": "Continuous step ranges in each process; first cumulative source ends at 09:43:37, before force-stop/relaunch 09:43:52. No phone input in the unrecorded idle interval. Second process Unity diagnostics start 09:43:58. Device UTC+7; host UTC; about one second offset, no latency claim.",
+  "utc": "2026-12-27T02:50:00.970+00:00",
+  "screenshot_count": 23,
+  "logs": {
+    "login": {
+      "headlines": 22,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:34:37",
+      "device_end_exclusive": "12-27 09:35:59"
+    },
+    "hud-early": {
+      "headlines": 10,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:35:59",
+      "device_end_exclusive": "12-27 09:36:20"
+    },
+    "friends": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:36:19",
+      "device_end_exclusive": "12-27 09:39:32"
+    },
+    "chat": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:39:32",
+      "device_end_exclusive": "12-27 09:42:26"
+    },
+    "matchmaking-empty": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:42:26",
+      "device_end_exclusive": "12-27 09:43:38"
+    },
+    "relaunch": {
+      "headlines": 29,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:43:58",
+      "device_end_exclusive": "12-27 09:44:52"
+    },
+    "matchmaking-content": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:44:52",
+      "device_end_exclusive": "12-27 09:46:36"
+    },
+    "hud-touch": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:46:36",
+      "device_end_exclusive": "12-27 09:47:32"
+    },
+    "settings": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 09:47:32",
+      "device_end_exclusive": "12-27 09:48:40"
+    }
+  },
+  "raw_originals": "Outside repository only",
+  "redaction_regex": "Word boundaries anchor identity prefixes; diagnostic phrase 'was thrown' is preserved"
+}

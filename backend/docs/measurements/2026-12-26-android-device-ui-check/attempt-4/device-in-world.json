@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-27T05:13:39.235+00:00",
+  "window": [
+    "initCutout=DisplayCutout{insets=Rect(0, 45 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(272, 0 - 448, 45), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=720 displayHeight=1600 density={1.75} cutoutSpec={M 0,0 H -88 V 45 H 88 V 0 H 0 Z} rotation={0} scale={1.0}}}}",
+    "baseCutout=DisplayCutout{insets=Rect(0, 45 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(272, 0 - 448, 45), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=720 displayHeight=1600 density={1.75} cutoutSpec={M 0,0 H -88 V 45 H 88 V 0 H 0 Z} rotation={0} scale={1.0}}}}",
+    "mDisplayCutout=DisplayCutout{insets=Rect(0, 45 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(272, 0 - 448, 45), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=720 displayHeight=1600 density={1.75} cutoutSpec={M 0,0 H -88 V 45 H 88 V 0 H 0 Z} rotation={0} scale={1.0}}}}",
+    "InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][720,45] visible=false",
+    "InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,1516][720,1600] visible=false",
+    "mSource=InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,1516][720,1600] visible=false",
+    "mSource=InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][720,45] visible=false"
+  ],
+  "display": [
+    "mStableDisplaySize=Point(720, 1600)"
+  ]
+}

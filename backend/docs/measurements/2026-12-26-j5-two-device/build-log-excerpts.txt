@@ -1,0 +1,37 @@
+# Build-log excerpts, IndieRPGMMOAdventure workflow 10-build-development.yml (gh run view <id> --log)
+# Fetched 2026-12-26. Lines are verbatim; the Windows docker command line is reduced to the names it forwards with --env (values dropped).
+
+## run 51761321632
+2026-12-25T10:20:31.5038964Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-25T10:20:32.7371844Z               <output><![CDATA[[SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-25T10:20:32.7372262Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-25T09:15:30.4363794Z [2026-12-25T09:15:30Z] [INFO]  resolve-build-flow: workflow_dispatch: platform=Windows environment=cloud-test run-tests=true
+2026-12-25T09:15:17.1475225Z [2026-12-25T09:15:17Z] [INFO]  resolve-build-flow: workflow_dispatch: platform=Windows environment=cloud-test run-tests=true
+2026-12-25T10:25:31.4045456Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-25T10:25:31.4144920Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-25T10:25:31.4236260Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-25T10:25:31.4760940Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-25T10:36:59.2283991Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+[BuildEnv] lines in the whole log: 0
+game-ci docker run --env names:
+UNITY_EMAIL UNITY_PASSWORD UNITY_SERIAL SKIP_ACTIVATION UNITY_VERSION PROJECT_PATH BUILD_TARGET BUILD_NAME BUILD_PATH BUILD_FILE MANUAL_EXIT ENABLE_GPU VERSION ANDROID_VERSION_CODE ANDROID_EXPORT_TYPE ANDROID_SYMBOL_TYPE RUN_AS_HOST_USER GITHUB_REF GITHUB_SHA GITHUB_REPOSITORY GITHUB_ACTOR GITHUB_WORKFLOW GITHUB_EVENT_NAME GITHUB_ACTION GITHUB_EVENT_PATH RUNNER_OS RUNNER_TOOL_CACHE RUNNER_TEMP RUNNER_WORKSPACE GITHUB_WORKSPACE GIT_CONFIG_EXTENSIONS 
+
+## run 51787837927
+2026-12-25T12:51:10.9811881Z [2026-12-25T12:51:10Z] [INFO]  resolve-build-flow: workflow_dispatch: platform=Android environment=cloud-test run-tests=true
+2026-12-25T12:51:22.9153321Z [2026-12-25T12:51:22Z] [INFO]  resolve-build-flow: workflow_dispatch: platform=Android environment=cloud-test run-tests=true
+2026-12-25T13:00:22.4750732Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-25T13:00:24.4695019Z               <output><![CDATA[[SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-25T13:00:24.4695692Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+2026-12-25T13:07:05.6961463Z [install_build_package] Packages/manifest.json references com.company.build-pipeline: not installing.
+2026-12-25T13:07:05.7020453Z [install_build_package] Project has its own PlayerBuilder: using it.
+2026-12-25T13:07:05.7073383Z [install_build_package] Project has its own AddressableBuilder: using it.
+2026-12-25T13:07:05.7448104Z Exported 3 build env variable(s): BUILD_BACKEND_PROFILE, CUVARA_GATEWAY_HOST, CUVARA_NAKAMA_HOST
+2026-12-25T13:15:52.7515630Z [SglIdentityBuildCheck] skipped: no build profile (-backendProfile / BUILD_BACKEND_PROFILE) and no -expectedSglId, so there is no expected id to compare.
+[BuildEnv] lines in the whole log: 0
+game-ci docker run --env names:
+UNITY_EMAIL UNITY_PASSWORD UNITY_SERIAL SKIP_ACTIVATION UNITY_VERSION PROJECT_PATH BUILD_TARGET BUILD_NAME BUILD_PATH BUILD_FILE MANUAL_EXIT ENABLE_GPU VERSION ANDROID_VERSION_CODE ANDROID_EXPORT_TYPE ANDROID_SYMBOL_TYPE RUN_AS_HOST_USER GITHUB_REF GITHUB_SHA GITHUB_REPOSITORY GITHUB_ACTOR GITHUB_WORKFLOW GITHUB_EVENT_NAME GITHUB_ACTION GITHUB_EVENT_PATH RUNNER_OS RUNNER_TOOL_CACHE RUNNER_TEMP RUNNER_WORKSPACE GITHUB_WORKSPACE GIT_CONFIG_EXTENSIONS 
+
+## toolkit package check (git grep in Cuvara/unity-build-workflows)
+client Packages/manifest.json pins com.company.build-pipeline at unity-build-workflows #v5.2.0 (package version 2.2.5)
+git grep -l BuildEnvironmentLoader v5.2.0 -- unity-package: 0 files
+git grep -l BuildEnvironmentLoader v7.5.0 -- unity-package: unity-package/Packages/com.company.build-pipeline/Editor/BuildEnvironmentLoader.cs
