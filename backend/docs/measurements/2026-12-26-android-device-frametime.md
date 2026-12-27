@@ -1,6 +1,6 @@
 # Android frame-time and memory: SM-A025F, baked cloud-test build
 
-Run id: `aft-20261226-51968822133`. **Ten-minute run completed; validity DEGRADED.** All 20 world samples and six picker samples were collected. World median/p90/p99 frame interval: **33.36 / 33.68 / 100.04 ms**; median process PSS: **367.25 MiB**. The picker/world comparison is confounded by a recorded orientation change. These are sampled presentation intervals, not a complete frame trace or a performance release gate.
+Attempts: **Attempt 1** (`aft-20261226-51968822133`) completed with **DEGRADED** validity (orientation changed); **Attempt 2** (`aft2-20261227-52020626189`) completed with **VALID** validity for its analysed fixed-portrait arms: world median/p90/p99 **33.44 / 50.13 / 50.34 ms**, median PSS **363.41 MiB**, 26/26 non-overlap proofs. The six-sample unlocked startup diagnostic is excluded. Both attempts are retained presentation point samples, not complete frame traces or release budgets.
 The following claim, expectations and procedure were written before any phone interaction. Items marked "added after END" are post-run annotations.
 
 ## Measurement record (registered 2026-12-26, before START)
@@ -188,3 +188,154 @@ All rows: run `aft-20261226-51968822133`; memory in MiB of App Summary PSS; fram
 | world/18 | 17:32:02.209Z | 126 | 0 | 33.36 | 33.56 | 50.15 | 2.40 | 367.88 | 8.17 | 38.33 | 31.40 |
 | world/19 | 17:32:32.209Z | 126 | 0 | 33.39 | 49.87 | 100.05 | 8.80 | 367.03 | 8.37 | 36.62 | 31.49 |
 | world/20 | 17:33:02.209Z | 126 | 0 | 33.35 | 33.53 | 33.72 | 0.80 | 367.47 | 8.16 | 31.92 | 31.49 |
+
+## Attempt 2 (2026-12-27)
+
+### Measurement record (registered before GO and phone use)
+
+- Claim: the rebuilt cloud-test Android client remains in populated `map_01` for ten stationary minutes with sampled presentation cadence and process PSS, under fixed portrait orientation and with sampler commands outside the retained presentation windows. This is an observation on one device, not a release budget.
+- Object: `com.cuvara.indierpgmmo` on the same Samsung SM-A025F, Android 12, 32-bit userland; picker control then `map_01`, same process/session. Build / Development run **52020626189**, workflow attempt 1, success, develop **c52a01ab501ae6939714a6b2d4c93957b85b6585**. Artifact `IndieRPGMMOAdventure_0.5.0_18_development_android_apk`, version **0.5.0 / 18**. APK SHA-256 **43941fa5b70afff356858887213a4360f6f3c06cc05dd402a21d23f77b1ad650**, matching the UI rerun. Fresh download into a new empty directory outside this repository; aapt lists both ABIs and the ZIP contains **6 armeabi-v7a + 6 arm64-v8a .so libraries**. Build excerpts confirm cloud-test, status URL check passed, server key True, TLS pin True, transport key False; values are not retained.
+- Metrics: pooled retained presentation-interval median/p90/p99/maximum (ms), strict **>50 ms** share (%), retained presentation/sample counts; App Summary TOTAL/Java Heap/Native Heap/Graphics PSS (MiB = KiB/1024). HWUI frame rows and any reported total are checked against the positive SurfaceView source, never interpreted as zero rendering.
+- Expected cadence: median **30-36 ms**, p90 **33.3-66.7 ms**, p99 **33.3-133.3 ms**, >50 ms share **0-10%**, retaining Attempt 1's preregistered hypotheses because Unity's Android default 30-fps cap and the device class are unchanged. Maximum interval has **no registered performance budget** and will be reported. The fixed-orientation world arm is expected to have cadence no better than the picker, and PSS at least as high, because it adds world rendering, simulation and snapshot-driven entities; this directional hypothesis may be contradicted.
+- Expected world memory: TOTAL **150-900 MiB**, Java **5-80 MiB**, Native **20-600 MiB**, Graphics **10-300 MiB**. Native's lower bound is revised before this run from 50 to 20 MiB: Attempt 1 observed 31.92-38.34 MiB in this Android accounting bucket, which excludes native allocations charged elsewhere. Other broad ranges are unchanged; none is a validated device release threshold.
+- Absolute bounds: verify approximately **60 Hz**, hence approximately **16.7 ms** physical presentation floor with **1 ms tolerance** (minimum 15.67 ms); PSS and categories nonnegative, categories no greater than total. Three control minutes at **30 s** produce **6** samples; ten world minutes produce **20**. Host monotonic deadlines determine duration/cadence; phone presentation timestamps determine intervals. Quantiles use median and nearest-rank p90/p99, pool within-sample intervals, and never difference across cleared rings.
+- Control arm: **3 min at the character picker after guest login**, then **10 min stationary in map_01**, no joystick input. Intended changed variable: client state picker -> world. Same phone, verified APK, session/PID, orientation, network, instrument and cadence. World state combines rendering, simulation and snapshots; it cannot isolate those costs. Join/loading time is excluded. One ordered pair does not remove warm-up or thermal drift.
+- Setup/contract: server **f5b05e609e0db3f84978e1eaee01bcc908e58f99**, successful develop CD **51964962519**, protobuf, KCP/UDP, baked TLS pin and verified sealed session expected. The public status endpoint does not expose SHA/protocol range; deployed SHA is linked by CD evidence, not claimed as a live reading. Exact-SHA source gives server protocol **2..3**; client Netcode **v0.57.1**, lock **54a076d2e2c365add895b7e0be7286235eedb542**, Current **3**, compatible. Status rates, players, population and uptime will be recorded only after GO. No pre-GO cloud status request.
+- Host preflight **00:21:16Z**: **18,474,684 KiB (17.62 GiB)** free RAM, above 4 GiB; **0** local Unity player/Docker/SSH processes, **0** `unity-test.lock` files in the checked client/workspace paths. No local player, Docker or SSH will be used. Factory's install record says STALE (record 0.5.0, source 1.11.0); the source is loaded in place. No Factory tooling is installed or changed by this task.
+- Orientation validity fix: save exact original `accelerometer_rotation`, `user_rotation` and stay-awake values before modification; set system accelerometer_rotation **0**, user_rotation **0** (portrait), keep fixed through both arms, then restore exact originals and read back. Exact client source uses AutoRotation and permits all four rotations, so OS locking is required. Read both settings and device-filtered display rotation at start/middle/end of **each** arm; picker start/end and world start/mid/end screenshots must all be **720x1600**. A rotation change invalidates that arm and the comparison.
+- Sampler validity fix: at each monotonic deadline read SurfaceFlinger latency **first**, clear its ring **second**, then run gfxinfo framestats, gfxinfo reset, meminfo, pidof and any rotation, screenshot or log read. Initial arm setup also uses a clear before post-clear diagnostics. Every phone command has host monotonic start/end timestamps in `operations.jsonl` and sample rows. For every sample, quiet gap = latency-read start minus end of the previous period's last non-SurfaceFlinger phone command; require **quiet gap > retained presentation span + 1 s**, expected **26/26**. Exclude any failing sample from all aggregates and count it. No separate host process may touch the phone in those gaps. Keeping gfxinfo repeats the same method and proves whether HWUI remains unusable.
+- Validity rules: server deployment/restart or loss of the world session invalidates the world arm; process/session must stay the same between arms; rotation change invalidates the comparison; overlap failures are excluded. Missing/empty frame data is unavailable, never zero. Thermalservice and battery temperature are read at start/end; unusable HAL data remains unknown. Point-sampled short rings do not measure all ten minutes or sustained worst frames.
+- Window: WAIT for explicit GO with START UTC and hard stop, parent deployment freeze and sequential device ownership; aim **22 min**, whole START-END **under 30 min**. Wake by adb, enable USB stay-awake, read status at START, install `-r` (uninstall only this package if signature mismatch), launch with monkey, guest login, select/create character. UI rerun found the declared GameActivity and a picker at portrait 720x1600; it required signature-mismatch reinstall and a fresh guest. Reuse this APK and observe this run's actual login state. Status at world start/mid/end must show >=1 player and increasing uptime. Force-stop only this package, restore all three settings, verify, and immediately send END. Zero owner clicks; undeliverable adb input is FAIL-blocked.
+- Run id / evidence: **`aft2-20261227-52020626189`**, [`attempt-2/`](2026-12-26-android-device-frametime/attempt-2/). Scripts are copied/adapted from Attempt 1; Attempt-1 evidence is append-only and remains unchanged. Originals/screenshots stay outside the repository until reviewed and masked. Package metadata and layer names are filtered on-device to this app; no package list is saved. Privacy scan includes third-party package IDs and targeted identities.
+- Attribution: SurfaceFlinger actual-present intervals are presentation cadence, not CPU/GPU execution time. Picker/world changes combine rendering, simulation and snapshot processing; process PSS is not GC allocation or server RAM. One run per build, possible different guest/session, server population and thermal/warm-up conditions prevent causal attribution of cross-attempt performance differences.
+
+### Results and window
+
+**VALID for the analysed point-sampled arms.** The initial post-launch control is excluded: the OS accelerometer setting had returned to 1 after launch, despite the earlier lock. Its six samples and checks remain under `diagnostic-unlocked-*`; all observed display rotations stayed portrait. The lock was reapplied after launch, the complete three-minute control was restarted, and it was reapplied/verified again after world entry. No app relaunch, data reset, character creation or session change occurred between the analysed arms. This extra diagnostic adds warm-up relative to Attempt 1.
+
+`adb install -r` succeeded without a signature mismatch, preserving the guest/character created during the UI rerun. Monkey opened Login; Guest (360,742) reached the existing picker, and Play (360,824) entered `map_01`. Inputs were adb only, with no joystick input. The retained log proves InWorld, map_01, server protocol 3 and a verified sealed session. The Development workflow's exact player identifies itself as Release / IL2CPP / armeabi-v7a.
+
+GO START **2026-12-27T00:27:00+00:00**, parent deployment freeze ON, hard stop **2026-12-27T00:57:00+00:00**. Teardown END **2026-12-27T00:46:40.995+00:00**, **1180.995 s (19.68 min)** after START. Only the measured app was force-stopped. Exact settings restored/read back: stay-awake **7**, accelerometer_rotation **1**, user_rotation **0**; app PID absent. END was sent immediately after cleanup, before the hard stop. No later phone or cloud-server operation occurred.
+
+### UTC timeline
+
+| UTC | Event |
+|---|---|
+| 00:21:16 | Fresh artifact, exact-SHA protocol/CD evidence and host checks complete; no phone or cloud-status request |
+| Before GO | Expected units/reasons, control, bounds and exclusion rules registered; READY sent; HOLD respected |
+| 00:27:00 | GO and parent deployment freeze begin; hard stop 00:57Z |
+| 00:28:08-14 | Original settings saved, wake/USB stay-awake, initial portrait lock, START status and thermal/device checks |
+| 00:28:14-00:29:15 | Verified APK install succeeds; monkey launch; Guest reaches existing picker |
+| 00:29:15.650-00:32:17 | Initial diagnostic control: six samples excluded because OS accelerometer rotation was 1 after launch; physical rotation stayed 0 |
+| 2026-12-27T00:32:38.753+00:00 to 2026-12-27T00:35:40.905+00:00 | Analysed locked picker: 182.152 s; six 30-s samples |
+| About 00:36:00 | Play; log proves InWorld/map_01, protocol 3 and verified sealed session; lock reapplied before world sampling |
+| 2026-12-27T00:36:23.311+00:00 to 2026-12-27T00:46:26.508+00:00 | Locked stationary world: 603.197 s; twenty 30-s samples; integrated start/mid/end status/rotation/screenshots |
+| 2026-12-27T00:46:40.995+00:00 | App stopped, three settings restored and read back, END sent |
+
+### Aggregate measurements and expected values
+
+All numbers below belong to `aft2-20261227-52020626189`; frame quantiles pool included within-sample intervals. Memory values are medians (minimum-maximum) of the included point readings. Excluded startup diagnostic readings do not enter these aggregates.
+
+| Metric | Registered expected world value | Picker control | World | World vs expectation |
+|---|---|---:|---:|---|
+| Median interval, ms | 30-36 | 33.37 | 33.44 | Within |
+| p90 interval, ms | 33.3-66.7 | 50.08 | 50.13 | Within |
+| p99 interval, ms | 33.3-133.3 | 50.36 | 50.34 | Within |
+| Maximum retained interval, ms | No maximum budget registered | 50.46 | 50.59 | No budget |
+| Intervals >50 ms, % | 0-10 | 13.85 | 19.38 | OUTSIDE |
+| TOTAL PSS, MiB | 150-900 | 347.80 (347.75-347.83) | 363.41 (362.17-364.68) | Within |
+| Java Heap PSS, MiB | 5-80 | 2.17 (2.16-2.24) | 2.13 (2.12-2.26) | OUTSIDE |
+| Native Heap PSS, MiB | 20-600; revised before run | 30.40 (30.33-30.43) | 33.05 (31.58-33.07) | Within |
+| Graphics PSS, MiB | 10-300 | 27.25 (27.25-27.25) | 31.47 (31.24-31.47) | Within |
+| Retained presentations / included samples | Nonempty frame source; 6 control / 20 world | 757 / 6 | 2522 / 20 | Counts met |
+
+The world >50 ms share exceeds the registered 0-10% range; the picker also exceeds it. This strict threshold is sensitive to timestamp noise around the approximately 50 ms presentation cluster: a higher share can coexist with a much smaller maximum interval. Java Heap PSS is below the registered 5 MiB lower bound, so that forecast is contradicted; it is not revised after sampling. Android Java PSS is not Unity's managed heap. World median PSS exceeds picker as expected; cadence quantiles are shown without a formal significance claim.
+
+World-minus-picker median PSS is **+15.61 MiB**. The directional hypotheses are observational, without repeat variance or a release threshold. HWUI returns **0 control / 0 world** numeric framestats rows and no reported total, while the same rows contain positive SurfaceView presentations. Thus SurfaceFlinger actual-present timestamps remain the frame source; gfxinfo was retained to repeat the method and prove its missing Unity timing. Unity FPS measurement lines: **0**; the targetFrameRate cap line is configuration, not measured FPS.
+
+Absolute checks: display **60.000004 Hz**, layer refresh 16,666,666 ns; minimum included interval **16.19 ms**, against **15.67 ms** with the registered tolerance. All **26/26** analysed memory readings satisfy nonnegative/category-below-total bounds. Retained interval coverage is **25.06 s control / 96.81 s world**, rather than every frame of the full arms.
+
+### Non-overlap, orientation and session proof
+
+**26/26 samples pass; 0 overlap failures excluded** from the main aggregates. Recomputed quiet gaps are **27.419-29.156 s**, retained spans **4.152-5.435 s**; each gap exceeds that sample's span plus **1 s**. `sample-table.md` and the per-sample table below show both values. `operations.jsonl` independently matches the last non-SurfaceFlinger command for **26/26** samples. Each row records every adb command's start/end monotonic times. SurfaceFlinger latency then clear are first; all gfxinfo/reset/meminfo/pid, rotation, screencap and logcat operations follow clear. Nothing else on the host was run that touches the phone during those quiet gaps; the sampler was the sole phone client. Server HTTPS reads were integrated after clear as well.
+
+Analysed-arm orientation checks: all six start/mid/end checks have both settings **0**, display **ROTATION_0**, and all five required picker/world screenshots are **720x1600 portrait**. The pre-install lock and post-launch/post-join relock evidence are also retained. Settings were sampled at those checkpoints, not continuously traced; no rotation command or additional input was issued during an arm. The initial unlocked diagnostic is explicitly outside this claim. Both analysed arms use the same PID **7060**, process, guest and APK.
+
+Four public status reads returned HTTP 200: START plus world start/mid/end. World players are **1, 1, 1**; server uptime increases **33156, 33650, 33951, 34251 s**, rates **60/15/5 Hz**. World enemies are **75, 75, 75**; respawns rise **110 -> 143**. This is stationary input in a populated combat world, not static entities. GitHub CD-after review at **2026-12-27T00:46:56.0248581Z** still shows successful **51964962519 / f5b05e60** as latest, with no newer CD; this agrees with the parent freeze and increasing uptime. The endpoint exposes no SHA/protocol range.
+
+### Comparison with Attempt 1
+
+| Metric | Attempt 1 picker | Attempt 2 picker | Attempt 1 world | Attempt 2 world |
+|---|---:|---:|---:|---:|
+| Median ms | 33.36 | 33.37 | 33.36 | 33.44 |
+| p90 ms | 50.04 | 50.08 | 33.68 | 50.13 |
+| p99 ms | 133.40 | 50.36 | 100.04 | 50.34 |
+| >50 ms % | 11.87 | 13.85 | 5.96 | 19.38 |
+| Maximum ms | 233.39 | 50.46 | 716.93 | 50.59 |
+| Median TOTAL PSS MiB | 351.23 | 347.80 | 367.25 | 363.41 |
+| Validity | DEGRADED: orientation changed | VALID; startup diagnostic excluded | DEGRADED: orientation changed | VALID; fixed portrait and overlap proof |
+
+The fixes directly establish two methodological differences: fixed portrait geometry throughout the analysed arms, and exclusion of sampler dumpsys work from their retained presentation windows. They make this run's intended picker/world comparison interpretable within the stated scope. No numerical frame-time or memory change versus Attempt 1 can be assigned solely to either fix: the client build changed, this guest was created during the signature-mismatch UI reinstall, server population/combat and warm-up differ, and there is one ordered pair per attempt. Attempt 1's samples were not retroactively cleaned or reinterpreted. Lower quantiles/jank, if observed, do not establish an optimisation effect.
+
+### Validity, attribution and limitations
+
+**VALID for the retained presentation/PSS observation and fixed-portrait picker/world comparison**, subject to the finite checkpoints and single-pair scope. The six unlocked startup diagnostic samples are excluded separately from the **0** non-overlap exclusions. SurfaceFlinger cadence is not CPU/GPU frame execution; picker->world mixes rendering, snapshots, simulation and memory residency. No GC allocation, CPU/GPU breakdown, bandwidth, network-latency, leak, sustained worst-frame, player-capacity or performance-release conclusion is supported.
+
+Thermalservice start/end both report **Thermal Status 0, HAL Ready false**, without usable cached temperatures: throttling remains **unknown**. Battery temperature changed **20.0 -> 22.5 degrees C**, battery 100%, USB powered. One ordered pair and the extra excluded picker diagnostic cannot separate thermal drift or warm-up. Host workload is uncontrolled beyond the recorded free-RAM/no-player/no-Docker/no-SSH checks. No local Unity player, Docker, SSH, infrastructure change, account reset, copied certificate or backend override was used.
+
+Known launch **ClassNotFoundException: 1 headline(s)** for the optional Play asset-pack probe; world join succeeds, so it is recorded as nonfatal and not a frame-time blocker. Retained final diagnostics have **0 TLS exception headlines** and **0 Economy/Content failure lines**. These scoped log counts do not audit all subsystem correctness. Other out-of-scope findings: the OS autorotation setting changed after launch and required a post-launch relock; the Settings/UI defects remain owned by the UI task, with no code fix attempted here.
+
+### Acceptance verdicts
+
+| Check | Verdict | Evidence / scope |
+|---|---|---|
+| 10-minute run completed | PASS | 603.197 s, 20/20 samples, same PID and world-start/mid/end evidence |
+| Samples every 30 s recorded | PASS | 6/6 analysed control and 20/20 world, monotonic deadlines; control cadence 29.991055-30.000727 s; world 29.998084-30.002113 s |
+| Expected value and control arm stated | PASS | Units, reasons, bounds and directional picker/world hypotheses registered before GO; Native lower bound revised before data |
+| Orientation locked for the whole run | PASS for analysed arms | Start/mid/end settings/display proof and five portrait screenshots; initial unlocked startup diagnostic excluded in full |
+| Sampler outside analysed presentation windows | PASS | 26/26 quiet-gap proofs; 0 excluded overlap failures |
+| Window, zero owner clicks and cleanup | PASS | Adb input only; 19.68 min; tested app stopped; all settings exactly restored |
+| Acceptance: frame-time and memory recorded with validity stated | PASS, VALID | Named run, raw retained source, pooled/per-sample tables, exclusions and limitations |
+
+### Per-sample readings
+
+Run `aft2-20261227-52020626189`; retained presentations only; memory is App Summary PSS (MiB).
+
+| Arm/sample | UTC | Frames | HWUI | Median ms | p90 ms | p99 ms | >50 ms % | Total MiB | Java MiB | Native MiB | Graphics MiB | Quiet gap s | Retained span s | Included |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| control/01 | 00:33:08.762Z | 126 | 0 | 33.35 | 50.08 | 50.33 | 12.00 | 347.80 | 2.24 | 30.42 | 27.25 | 28.72 | 4.15 | yes |
+| control/02 | 00:33:38.753Z | 126 | 0 | 33.37 | 50.06 | 50.22 | 12.80 | 347.79 | 2.17 | 30.43 | 27.25 | 29.10 | 4.17 | yes |
+| control/03 | 00:34:08.753Z | 126 | 0 | 33.38 | 50.00 | 50.24 | 10.40 | 347.82 | 2.17 | 30.39 | 27.25 | 29.12 | 4.18 | yes |
+| control/04 | 00:34:38.753Z | 126 | 0 | 33.39 | 50.12 | 50.32 | 16.00 | 347.75 | 2.16 | 30.37 | 27.25 | 28.59 | 4.17 | yes |
+| control/05 | 00:35:08.754Z | 126 | 0 | 33.36 | 50.08 | 50.45 | 15.20 | 347.80 | 2.16 | 30.40 | 27.25 | 29.05 | 4.17 | yes |
+| control/06 | 00:35:38.754Z | 127 | 0 | 33.34 | 50.10 | 50.36 | 16.67 | 347.83 | 2.17 | 30.33 | 27.25 | 29.13 | 4.22 | yes |
+| world/01 | 00:36:53.311Z | 126 | 0 | 33.53 | 50.18 | 50.31 | 23.20 | 363.32 | 2.26 | 33.05 | 31.24 | 28.12 | 5.08 | yes |
+| world/02 | 00:37:23.311Z | 126 | 0 | 33.35 | 33.55 | 50.25 | 4.80 | 363.39 | 2.16 | 33.05 | 31.28 | 29.04 | 4.27 | yes |
+| world/03 | 00:37:53.311Z | 127 | 0 | 49.85 | 50.24 | 50.34 | 34.92 | 364.01 | 2.15 | 33.05 | 31.40 | 29.10 | 5.44 | yes |
+| world/04 | 00:38:23.312Z | 126 | 0 | 33.38 | 50.05 | 50.26 | 16.00 | 364.62 | 2.13 | 33.07 | 31.45 | 29.06 | 4.64 | yes |
+| world/05 | 00:38:53.313Z | 126 | 0 | 33.38 | 50.15 | 50.40 | 16.80 | 364.68 | 2.14 | 33.07 | 31.45 | 29.03 | 4.67 | yes |
+| world/06 | 00:39:23.311Z | 126 | 0 | 33.50 | 50.19 | 50.35 | 32.00 | 363.55 | 2.13 | 33.07 | 31.47 | 29.12 | 5.10 | yes |
+| world/07 | 00:39:53.312Z | 126 | 0 | 33.45 | 50.17 | 50.29 | 23.20 | 364.03 | 2.12 | 33.07 | 31.47 | 29.16 | 4.90 | yes |
+| world/08 | 00:40:23.311Z | 126 | 0 | 49.70 | 50.20 | 50.44 | 32.00 | 364.66 | 2.13 | 33.06 | 31.47 | 29.15 | 5.24 | yes |
+| world/09 | 00:40:53.311Z | 126 | 0 | 33.44 | 50.16 | 50.35 | 20.80 | 364.68 | 2.13 | 33.07 | 31.47 | 29.11 | 4.85 | yes |
+| world/10 | 00:41:23.313Z | 126 | 0 | 33.45 | 50.05 | 50.33 | 14.40 | 363.43 | 2.12 | 33.05 | 31.47 | 29.15 | 4.83 | yes |
+| world/11 | 00:41:53.311Z | 126 | 0 | 33.42 | 50.15 | 50.31 | 20.80 | 364.01 | 2.13 | 33.05 | 31.47 | 27.42 | 4.82 | yes |
+| world/12 | 00:42:23.311Z | 126 | 0 | 33.43 | 50.12 | 50.26 | 20.80 | 364.41 | 2.12 | 33.05 | 31.47 | 29.14 | 4.78 | yes |
+| world/13 | 00:42:53.312Z | 126 | 0 | 33.49 | 50.06 | 50.31 | 15.20 | 362.96 | 2.13 | 31.60 | 31.47 | 29.11 | 4.87 | yes |
+| world/14 | 00:43:23.311Z | 127 | 0 | 33.38 | 49.91 | 50.18 | 7.14 | 362.17 | 2.13 | 31.61 | 31.47 | 29.09 | 4.48 | yes |
+| world/15 | 00:43:53.311Z | 126 | 0 | 33.39 | 50.10 | 50.29 | 12.00 | 362.73 | 2.13 | 31.60 | 31.47 | 29.13 | 4.68 | yes |
+| world/16 | 00:44:23.311Z | 126 | 0 | 33.51 | 50.10 | 50.29 | 23.20 | 362.98 | 2.12 | 31.61 | 31.47 | 29.12 | 5.05 | yes |
+| world/17 | 00:44:53.312Z | 126 | 0 | 33.48 | 50.18 | 50.39 | 20.00 | 362.98 | 2.12 | 31.61 | 31.47 | 29.11 | 4.93 | yes |
+| world/18 | 00:45:23.312Z | 126 | 0 | 33.42 | 50.05 | 50.21 | 14.40 | 362.20 | 2.13 | 31.61 | 31.47 | 29.14 | 4.67 | yes |
+| world/19 | 00:45:53.311Z | 126 | 0 | 33.47 | 50.19 | 50.47 | 21.60 | 362.57 | 2.13 | 31.60 | 31.47 | 29.13 | 4.84 | yes |
+| world/20 | 00:46:23.311Z | 126 | 0 | 33.40 | 50.12 | 50.40 | 14.40 | 362.91 | 2.13 | 31.58 | 31.47 | 29.14 | 4.67 | yes |
+
+### Evidence and offline checks
+
+[`evidence-files.txt`](2026-12-26-android-device-frametime/attempt-2/evidence-files.txt) lists all attempt-2 files. Build/protocol/host evidence: `preflight.json`, `build-log-excerpts.txt`, `orientation-source.txt`, `cd-after.json`, `window.json`. Main source: control/world meta, app-only layer probes and sample JSONL; commands in `operations.jsonl`; device/thermal, original-settings, rotation, four allowlisted status JSONs, diagnostic headlines and six reviewed screenshots. `excluded-diagnostic.json` identifies the excluded startup control. `summary.json`, `sample-table.md`, `measurement-checks.json` and `redaction.json` hold derived evidence. Originals and diagnostic screenshots remain outside the repository.
+
+Offline commands (with `RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie`): `python -B attempt-2/analyze.py`, `python -B attempt-2/redact-evidence.py`, `python -B attempt-2/finalize-record.py`; use these from the parent evidence directory, or full paths from repository root. `analyze.py` uses ast.parse for all edited Python files and parses every JSON/JSONL file; no bytecode/cache is created. Test suites / `run-checks.py --repo server --paths backend/docs/measurements/2026-12-26-android-device-frametime.md backend/docs/measurements/README.md`: **NOT_RUN**, implementation spec reserves suites for the task's verification session.
+
+Privacy scope: app version/ABI/install metadata is filtered on-device, SurfaceFlinger layer listing is app-filtered on-device, window/display output is limited to rotation/geometry/refresh. No package list or other apps' data is retained. Screenshots are exported only after local review, with black-box character-label masks on picker images. Reverse-domain scanning distinguishes explicit build/Unity code metadata from unrelated installed-app IDs. Pattern scans cannot prove arbitrary secrets absent, and screenshot pixels require visual review. Attempt-1 evidence and content are preserved apart from the authorized top result-line change. No commit, stage, stash, merge or push.
+
+Final offline verification: **6/6 Python syntax checks, 33/33 JSON documents, 352/352 JSONL records across 4 files**, **0 syntax/parse errors**. JSONL counts: 6 analysed control + 20 world + 6 excluded diagnostic + 320 command operations. All 26/26 absolute-bound and quiet-gap checks pass; independent command-log proof is 26/26. Attempt-1's **68 table rows** and all content after its result line compare unchanged with the recorded baseline HEAD; no parent evidence file changed. **6/6 screenshots** were visually reviewed, **2** masked. Privacy scan: **61 text files**, **0 matches in each of 10 categories**, including unrelated package IDs and targeted serial/local-user/character values; **469** explicit build-dependency/Unity-activity metadata occurrences reviewed separately. Inventory: **65 evidence files**, plus this report and the one updated index line (**67 changed paths**). `git diff --check`: **0 whitespace errors**. Test suites remain NOT_RUN as above.

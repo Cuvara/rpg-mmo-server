@@ -1,0 +1,8 @@
+{
+  "start_utc": "2026-12-27T00:27:00+00:00",
+  "hard_stop_utc": "2026-12-27T00:57:00+00:00",
+  "freeze": "Parent deployment freeze ON from 00:27Z",
+  "go_message": "msg_89bfaedf63fe",
+  "owner_input": "Zero owner clicks; adb input only",
+  "expected_duration_minutes": 22
+}

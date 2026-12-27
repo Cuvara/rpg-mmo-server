@@ -1,0 +1,45 @@
+{
+  "screenshot_masks": {
+    "screen-launch.png": [],
+    "screen-picker-start.png": [
+      [
+        305,
+        736,
+        396,
+        753
+      ]
+    ],
+    "screen-picker-end.png": [
+      [
+        305,
+        736,
+        396,
+        753
+      ]
+    ],
+    "screen-world-start.png": [],
+    "screen-world-mid.png": [],
+    "screen-world-end.png": []
+  },
+  "note": "All six exported app screenshots visually reviewed; two picker character labels black-box masked; diagnostic screenshots remain outside the repository.",
+  "text_files_scanned": 61,
+  "matches": {
+    "addresses": 0,
+    "deployment_hosts": 0,
+    "uuid_identities": 0,
+    "jwt_tokens": 0,
+    "pem_blocks": 0,
+    "local_user_paths": 0,
+    "third_party_app_ids": 0,
+    "adb_serial": 0,
+    "local_username": 0,
+    "character_name": 0
+  },
+  "finding_files": {},
+  "scope": "Attempt-2 files plus frame-time report and index; no attempt-1 evidence rewritten",
+  "originals": "Outside repository; screenshot export requires explicit reviewed masks",
+  "reviewed_code_metadata_matches": 469,
+  "package_scan_scope": "Reverse-domain pattern; measured app and explicit build dependencies/Unity activity class are technical metadata; unrelated installed-app IDs must be zero",
+  "screenshots_visually_reviewed": 6,
+  "screenshots_masked": 2
+}
