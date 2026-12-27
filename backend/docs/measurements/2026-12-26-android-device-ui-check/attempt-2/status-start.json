@@ -1,0 +1,13 @@
+{
+  "utc": "2026-12-26T23:45:00.683+00:00",
+  "http_status": 200,
+  "body": {
+    "ok": true,
+    "tick_rate": 60,
+    "achieved_tick_hz": 60.01259355844302,
+    "players_online": 0,
+    "connections": 0,
+    "entities": 6,
+    "enemies_alive": 6
+  }
+}

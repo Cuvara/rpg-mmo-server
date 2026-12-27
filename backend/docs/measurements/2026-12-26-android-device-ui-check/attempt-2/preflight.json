@@ -1,0 +1,74 @@
+{
+  "utc": "2026-12-26T23:41:05.283+00:00",
+  "build": {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-26T22:50:05Z",
+    "headBranch": "develop",
+    "headSha": "c52a01ab501ae6939714a6b2d4c93957b85b6585",
+    "status": "completed",
+    "updatedAt": "2026-12-26T23:34:52Z"
+  },
+  "apk_sha256": "43941fa5b70afff356858887213a4360f6f3c06cc05dd402a21d23f77b1ad650",
+  "badging": [
+    "package: name='com.cuvara.indierpgmmo' versionCode='18' versionName='0.5.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+    "sdkVersion:'26'",
+    "targetSdkVersion:'36'",
+    "application-label:'IndieRPGMMOAdventure'",
+    "native-code: 'arm64-v8a' 'armeabi-v7a'"
+  ],
+  "libraries": {
+    "armeabi-v7a": [
+      "lib/armeabi-v7a/lib_burst_generated.so",
+      "lib/armeabi-v7a/libc++_shared.so",
+      "lib/armeabi-v7a/libgame.so",
+      "lib/armeabi-v7a/libil2cpp.so",
+      "lib/armeabi-v7a/libmain.so",
+      "lib/armeabi-v7a/libunity.so"
+    ],
+    "arm64-v8a": [
+      "lib/arm64-v8a/lib_burst_generated.so",
+      "lib/arm64-v8a/libc++_shared.so",
+      "lib/arm64-v8a/libgame.so",
+      "lib/arm64-v8a/libil2cpp.so",
+      "lib/arm64-v8a/libmain.so",
+      "lib/arm64-v8a/libunity.so"
+    ]
+  },
+  "client_sha": "c52a01ab501ae6939714a6b2d4c93957b85b6585",
+  "netcode_pin": "source:Cuvara/Netcode.git#v0.57.1",
+  "netcode_lock": {
+    "version": "source:Cuvara/Netcode.git#v0.57.1",
+    "depth": 0,
+    "source": "git",
+    "hash": "54a076d2e2c365add895b7e0be7286235eedb542"
+  },
+  "protocol_path": "Runtime/Protocol/WireProtocolVersion.cs",
+  "client_protocol": 3,
+  "host_ram_kib": {
+    "FreePhysicalMemory": 18691740,
+    "TotalVisibleMemorySize": 33328124
+  },
+  "device_touched": false,
+  "local_unity_player_started": false,
+  "server_sha_from_cd": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+  "server_min_protocol": 2,
+  "server_max_protocol": 3,
+  "deployed_cd": {
+    "conclusion": "success",
+    "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+    "status": "completed",
+    "updatedAt": "2026-12-26T15:15:54Z"
+  },
+  "latest_cd": [
+    {
+      "conclusion": "success",
+      "databaseId": 51964962519,
+      "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+      "status": "completed"
+    }
+  ],
+  "compatible": true,
+  "protocol_evidence": "Public status exposes neither protocol range nor deployed SHA; CD evidence plus exact-SHA source, authorized by task lead",
+  "review_utc": "2026-12-26T23:42:23.185+00:00"
+}
