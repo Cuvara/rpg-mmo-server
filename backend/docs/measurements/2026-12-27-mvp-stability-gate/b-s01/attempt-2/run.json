@@ -1,0 +1,502 @@
+{
+  "schema": "rpg.testlab.run.v1",
+  "run_id": "20261227T135610Z-S01-0lb6",
+  "scenario": {
+    "id": "S01",
+    "version": 2,
+    "path": "<local-path-redacted>"
+  },
+  "host": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.4",
+    "node": "<host-or-key-redacted>"
+  },
+  "repos": {
+    "factory": {
+      "path": "<local-path-redacted>",
+      "head": "5af409f27be5fe23ca7bf7167ae76110e4f516b0",
+      "dirty": false
+    },
+    "server": {
+      "path": "<scratch-clone>",
+      "host": "server",
+      "head": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "branch": "HEAD",
+      "dirty": false
+    },
+    "client": {
+      "path": "<local-path-redacted>",
+      "head": null,
+      "branch": null,
+      "dirty": false
+    }
+  },
+  "player": {
+    "exe": "<local-path-redacted>",
+    "exists": true,
+    "testlab_assembly": true,
+    "testlab_dll": {
+      "sha256": "d900f0eb9b86c8bf",
+      "mtime": 1798155507.3969295
+    },
+    "di_dll": {
+      "sha256": "658ea9ab61fa9f6c",
+      "mtime": 1798155507.1140347
+    },
+    "build": {
+      "client_head": "0213743f4aa6a138eef8fee15e058fc45a8ad80b",
+      "client_dirty": true,
+      "project": "<local-path-redacted>",
+      "built_utc": "20261224T233915Z",
+      "defines": [
+        "CUVARA_TESTLAB"
+      ],
+      "embedded_packages": [
+        {
+          "name": "com.gdk.3rd",
+          "version": "0.0.1",
+          "cs_sha256": "cf5d890073ae6c7b",
+          "git": true
+        },
+        {
+          "name": "com.gdk.core",
+          "version": "0.0.3",
+          "cs_sha256": "0dfa500a661844c1",
+          "git": true
+        }
+      ],
+      "netcode": {
+        "embedded": false,
+        "version": "<source-or-endpoint-url-redacted>",
+        "sha": "5f6033d030058ca2d78033ce27457deb4745282f",
+        "dirty": false,
+        "source": "Packages/packages-lock.json (manifest pin)"
+      }
+    }
+  },
+  "soak_inputs": {
+    "required": false,
+    "explicit": [
+      "server_repo"
+    ],
+    "expect_player_sha": null,
+    "expect_server_sha": null
+  },
+  "host_load_at_start": {
+    "cpu_load_pct": 0.0,
+    "free_mem_mb": 10829
+  },
+  "stack_host": {
+    "mode": "external",
+    "server_host": "server host (external, over SSH)",
+    "client_host": "this PC"
+  },
+  "attribution": {
+    "mode": "external",
+    "host_guard": "client",
+    "host_load": "client",
+    "players": "client",
+    "host_preflight": {
+      "P1-P5, P7": "client",
+      "P6": "server"
+    },
+    "server_stats": "server",
+    "server_status": "server",
+    "server_metrics": "server",
+    "redis": "server",
+    "snapshot_trace": "server",
+    "stack_containers": "server"
+  },
+  "config": {
+    "workspace": "<local-path-redacted>",
+    "server_repo": "<local-path-redacted>",
+    "client_project": "<local-path-redacted>",
+    "player_exe": "<local-path-redacted>",
+    "unity_exe": "<local-path-redacted> Files\\Unity\\Hub\\Editor\\6000.3.9f1\\Editor\\Unity.exe",
+    "runs_root": "<local-path-redacted>",
+    "wsl_distro": "Ubuntu",
+    "stack_mode": "external",
+    "stack_ssh": "<host-or-key-redacted>",
+    "stack_ssh_key": null,
+    "stack_remote_dir": "<scratch-clone>",
+    "stack_public_host": "<host-or-key-redacted>",
+    "stack_forward": "",
+    "stack_ports": {
+      "REDIS_PORT": 7399
+    },
+    "game_port": 9300,
+    "gateway_host": "<set>",
+    "gateway_port": 9000,
+    "nakama_host": "<set>",
+    "nakama_port": 8350,
+    "nakama_key": "<scratch-secret-redacted>",
+    "status_port": 9501,
+    "gateway_metrics_port": 9502,
+    "redis_container": "rpgs-redis",
+    "gameserver_container": "rpgs-gameserver",
+    "container_prefix": "rpgs-",
+    "server_mode": "docker",
+    "native_build": "auto",
+    "redis_port": 7379,
+    "postgres_game_port": 6433,
+    "window_width": 1280,
+    "window_height": 720,
+    "loadtest_exe": "<local-path-redacted>"
+  },
+  "started_utc": "20261227T135626Z",
+  "clients": {
+    "0": {
+      "history": [
+        {
+          "event": "launch",
+          "pid": 1484,
+          "mono": 115370.1842869,
+          "log": "<local-path-redacted>"
+        }
+      ]
+    },
+    "1": {
+      "history": [
+        {
+          "event": "launch",
+          "pid": 9680,
+          "mono": 115371.192341,
+          "log": "<local-path-redacted>"
+        }
+      ]
+    },
+    "2": {
+      "history": [
+        {
+          "event": "launch",
+          "pid": 35216,
+          "mono": 115372.2075178,
+          "log": "<local-path-redacted>"
+        }
+      ]
+    }
+  },
+  "timeline": [
+    {
+      "event": "guard_started",
+      "mono": 115247.6038376
+    },
+    {
+      "event": "stack_ready",
+      "mono": 115357.9296609
+    },
+    {
+      "event": "metrics_start",
+      "mono": 115360.090738
+    },
+    {
+      "event": "clients_launching",
+      "mono": 115370.1296958
+    },
+    {
+      "event": "clients_launched",
+      "mono": 115373.2115219
+    },
+    {
+      "event": "metrics_end_late",
+      "mono": 115495.9247032
+    }
+  ],
+  "harness_error": "ClientError: timeout after 120s waiting for all clients in world: {0: 'booting', 1: 'booting', 2: 'booting'}",
+  "host_guard": {
+    "required": false,
+    "interval_s": 5.0,
+    "baseline_pids": [],
+    "paths": {
+      "redacted": "unrelated local paths or session history omitted"
+    },
+    "summary": {
+      "schema": "rpg.testlab.hostguard.v1",
+      "interval_s": 5.0,
+      "samples": 51,
+      "events": 97,
+      "no_anydesk": null,
+      "errors": [],
+      "paths": {
+        "redacted": "unrelated local paths or session history omitted"
+      },
+      "baseline_pids": [],
+      "sampler_cpu_pct_of_host": {
+        "mean": 0.1027,
+        "max": 0.2489
+      },
+      "python_threads_cpu_pct_of_host": 0.0046,
+      "note": "the sampler's CPU is its own process; the WMI provider that answers the AnyDesk command-line query runs in a system process and is not included",
+      "ad_trace_excerpt": {
+        "written": true,
+        "lines": 0,
+        "since": "2026-12-27T12:56:36.108Z",
+        "source": "ad.trace"
+      }
+    }
+  },
+  "preflight": {
+    "docker": true,
+    "conflicts": [],
+    "scratch_running": [],
+    "host": {
+      "mode": "external",
+      "server_host": "server host (external, over SSH)",
+      "client_host": "this PC"
+    },
+    "checks": [
+      {
+        "id": "docker",
+        "ok": true,
+        "host": "server",
+        "detail": "docker reachable on the stack host"
+      },
+      {
+        "id": "stack-sh",
+        "ok": true,
+        "host": "server",
+        "detail": "stack.sh present, has STACK_SCRATCH_EXTRA_ENV, LF line endings"
+      },
+      {
+        "id": "port-postgres",
+        "ok": true,
+        "host": "server",
+        "detail": "postgres (TCP) port 6432 free"
+      },
+      {
+        "id": "port-postgres-game",
+        "ok": true,
+        "host": "server",
+        "detail": "postgres game (TCP) port 6433 free"
+      },
+      {
+        "id": "port-redis",
+        "ok": true,
+        "host": "server",
+        "detail": "redis (TCP) port 7399 free"
+      },
+      {
+        "id": "port-nakama-grpc",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama grpc (TCP) port 8349 free"
+      },
+      {
+        "id": "port-nakama",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama (TCP) port 8350 free"
+      },
+      {
+        "id": "port-nakama-console",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama console (TCP) port 8351 free"
+      },
+      {
+        "id": "port-nakama-metrics",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama metrics (TCP) port 9500 free"
+      },
+      {
+        "id": "port-gateway",
+        "ok": true,
+        "host": "server",
+        "detail": "gateway (TCP) port 9000 free"
+      },
+      {
+        "id": "port-game",
+        "ok": true,
+        "host": "server",
+        "detail": "game server (UDP) port 9300 free"
+      },
+      {
+        "id": "port-gateway-metrics",
+        "ok": true,
+        "host": "server",
+        "detail": "gateway metrics (TCP) port 9502 free"
+      },
+      {
+        "id": "port-gameserver",
+        "ok": true,
+        "host": "server",
+        "detail": "gameserver status (TCP) port 9501 free"
+      },
+      {
+        "id": "port-loki",
+        "ok": true,
+        "host": "server",
+        "detail": "loki (TCP) port 4100 free"
+      },
+      {
+        "id": "forward-9501",
+        "ok": true,
+        "host": "client",
+        "detail": "local forward port 9501 free"
+      },
+      {
+        "id": "forward-9502",
+        "ok": true,
+        "host": "client",
+        "detail": "local forward port 9502 free"
+      }
+    ]
+  },
+  "stack": {
+    "env": {
+      "GAMESERVER_DEBUG_ENTITIES": "on",
+      "GATEWAY_CONN_RATE_PER_MIN": "0",
+      "JWT_SECRET": "<scratch-secret-redacted>",
+      "JOIN_TOKEN_SECRET": "<scratch-secret-redacted>",
+      "GAMESERVER_PUBLIC_ADDR": "<stack public host>:9300",
+      "GAMESERVER_MAP_ID": "map_01",
+      "GAMESERVER_ID": "gs-dotnet-map_01",
+      "GAMESERVER_ENEMY_SEED": "1",
+      "REDIS_PORT": 7399
+    },
+    "env_hash": "7904d6ce1bcf7b21",
+    "actions": [
+      "scratch deploy copy refreshed (no shared .env): backend/.testlab-deploy, .env from .env.example",
+      "stack.sh --scratch up exit=0 in 65.1s (settings changed)"
+    ],
+    "server_repo": "<scratch-clone>",
+    "server_runtime": "docker",
+    "stack_host": {
+      "mode": "external",
+      "server_host": "server host (external, over SSH)",
+      "client_host": "this PC"
+    },
+    "stack_ports": {
+      "REDIS_PORT": 7399
+    },
+    "stamped_revision": "5ee299be4c2496bc8257703fd06ccfe737394555",
+    "health": {
+      "ok": true,
+      "status_ok": true,
+      "nakama": 200,
+      "nakama_scheme": "http",
+      "gateway_port_open": true,
+      "host": "server"
+    }
+  },
+  "wsl_keepalive": {
+    "held": false,
+    "error": null,
+    "not_applicable": "external stack"
+  },
+  "stale_session_keys_cleared": 0,
+  "probe_counts": {
+    "entities": 1,
+    "entities_failed": 34,
+    "status": 0,
+    "status_failed": 35,
+    "stats": 14
+  },
+  "ended_utc": "20261227T140053Z",
+  "provenance": {
+    "schema": "rpg.testlab.provenance.v1",
+    "run_id": "20261227T135610Z-S01-0lb6",
+    "factory": {
+      "sha": "5af409f27be5fe23ca7bf7167ae76110e4f516b0",
+      "dirty": false
+    },
+    "server": {
+      "sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "dirty": false,
+      "runtime": "docker",
+      "native": null,
+      "image_id": "sha256:a1a192767ce6671429f26893bf1eb937b2b0ff939bf8297e2d91a909b3b084ab",
+      "container": "rpgs-gameserver",
+      "image_revision": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "label_supported": true
+    },
+    "client": {
+      "sha": "0213743f4aa6a138eef8fee15e058fc45a8ad80b",
+      "dirty": true,
+      "configured_head": null
+    },
+    "netcode": {
+      "embedded": false,
+      "sha": "5f6033d030058ca2d78033ce27457deb4745282f",
+      "version": "<source-or-endpoint-url-redacted>",
+      "cs_sha256": null,
+      "dirty": false,
+      "source": "testlab-build.json netcode (Packages/packages-lock.json (manifest pin))"
+    },
+    "player": {
+      "exe": "<local-path-redacted>",
+      "exe_sha256": "9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2",
+      "managed_sha256": "2a0498838140c8611d487bfe8c8ef97247955328a9ea64ca2d976f086eca307f",
+      "built_from_client": "0213743f4aa6a138eef8fee15e058fc45a8ad80b",
+      "built_dirty": true,
+      "verify_provenance": null
+    },
+    "scenario": {
+      "id": "S01",
+      "version": 2,
+      "path": "<local-path-redacted>",
+      "sha256": "f839f20cacd4ee54211c9695b617653b270c50a3e0543bbe8853e932a24fa851"
+    },
+    "host_quiet": {
+      "load_start": {
+        "cpu_load_pct": 0.0,
+        "free_mem_mb": 10829
+      },
+      "load_end": {
+        "cpu_load_pct": 36.0,
+        "free_mem_mb": 12136
+      },
+      "note": "host-wide stalls are graded per run by the host_quiet assertion"
+    },
+    "started_utc": "20261227T135626Z",
+    "ended_utc": "20261227T140053Z",
+    "manifest": {
+      "scenario.json": "f839f20cacd4ee54211c9695b617653b270c50a3e0543bbe8853e932a24fa851",
+      "client-0/delivery.csv": "c923ca3569c07aab85fcd9bfc6d4116ac9485e52433e5161e797c48237d45939",
+      "client-0/events.ndjson": "35aaf8f6e9065e6b841a6f5d35f66eec587c461608f71b02ed6b23ae68c854f5",
+      "client-0/frames.csv": "34e5fd512db9c790242f2e0107610bd33a3f858ee48a84e7fca696b8ea1b3054",
+      "client-0/inputs.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-0/plan.json": "a75ac78e181c4899400f23f529ace0f020595a8e0a623e740662a0f4d8d5a691",
+      "client-0/player.log": "3048f2dd7d903acb4a2b4e75bcd07a4ab0c7677e22158d7846616dee31e543fa",
+      "client-0/render.csv": "35e553be3eb79af9b2725cbc2fbfd14e88e5f0dadfe1f80ac60aba8832960980",
+      "client-0/samples.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-0/snapshots.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-0/status.json": "4e3eb249cb2780898361d642c6f66e8229b5b02524c98e9b47908d36006d02ca",
+      "client-0/summary.json": "edf4935db3fcefb248d16dd5a53d0a04eb34339d967dabf5764295a863b6693f",
+      "client-1/delivery.csv": "c923ca3569c07aab85fcd9bfc6d4116ac9485e52433e5161e797c48237d45939",
+      "client-1/events.ndjson": "a91ed513fc752c0291ab7173e9ea03d831b30b6ab53b7cdfc808dc7689152d0a",
+      "client-1/frames.csv": "5888d38e23b55abc2f40a7da4cadc13b783559a356ee67114612beca06bbe4c3",
+      "client-1/inputs.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-1/plan.json": "7172434338dc768b3712c9985b3169cdecd3d40a3c946487c91038fb44ec3de9",
+      "client-1/player.log": "f1774bf543a0c441944c379e609b80d9849a498829a7d1bae30ce1df995481c5",
+      "client-1/render.csv": "6e6316ea6ef664eaafbb5b314fe27a1b51242d6b9614495b8c5c402b3befe339",
+      "client-1/samples.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-1/snapshots.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-1/status.json": "35702fc2df6926a0147348e824ac6081c8f468b837615b747f13778a0b544ce2",
+      "client-1/summary.json": "68f25a6241b30c2f44757f0258b1c1a5567fe174fdcda940a2db567464420653",
+      "client-2/delivery.csv": "c923ca3569c07aab85fcd9bfc6d4116ac9485e52433e5161e797c48237d45939",
+      "client-2/events.ndjson": "76f80dc43b07539ca6c4c7ff0bd21f6fe88028e9cd54eac314ff9e5d3a589ca5",
+      "client-2/frames.csv": "7fc3bc062d350ac503ac9dd65fae99ae272d09e3f948224fbf49f94e1ed548c8",
+      "client-2/inputs.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-2/plan.json": "dd5afb3de7a35e569dbc7701710216e91567e60965646f15c8b75f58b02421d5",
+      "client-2/player.log": "f4cc843bae0ce5108524cd0599f32ecab27328643cf0024d353ae8eb43ca9bde",
+      "client-2/render.csv": "3fa40080ec46c7748552d07ce7d2a791276ae51a775fa9a9f11f17a5f3f811c0",
+      "client-2/samples.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-2/snapshots.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "client-2/status.json": "ab1f7bf60b445c842e6fdb70c08a2e25d15f394ba0182c975c54da5d64c47948",
+      "client-2/summary.json": "de53c2c4b077656297059b74447c2b26260bc4c3b8a44400318910ec48bea0bc",
+      "server/container.ndjson": "19d669c18bf5bdb08f53a1a3f870c9203e17d9615cbede9a3b6a27fa2d18ba35",
+      "server/entities.ndjson": "76f3c73b1aa4c6634a7f8911301728d31442d288c07f4580f00de44e30021ec0",
+      "server/metrics-after.txt": "7c638f34bb73b700a38c23983901630acae60ef7324ff2d47151930da4db35ca",
+      "server/metrics-end.txt": "3f507ad4b12d12ff535c58aeffa487c69121852bce335ea37618bb3e73e871ed",
+      "server/metrics-start.txt": "d49d3818eda24dd4b58a6029d0f0ecae46ab813343bb99a977b0b40b9f7e8242",
+      "server/status.ndjson": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "host/ad-trace-excerpt.txt": "d71da55adf4b8da5d3aab9a669b7d145857c292a48f5d68a5f58eccbd6e2fc7f",
+      "host/anydesk-events.ndjson": "559b0aeecbd9000d684137a357f8ee1efa07716cf1d38098c0f2c514891f3441",
+      "host/guard-summary.json": "fca430e169a000bfc526fe104ad27c1b210ae693505883b29a06d93e59db18b7",
+      "host/guard.ndjson": "6b3e4339a3828475b68c4848d3cd05e5f7396585a85bf838ce83b4b0cfba5e6c"
+    },
+    "snapshot_trace": null
+  }
+}

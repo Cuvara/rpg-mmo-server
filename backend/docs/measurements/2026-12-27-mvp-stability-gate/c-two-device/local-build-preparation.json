@@ -1,0 +1,27 @@
+{
+  "utc": "2026-12-27T15:06:20.189+00:00",
+  "label": "local build, cloud Windows build failing",
+  "source_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "unity_version": "6000.6.7f1",
+  "source_copy": "git archive of exact commit; no main-checkout files copied",
+  "source_archive_sha256": "7464e6b35de9affc2b7936b55b7ef220e8348f7480cc6883f165d3d33a3a5b58",
+  "archive_entries": 2136,
+  "scratch_is_git_repository": false,
+  "env_files_accessed": 0,
+  "gdk_package_paths_accessed": 0,
+  "build_log_relative_to_scratch": "Logs/windows-build.log",
+  "player_output_relative_to_scratch": "Builds/CloudTest/StandaloneWindows64",
+  "cloud_windows_run": 52119327529,
+  "cloud_failed_attempts": [
+    1,
+    2
+  ],
+  "backend_profile": "BuildConfig/cloud-test.json",
+  "scenes": [
+    "Assets/Scenes/MainScene.unity"
+  ],
+  "method": "PlayerBuilder.Build",
+  "options": "BuildOptions.None, as the existing default GameCI builder; no extra defines or testlab mode",
+  "backend_profile_scope": "The existing project builder bakes backend metadata from base + cloud-test; project player settings are retained, as on the GameCI lane",
+  "main_checkout_status_before_sha256": "55d5326ecf8b3a656144efaf151bea6dbf275e8c5f15a79f00f1412a252be73d"
+}

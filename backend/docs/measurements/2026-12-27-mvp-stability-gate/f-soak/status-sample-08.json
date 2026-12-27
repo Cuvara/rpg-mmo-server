@@ -1,0 +1,28 @@
+{
+  "utc": "2026-12-27T16:05:17.719+00:00",
+  "start_monotonic": 122968.6863003,
+  "end_monotonic": 122969.20185,
+  "http_status": 200,
+  "body": {
+    "ok": true,
+    "tick_rate": 60,
+    "sim_critical_hz": 60,
+    "sim_world_hz": 15,
+    "sim_background_hz": 5,
+    "achieved_tick_hz": 60.01214277761472,
+    "players_online": 4,
+    "entities": 214,
+    "enemies_alive": 210,
+    "player_respawns": 339,
+    "uptime_seconds": 36067,
+    "sealed_required": true,
+    "transport_posture": "PLAINTEXT -- transport is KCP but TRANSPORT_KEY is not set; the listener is bound beyond loopback, so this traffic is readable off-host"
+  },
+  "error_failure_counters": {
+    "player_saves_error": 0,
+    "player_saves_failed": 0,
+    "player_save_error_ratio": 0,
+    "event_stream_consecutive_failures": 0,
+    "event_publish_failures": 0
+  }
+}

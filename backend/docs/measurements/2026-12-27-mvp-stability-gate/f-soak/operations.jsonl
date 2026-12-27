@@ -1,0 +1,44 @@
+{"utc": "2026-12-27T15:55:51.802+00:00", "monotonic": 122403.2851822, "action": "portrait lock before launch", "values": {"accelerometer_rotation": "0", "user_rotation": "0"}}
+{"utc": "2026-12-27T15:55:52.291+00:00", "monotonic": 122403.7739321, "action": "initialize", "idle_players": 0, "owner_clicks": 0}
+{"utc": "2026-12-27T15:56:07.745+00:00", "monotonic": 122419.2274527, "action": "portrait lock after launch", "values": {"accelerometer_rotation": "0", "user_rotation": "0"}}
+{"utc": "2026-12-27T15:56:07.745+00:00", "monotonic": 122419.2280034, "action": "phone installed and launched", "install_success": true}
+{"utc": "2026-12-27T15:56:08.040+00:00", "monotonic": 122419.5225439, "action": "Windows player launched", "windowed": true, "auto_login_flag": true, "requested_size": [1280, 720], "owner_clicks": 0}
+{"utc": "2026-12-27T15:56:35.035+00:00", "monotonic": 122446.5176943, "action": "phone snapshot", "label": "phone-login", "process_present": true}
+{"utc": "2026-12-27T15:56:43.930+00:00", "monotonic": 122455.4132773, "action": "phone tap", "x": 360, "y": 741}
+{"utc": "2026-12-27T15:56:53.273+00:00", "monotonic": 122464.7558762, "action": "phone snapshot", "label": "phone-after-guest", "process_present": true}
+{"utc": "2026-12-27T15:56:59.716+00:00", "monotonic": 122471.1985264, "action": "phone tap", "x": 360, "y": 824}
+{"utc": "2026-12-27T15:57:06.464+00:00", "monotonic": 122477.9464356, "action": "portrait lock after-world-entry", "values": {"accelerometer_rotation": "0", "user_rotation": "0"}}
+{"utc": "2026-12-27T15:57:08.217+00:00", "monotonic": 122479.7003029, "action": "phone snapshot", "label": "phone-in-world", "process_present": true}
+{"utc": "2026-12-27T15:57:14.205+00:00", "monotonic": 122485.688036, "action": "portrait lock after world entry", "values": {"accelerometer_rotation": "0", "user_rotation": "0"}}
+{"utc": "2026-12-27T15:57:17.731+00:00", "monotonic": 122489.2143598, "action": "sample", "index": 0, "players": 4, "elapsed_seconds": 0.0007849999965401366}
+{"utc": "2026-12-27T15:58:17.740+00:00", "monotonic": 122549.2228945, "action": "sample", "index": 1, "players": 4, "elapsed_seconds": 60.00049769999168}
+{"utc": "2026-12-27T15:59:17.766+00:00", "monotonic": 122609.2489753, "action": "sample", "index": 2, "players": 4, "elapsed_seconds": 120.00021050000214}
+{"utc": "2026-12-27T16:00:17.758+00:00", "monotonic": 122669.2404919, "action": "sample", "index": 3, "players": 4, "elapsed_seconds": 180.00054699998873}
+{"utc": "2026-12-27T16:01:17.746+00:00", "monotonic": 122729.2285934, "action": "sample", "index": 4, "players": 4, "elapsed_seconds": 240.00036900000123}
+{"utc": "2026-12-27T16:02:17.742+00:00", "monotonic": 122789.2249283, "action": "sample", "index": 5, "players": 4, "elapsed_seconds": 300.00053569999}
+{"utc": "2026-12-27T16:03:17.736+00:00", "monotonic": 122849.2189277, "action": "sample", "index": 6, "players": 4, "elapsed_seconds": 360.0001329999941}
+{"utc": "2026-12-27T16:04:17.759+00:00", "monotonic": 122909.2423204, "action": "sample", "index": 7, "players": 4, "elapsed_seconds": 420.00049169998965}
+{"utc": "2026-12-27T16:05:17.825+00:00", "monotonic": 122969.3075909, "action": "sample", "index": 8, "players": 4, "elapsed_seconds": 480.00020439999935}
+{"utc": "2026-12-27T16:06:17.729+00:00", "monotonic": 123029.2121396, "action": "sample", "index": 9, "players": 4, "elapsed_seconds": 540.0005696000007}
+{"utc": "2026-12-27T16:07:17.747+00:00", "monotonic": 123089.2293815, "action": "sample", "index": 10, "players": 4, "elapsed_seconds": 600.0006148999964}
+{"utc": "2026-12-27T16:08:17.736+00:00", "monotonic": 123149.2192629, "action": "sample", "index": 11, "players": 4, "elapsed_seconds": 660.0002779999922}
+{"utc": "2026-12-27T16:09:17.736+00:00", "monotonic": 123209.218732, "action": "sample", "index": 12, "players": 4, "elapsed_seconds": 720.0005437999935}
+{"utc": "2026-12-27T16:10:17.751+00:00", "monotonic": 123269.2338729, "action": "sample", "index": 13, "players": 4, "elapsed_seconds": 780.0004666999885}
+{"utc": "2026-12-27T16:11:17.736+00:00", "monotonic": 123329.2185961, "action": "sample", "index": 14, "players": 4, "elapsed_seconds": 840.0001589999883}
+{"utc": "2026-12-27T16:12:17.737+00:00", "monotonic": 123389.2200182, "action": "sample", "index": 15, "players": 4, "elapsed_seconds": 900.0004942999949}
+{"utc": "2026-12-27T16:13:17.726+00:00", "monotonic": 123449.2083678, "action": "sample", "index": 16, "players": 4, "elapsed_seconds": 960.0005460999964}
+{"utc": "2026-12-27T16:14:17.734+00:00", "monotonic": 123509.2164823, "action": "sample", "index": 17, "players": 4, "elapsed_seconds": 1020.0001789999951}
+{"utc": "2026-12-27T16:15:17.735+00:00", "monotonic": 123569.217423, "action": "sample", "index": 18, "players": 4, "elapsed_seconds": 1080.0002636999998}
+{"utc": "2026-12-27T16:16:17.726+00:00", "monotonic": 123629.2089366, "action": "sample", "index": 19, "players": 4, "elapsed_seconds": 1140.0003653999884}
+{"utc": "2026-12-27T16:17:17.737+00:00", "monotonic": 123689.2194067, "action": "sample", "index": 20, "players": 4, "elapsed_seconds": 1200.0004950000002}
+{"utc": "2026-12-27T16:18:17.789+00:00", "monotonic": 123749.271896, "action": "sample", "index": 21, "players": 4, "elapsed_seconds": 1260.0003173000005}
+{"utc": "2026-12-27T16:19:17.734+00:00", "monotonic": 123809.2171277, "action": "sample", "index": 22, "players": 4, "elapsed_seconds": 1320.0002447000006}
+{"utc": "2026-12-27T16:20:17.729+00:00", "monotonic": 123869.2122484, "action": "sample", "index": 23, "players": 4, "elapsed_seconds": 1380.0003484999907}
+{"utc": "2026-12-27T16:21:17.741+00:00", "monotonic": 123929.2239746, "action": "sample", "index": 24, "players": 4, "elapsed_seconds": 1440.0002021999971}
+{"utc": "2026-12-27T16:22:17.826+00:00", "monotonic": 123989.3092188, "action": "sample", "index": 25, "players": 4, "elapsed_seconds": 1500.0005441999965}
+{"utc": "2026-12-27T16:23:17.745+00:00", "monotonic": 124049.2275409, "action": "sample", "index": 26, "players": 4, "elapsed_seconds": 1560.0002337999904}
+{"utc": "2026-12-27T16:24:17.740+00:00", "monotonic": 124109.2228452, "action": "sample", "index": 27, "players": 4, "elapsed_seconds": 1620.000319999992}
+{"utc": "2026-12-27T16:25:17.741+00:00", "monotonic": 124169.2238814, "action": "sample", "index": 28, "players": 4, "elapsed_seconds": 1680.000566399991}
+{"utc": "2026-12-27T16:26:17.751+00:00", "monotonic": 124229.2342315, "action": "sample", "index": 29, "players": 4, "elapsed_seconds": 1740.0005081999989}
+{"utc": "2026-12-27T16:27:17.757+00:00", "monotonic": 124289.2402796, "action": "sample", "index": 30, "players": 4, "elapsed_seconds": 1800.0004690999922}
+{"utc": "2026-12-27T16:29:49.470+00:00", "monotonic": 124440.9528323, "action": "soak measurement ended", "elapsed_seconds": 1800.555521599992}

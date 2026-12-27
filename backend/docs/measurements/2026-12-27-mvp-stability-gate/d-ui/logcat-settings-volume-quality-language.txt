@@ -1,0 +1,2 @@
+Device clock UTC+7; 12-27 22:35:05.000 <= timestamp < 12-27 22:35:57.000.
+12-27 22:35:05.523   642   792 I Unity   : [Settings] entry pressed: opening

@@ -1,0 +1,129 @@
+{
+  "utc": "2026-12-27T16:48:13.463+00:00",
+  "client_sha": "f06da41fc5bbc7f0219acb9f0ebd7debcccbfa93",
+  "phone_commands": 0,
+  "cloud_stack_requests": 0,
+  "builds": {
+    "android": {
+      "run_id": "52134758963",
+      "run": {
+        "attempt": 1,
+        "conclusion": "success",
+        "createdAt": "2026-12-27T16:04:52Z",
+        "headBranch": "develop",
+        "headSha": "f06da41fc5bbc7f0219acb9f0ebd7debcccbfa93",
+        "status": "completed",
+        "updatedAt": "2026-12-27T16:43:25Z"
+      },
+      "verified_archives": [
+        {
+          "id": 17987687152,
+          "sha256": "ea533cc6f44eac92efc120350e91a1d1e0d64aa1c412b2ca59f79001bfe324df",
+          "github_digest_matches": true
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 17988391325,
+          "name": "IndieRPGMMOAdventure_0.5.0_26_development_android_apk-validation-report",
+          "size_in_bytes": 552,
+          "digest": "sha256:d74c3f06e83adfdee20e8d662afc796ff8c6c99eebd112d3e2076650eb39b41d",
+          "expired": false
+        },
+        {
+          "id": 17988365365,
+          "name": "IndieRPGMMOAdventure_0.5.0_26_development_android_apk-manifest",
+          "size_in_bytes": 1003,
+          "digest": "sha256:661945f3bed199d1da41b566192da6c6c6eb64e60fd8ffb1e0a16dc438127384",
+          "expired": false
+        },
+        {
+          "id": 17988150749,
+          "name": "IndieRPGMMOAdventure_0.5.0_26_development_android_apk-log-summary",
+          "size_in_bytes": 224,
+          "digest": "sha256:4e8410814d962808d2a27e6aac40e1caa96ca33208d26f51020cada507b748e4",
+          "expired": false
+        },
+        {
+          "id": 17987733077,
+          "name": "pipeline-result-validate-Android",
+          "size_in_bytes": 213,
+          "digest": "sha256:fc7b53a6dedafbf1fbf1d4a70b8f4cee68b70aa5765996080a01369f5b3baec1",
+          "expired": false
+        },
+        {
+          "id": 17987687152,
+          "name": "IndieRPGMMOAdventure_0.5.0_26_development_android_apk",
+          "size_in_bytes": 108711444,
+          "digest": "sha256:ea533cc6f44eac92efc120350e91a1d1e0d64aa1c412b2ca59f79001bfe324df",
+          "expired": false
+        },
+        {
+          "id": 17987637380,
+          "name": "pipeline-result-build-Android",
+          "size_in_bytes": 441,
+          "digest": "sha256:ad437aed46294004a15f306ce0ede2bc8aa2fd4950d0f41b26ea9918bb969e6e",
+          "expired": false
+        },
+        {
+          "id": 17986924296,
+          "name": "IndieRPGMMOAdventure_0.5.0_26_development_android_apk-logs",
+          "size_in_bytes": 32465,
+          "digest": "sha256:30840b94f201c5afb12d1358ccc85b6d36615a6782fdf62f4fe0fc63c6f8f287",
+          "expired": false
+        }
+      ],
+      "files": [
+        {
+          "file": "IndieRPGMMOAdventure_0.5.0_26_development_android_apk/Android/Android.apk",
+          "bytes": 113006120,
+          "sha256": "33dadd9796aa62195e4e20f2d1602d2f9e09ff1549d521767c301589747360e0"
+        },
+        {
+          "file": "IndieRPGMMOAdventure_0.5.0_26_development_android_apk/outputs/logs/unity---stop-build.log",
+          "bytes": 273,
+          "sha256": "bc2e150350e39f4a3c39d004838ce3e2b6a965658e23ca19ab386c7fdf506748"
+        }
+      ]
+    }
+  },
+  "apk_sha256": "33dadd9796aa62195e4e20f2d1602d2f9e09ff1549d521767c301589747360e0",
+  "badging": [
+    "package: name='com.cuvara.indierpgmmo' versionCode='26' versionName='0.5.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+    "sdkVersion:'26'",
+    "targetSdkVersion:'36'",
+    "native-code: 'arm64-v8a' 'armeabi-v7a'"
+  ],
+  "libraries": {
+    "armeabi-v7a": [
+      "lib/armeabi-v7a/lib_burst_generated.so",
+      "lib/armeabi-v7a/libc++_shared.so",
+      "lib/armeabi-v7a/libgame.so",
+      "lib/armeabi-v7a/libil2cpp.so",
+      "lib/armeabi-v7a/libmain.so",
+      "lib/armeabi-v7a/libunity.so"
+    ],
+    "arm64-v8a": [
+      "lib/arm64-v8a/lib_burst_generated.so",
+      "lib/arm64-v8a/libc++_shared.so",
+      "lib/arm64-v8a/libgame.so",
+      "lib/arm64-v8a/libil2cpp.so",
+      "lib/arm64-v8a/libmain.so",
+      "lib/arm64-v8a/libunity.so"
+    ]
+  },
+  "manifest_profile_flags": [],
+  "source_configuration": {
+    "android_target_fps_const": null,
+    "default_target_fps_const": "0",
+    "swappy": 0,
+    "quality_names": [
+      "Mobile",
+      "PC",
+      "Low"
+    ],
+    "android_default_index": 2,
+    "android_default_name": "Low",
+    "settings_runtime_contains_log_call": false
+  }
+}

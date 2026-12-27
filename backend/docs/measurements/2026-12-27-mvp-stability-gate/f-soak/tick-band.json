@@ -1,0 +1,9 @@
+{
+  "utc": "2026-12-27T15:57:17.100+00:00",
+  "configured_field": "sim_critical_hz",
+  "observed_field": "achieved_tick_hz",
+  "configured_hz": 60,
+  "lower_hz": 57.0,
+  "upper_hz": 63.0,
+  "recorded_before_soak": true
+}

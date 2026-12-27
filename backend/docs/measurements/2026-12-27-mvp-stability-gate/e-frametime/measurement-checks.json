@@ -1,0 +1,209 @@
+{
+  "arms": {
+    "control": {
+      "duration_seconds": 182.23107840000011,
+      "samples": 6,
+      "duration_met": true,
+      "absolute_bounds_passed": 6,
+      "non_overlap_passed": 6,
+      "cadence_min_seconds": 29.999462199994014,
+      "cadence_max_seconds": 30.00044909999997
+    },
+    "world": {
+      "duration_seconds": 603.3792860999965,
+      "samples": 20,
+      "duration_met": true,
+      "absolute_bounds_passed": 20,
+      "non_overlap_passed": 20,
+      "cadence_min_seconds": 29.997242999990704,
+      "cadence_max_seconds": 30.00333320000209
+    }
+  },
+  "same_process": true,
+  "rotation": {
+    "rotation-control-start.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-control-mid.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-control-end.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-start.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-mid.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    },
+    "rotation-world-end.json": {
+      "settings_locked": true,
+      "display_rotation_values": [
+        "0",
+        "0",
+        "0"
+      ],
+      "portrait_proven": true
+    }
+  },
+  "orientation_valid": true,
+  "cleanup": "DEFERRED_TO_LEG_D (no end.json)",
+  "last_phone_or_status_operation_utc": "2026-12-27T15:12:47.847+00:00",
+  "window_seconds": 1134.847,
+  "within_window": true,
+  "status": [
+    {
+      "file": "status-start.json",
+      "utc": "2026-12-27T14:54:34.372+00:00",
+      "start_utc": "2026-12-27T14:54:33.804+00:00",
+      "start_monotonic": 118725.2869506,
+      "end_monotonic": 118725.8551395,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 60.02055061986065,
+        "players_online": 0,
+        "entities": 4,
+        "enemies_alive": 4,
+        "player_respawns": 80,
+        "uptime_seconds": 31823
+      }
+    },
+    {
+      "file": "status-world-start.json",
+      "utc": "2026-12-27T15:02:46.839+00:00",
+      "start_utc": "2026-12-27T15:02:46.378+00:00",
+      "start_monotonic": 119217.8609216,
+      "end_monotonic": 119218.321922,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 59.98609891141742,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 82,
+        "uptime_seconds": 32316
+      }
+    },
+    {
+      "file": "status-world-mid.json",
+      "utc": "2026-12-27T15:07:47.940+00:00",
+      "start_utc": "2026-12-27T15:07:47.418+00:00",
+      "start_monotonic": 119518.9004929,
+      "end_monotonic": 119519.4229979,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 59.98979726522502,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 99,
+        "uptime_seconds": 32617
+      }
+    },
+    {
+      "file": "status-world-end.json",
+      "utc": "2026-12-27T15:12:47.847+00:00",
+      "start_utc": "2026-12-27T15:12:47.336+00:00",
+      "start_monotonic": 119818.8185096,
+      "end_monotonic": 119819.3295253,
+      "http_status": 200,
+      "body": {
+        "ok": true,
+        "tick_rate": 60,
+        "sim_critical_hz": 60,
+        "sim_world_hz": 15,
+        "sim_background_hz": 5,
+        "achieved_tick_hz": 60.0031481618676,
+        "players_online": 1,
+        "entities": 76,
+        "enemies_alive": 75,
+        "player_respawns": 115,
+        "uptime_seconds": 32917
+      }
+    }
+  ],
+  "server_uptime_increases": true,
+  "world_players_present": true,
+  "operation_log_last_non_surface_matches": {
+    "passed": 26,
+    "total": 26
+  },
+  "registered_bounds": {
+    "p99_ms": 50.273072,
+    "p99_bound_ms": 50.5,
+    "p99_pass": true,
+    "ge45_share_percent": 20.18312101910828,
+    "ge45_bound_percent": 14.36,
+    "ge45_pass": false
+  },
+  "pooled_min_ms": 16.625729,
+  "pooled_min_pass": true,
+  "world_seconds_met": true,
+  "historical_low_reference": {
+    "source": "2026-12-27-android-perf-attribution.md Low world arm (perf-b-20261227-52094320270); historical, not a same-session control",
+    "median_ms": 33.366953,
+    "p90_ms": 49.979791,
+    "p99_ms": 50.314479,
+    "max_ms": 50.561979,
+    "mean_ms": 35.68,
+    "ge45_share_percent": 14.36,
+    "gt50_share_percent": 9.68,
+    "pss_median_mib": 362.687988,
+    "delta": {
+      "median_ms": 0.0402079999999998,
+      "p90_ms": 0.011876000000000886,
+      "p99_ms": -0.04140699999999953,
+      "max_ms": -0.1045829999999981,
+      "mean_ms": 1.02182688375796,
+      "ge45_share_percent": 5.823121019108282,
+      "gt50_share_percent": -0.04624203821656003,
+      "pss_median_mib": 4.5048830937499815
+    }
+  },
+  "validity": "VALID"
+}

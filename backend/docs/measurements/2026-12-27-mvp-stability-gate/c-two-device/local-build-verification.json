@@ -1,0 +1,31 @@
+{
+  "utc": "2026-12-27T15:16:35.563+00:00",
+  "source_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "unity_version": "6000.6.7f1",
+  "label": "local build, cloud Windows build failing",
+  "local_build_succeeded": true,
+  "baked_profile_verified": true,
+  "build_returncode": 0,
+  "build_log_relative_to_scratch": "Logs/windows-build.log",
+  "output_relative_to_scratch": "Builds/CloudTest/StandaloneWindows64",
+  "player_count": 1,
+  "output_file_count": 323,
+  "output_bytes": 134252040,
+  "selected_file_sha256": {
+    "IndieRPGMMOAdventure.exe": "9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2",
+    "UnityPlayer.dll": "38db99e19730fad74e8cc21758c87ffe7387b7774ebd9a14405c62ae481f2550",
+    "IndieRPGMMOAdventure_Data/resources.assets": "320fa53c9c528d215322009ad30283a8c3a434f9e95f0bb6d891f9cb2f54a99e",
+    "IndieRPGMMOAdventure_Data/Managed/Assembly-CSharp.dll": "3cb2284446aff46d7c9f0de37272396e04fbbef62033ce059ba83712aa96f59d"
+  },
+  "main_checkout_status_unchanged": true,
+  "generated_baked_profile_absent": true,
+  "decisive_lines": [
+    "[SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.",
+    "[PlayerBuilder] Building StandaloneWindows64 -> <local-path> (1 scene(s))",
+    "[BackendProfileBaker] Environment cloud-test; fields set: backend.expectedSglId, backend.gatewayHost, backend.gatewayPort, backend.gatewayTls, backend.gatewayTlsCertFile, backend.mapId, backend.nakamaHost, backend.nakamaPort, backend.nakamaScheme, backend.nakamaTlsCertFile, backend.profileName, backend.sealed; local overlay present: False; gateway host from env: True; nakama host from env: True; status URL from env: True; status URL check: passed; server key supplied: True; transport key supplied: False; TLS pin supplied: True",
+    "[SglIdentityBuildCheck] match: SglIdentity.Id sgl1-sha256:b76e7df61d1159f30d765a11718b7c23d07c168a806a4b401ca056251f07ef9d (Shared.GameLogic 0.14.0) equals the expected id from backend.expectedSglId in BuildConfig/cloud-test.json.",
+    "[BackendProfileBuildHook] Profile already baked by PlayerBuilder; skipping",
+    "[PlayerBuilder] Build succeeded: <local-path> is 667136 bytes (uncompressed content 134252040 bytes)",
+    "Exiting batchmode successfully now!"
+  ]
+}

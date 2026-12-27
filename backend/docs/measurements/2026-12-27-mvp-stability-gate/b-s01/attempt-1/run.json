@@ -1,0 +1,324 @@
+{
+  "schema": "rpg.testlab.run.v1",
+  "run_id": "20261227T135215Z-S01-qbb4",
+  "scenario": {
+    "id": "S01",
+    "version": 2,
+    "path": "<local-path-redacted>"
+  },
+  "host": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.4",
+    "node": "<host-or-key-redacted>"
+  },
+  "repos": {
+    "factory": {
+      "path": "<local-path-redacted>",
+      "head": "5af409f27be5fe23ca7bf7167ae76110e4f516b0",
+      "dirty": false
+    },
+    "server": {
+      "path": "<scratch-clone>",
+      "host": "server",
+      "head": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "branch": "HEAD",
+      "dirty": false
+    },
+    "client": {
+      "path": "<local-path-redacted>",
+      "head": null,
+      "branch": null,
+      "dirty": false
+    }
+  },
+  "player": {
+    "exe": "<local-path-redacted>",
+    "exists": true,
+    "testlab_assembly": true,
+    "testlab_dll": {
+      "sha256": "d900f0eb9b86c8bf",
+      "mtime": 1798155507.3969295
+    },
+    "di_dll": {
+      "sha256": "658ea9ab61fa9f6c",
+      "mtime": 1798155507.1140347
+    },
+    "build": {
+      "client_head": "0213743f4aa6a138eef8fee15e058fc45a8ad80b",
+      "client_dirty": true,
+      "project": "<local-path-redacted>",
+      "built_utc": "20261224T233915Z",
+      "defines": [
+        "CUVARA_TESTLAB"
+      ],
+      "embedded_packages": [
+        {
+          "name": "com.gdk.3rd",
+          "version": "0.0.1",
+          "cs_sha256": "cf5d890073ae6c7b",
+          "git": true
+        },
+        {
+          "name": "com.gdk.core",
+          "version": "0.0.3",
+          "cs_sha256": "0dfa500a661844c1",
+          "git": true
+        }
+      ],
+      "netcode": {
+        "embedded": false,
+        "version": "<source-or-endpoint-url-redacted>",
+        "sha": "5f6033d030058ca2d78033ce27457deb4745282f",
+        "dirty": false,
+        "source": "Packages/packages-lock.json (manifest pin)"
+      }
+    }
+  },
+  "soak_inputs": {
+    "required": false,
+    "explicit": [
+      "server_repo"
+    ],
+    "expect_player_sha": null,
+    "expect_server_sha": null
+  },
+  "host_load_at_start": {
+    "cpu_load_pct": 29.0,
+    "free_mem_mb": 11976
+  },
+  "stack_host": {
+    "mode": "external",
+    "server_host": "server host (external, over SSH)",
+    "client_host": "this PC"
+  },
+  "attribution": {
+    "mode": "external",
+    "host_guard": "client",
+    "host_load": "client",
+    "players": "client",
+    "host_preflight": {
+      "P1-P5, P7": "client",
+      "P6": "server"
+    },
+    "server_stats": "server",
+    "server_status": "server",
+    "server_metrics": "server",
+    "redis": "server",
+    "snapshot_trace": "server",
+    "stack_containers": "server"
+  },
+  "config": {
+    "workspace": "<local-path-redacted>",
+    "server_repo": "<local-path-redacted>",
+    "client_project": "<local-path-redacted>",
+    "player_exe": "<local-path-redacted>",
+    "unity_exe": "<local-path-redacted> Files\\Unity\\Hub\\Editor\\6000.3.9f1\\Editor\\Unity.exe",
+    "runs_root": "<local-path-redacted>",
+    "wsl_distro": "Ubuntu",
+    "stack_mode": "external",
+    "stack_ssh": "<host-or-key-redacted>",
+    "stack_ssh_key": null,
+    "stack_remote_dir": "<scratch-clone>",
+    "stack_public_host": "<host-or-key-redacted>",
+    "stack_forward": "",
+    "stack_ports": {},
+    "game_port": 9300,
+    "gateway_host": "<set>",
+    "gateway_port": 9000,
+    "nakama_host": "<set>",
+    "nakama_port": 8350,
+    "nakama_key": "<scratch-secret-redacted>",
+    "status_port": 9501,
+    "gateway_metrics_port": 9502,
+    "redis_container": "rpgs-redis",
+    "gameserver_container": "rpgs-gameserver",
+    "container_prefix": "rpgs-",
+    "server_mode": "docker",
+    "native_build": "auto",
+    "redis_port": 7379,
+    "postgres_game_port": 6433,
+    "window_width": 1280,
+    "window_height": 720,
+    "loadtest_exe": "<local-path-redacted>"
+  },
+  "started_utc": "20261227T135229Z",
+  "clients": {},
+  "timeline": [],
+  "harness_error": "RuntimeError: port conflict: port 7379 (redis (TCP)) on the stack host is held by something other than a rpgs-* container",
+  "host_guard": {
+    "required": false
+  },
+  "preflight": {
+    "docker": true,
+    "conflicts": [
+      "port 7379 (redis (TCP)) on the stack host is held by something other than a rpgs-* container"
+    ],
+    "scratch_running": [],
+    "host": {
+      "mode": "external",
+      "server_host": "server host (external, over SSH)",
+      "client_host": "this PC"
+    },
+    "checks": [
+      {
+        "id": "docker",
+        "ok": true,
+        "host": "server",
+        "detail": "docker reachable on the stack host"
+      },
+      {
+        "id": "stack-sh",
+        "ok": true,
+        "host": "server",
+        "detail": "stack.sh present, has STACK_SCRATCH_EXTRA_ENV, LF line endings"
+      },
+      {
+        "id": "port-postgres",
+        "ok": true,
+        "host": "server",
+        "detail": "postgres (TCP) port 6432 free"
+      },
+      {
+        "id": "port-postgres-game",
+        "ok": true,
+        "host": "server",
+        "detail": "postgres game (TCP) port 6433 free"
+      },
+      {
+        "id": "port-redis",
+        "ok": false,
+        "host": "server",
+        "detail": "redis (TCP) port 7379 is held by something other than the scratch stack"
+      },
+      {
+        "id": "port-nakama-grpc",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama grpc (TCP) port 8349 free"
+      },
+      {
+        "id": "port-nakama",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama (TCP) port 8350 free"
+      },
+      {
+        "id": "port-nakama-console",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama console (TCP) port 8351 free"
+      },
+      {
+        "id": "port-nakama-metrics",
+        "ok": true,
+        "host": "server",
+        "detail": "nakama metrics (TCP) port 9500 free"
+      },
+      {
+        "id": "port-gateway",
+        "ok": true,
+        "host": "server",
+        "detail": "gateway (TCP) port 9000 free"
+      },
+      {
+        "id": "port-game",
+        "ok": true,
+        "host": "server",
+        "detail": "game server (UDP) port 9300 free"
+      },
+      {
+        "id": "port-gateway-metrics",
+        "ok": true,
+        "host": "server",
+        "detail": "gateway metrics (TCP) port 9502 free"
+      },
+      {
+        "id": "port-gameserver",
+        "ok": true,
+        "host": "server",
+        "detail": "gameserver status (TCP) port 9501 free"
+      },
+      {
+        "id": "port-loki",
+        "ok": true,
+        "host": "server",
+        "detail": "loki (TCP) port 4100 free"
+      },
+      {
+        "id": "forward-9501",
+        "ok": true,
+        "host": "client",
+        "detail": "local forward port 9501 free"
+      },
+      {
+        "id": "forward-9502",
+        "ok": true,
+        "host": "client",
+        "detail": "local forward port 9502 free"
+      }
+    ]
+  },
+  "ended_utc": "20261227T135238Z",
+  "provenance": {
+    "schema": "rpg.testlab.provenance.v1",
+    "run_id": "20261227T135215Z-S01-qbb4",
+    "factory": {
+      "sha": "5af409f27be5fe23ca7bf7167ae76110e4f516b0",
+      "dirty": false
+    },
+    "server": {
+      "sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "dirty": false,
+      "runtime": "docker",
+      "native": null,
+      "image_id": null,
+      "container": "rpgs-gameserver",
+      "image_revision": null,
+      "label_supported": null
+    },
+    "client": {
+      "sha": "0213743f4aa6a138eef8fee15e058fc45a8ad80b",
+      "dirty": true,
+      "configured_head": null
+    },
+    "netcode": {
+      "embedded": false,
+      "sha": "5f6033d030058ca2d78033ce27457deb4745282f",
+      "version": "<source-or-endpoint-url-redacted>",
+      "cs_sha256": null,
+      "dirty": false,
+      "source": "testlab-build.json netcode (Packages/packages-lock.json (manifest pin))"
+    },
+    "player": {
+      "exe": "<local-path-redacted>",
+      "exe_sha256": "9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2",
+      "managed_sha256": "2a0498838140c8611d487bfe8c8ef97247955328a9ea64ca2d976f086eca307f",
+      "built_from_client": "0213743f4aa6a138eef8fee15e058fc45a8ad80b",
+      "built_dirty": true,
+      "verify_provenance": null
+    },
+    "scenario": {
+      "id": "S01",
+      "version": 2,
+      "path": "<local-path-redacted>",
+      "sha256": "f839f20cacd4ee54211c9695b617653b270c50a3e0543bbe8853e932a24fa851"
+    },
+    "host_quiet": {
+      "load_start": {
+        "cpu_load_pct": 29.0,
+        "free_mem_mb": 11976
+      },
+      "load_end": {
+        "cpu_load_pct": 33.0,
+        "free_mem_mb": 11676
+      },
+      "note": "host-wide stalls are graded per run by the host_quiet assertion"
+    },
+    "started_utc": "20261227T135229Z",
+    "ended_utc": "20261227T135238Z",
+    "manifest": {
+      "scenario.json": "f839f20cacd4ee54211c9695b617653b270c50a3e0543bbe8853e932a24fa851"
+    },
+    "snapshot_trace": null
+  }
+}

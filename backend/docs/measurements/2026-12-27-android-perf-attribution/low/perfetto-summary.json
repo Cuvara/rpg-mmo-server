@@ -1,0 +1,1776 @@
+{
+  "quality": "low",
+  "trace_seconds": 20.014087822,
+  "frame_source": "SurfaceFlinger actual-present timestamps in trace tail; MONOTONIC clock-snapshot aligned",
+  "actual_frame_timeline_rows": 0,
+  "choreographer_rows": 0,
+  "app_state_rows": 125693,
+  "app_sched_rows": 44299,
+  "frame_timeline_jank_counts": {},
+  "threads": [
+    {
+      "name": "Unity Main Thre",
+      "states_ms": {
+        "R": 335.9151699999998,
+        "Running": 8985.862835000013,
+        "R+": 252.36813800000047,
+        "S": 10352.912131000003
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "UnityGfxDeviceW",
+      "states_ms": {
+        "S": 14334.911926999988,
+        "R": 897.5205690000004,
+        "Running": 4680.573850999988,
+        "R+": 24.429531999999977,
+        "D": 5.607186
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Job.Worker 2",
+      "states_ms": {
+        "R": 1064.5922849999984,
+        "Running": 368.79053100000016,
+        "S": 18422.338529999946,
+        "R+": 40.19708400000001
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Job.Worker 1",
+      "states_ms": {
+        "R": 1058.7161680000022,
+        "Running": 367.7316039999998,
+        "S": 18441.226386000028,
+        "R+": 28.679115999999993
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Thread-4",
+      "states_ms": {
+        "R": 170.2928199999997,
+        "Running": 321.40255699999983,
+        "S": 19395.793939000014,
+        "R+": 35.96708300000001
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Job.Worker 3",
+      "states_ms": {
+        "R": 855.6139390000005,
+        "Running": 175.57267300000035,
+        "S": 18854.326349000057,
+        "R+": 10.220520999999998
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Thread-10",
+      "states_ms": {
+        "R": 118.30577399999999,
+        "Running": 164.196723,
+        "S": 19580.927816000003,
+        "R+": 27.60770100000001
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Thread-9",
+      "states_ms": {
+        "R": 107.231675,
+        "Running": 162.233323,
+        "R+": 36.407189999999986,
+        "S": 19526.562545
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Job.Worker 4",
+      "states_ms": {
+        "R": 844.0464670000014,
+        "Running": 156.87238100000022,
+        "S": 18887.056876999995,
+        "R+": 7.504632000000001
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Binder:20368_5",
+      "states_ms": {
+        "R": 240.07150299999975,
+        "Running": 154.35261700000007,
+        "S": 19367.87076999999,
+        "R+": 7.714165000000001
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Job.Worker 5",
+      "states_ms": {
+        "R": 674.0013580000004,
+        "Running": 138.60560400000017,
+        "S": 19078.370793999955,
+        "R+": 4.446455
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "AudioTrack",
+      "states_ms": {
+        "R": 161.42509699999988,
+        "Running": 137.302285,
+        "S": 19623.25151599999,
+        "R+": 0.82099
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "IL2CPP Threadpo",
+      "states_ms": {
+        "R": 281.2856080000002,
+        "Running": 114.8842329999999,
+        "S": 19505.96671300002,
+        "R+": 4.075209
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Job.Worker 6",
+      "states_ms": {
+        "R": 542.3215129999999,
+        "Running": 112.7696019999999,
+        "S": 19236.371114,
+        "R+": 4.085628
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Binder:20368_3",
+      "states_ms": {
+        "R": 189.83411100000006,
+        "Running": 112.42589199999998,
+        "S": 13763.659319000004,
+        "R+": 5.660934
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Job.Worker 0",
+      "states_ms": {
+        "R": 474.3516790000001,
+        "Running": 106.1672819999999,
+        "S": 19309.91832300007,
+        "R+": 2.099896
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "FMOD stream thr",
+      "states_ms": {
+        "R": 238.91416099999972,
+        "Running": 104.69194699999994,
+        "S": 19587.910861999982,
+        "R+": 4.258439000000001
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "GPU completion",
+      "states_ms": {
+        "R": 186.24679400000008,
+        "Running": 83.49174499999995,
+        "S": 19634.58389799998,
+        "R+": 3.165159000000001,
+        "D": 0.213229
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "IL2CPP Threadpo",
+      "states_ms": {
+        "R": 125.90000999999988,
+        "Running": 83.07884899999995,
+        "S": 19685.811398000016,
+        "R+": 5.609996
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "IL2CPP Threadpo",
+      "states_ms": {
+        "R": 124.66536299999987,
+        "Running": 78.46641899999996,
+        "S": 19693.23758499999,
+        "R+": 4.06276
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "IL2CPP Threadpo",
+      "states_ms": {
+        "R": 133.35900500000008,
+        "Running": 76.145943,
+        "S": 19684.921451,
+        "R+": 6.091457999999999
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "IL2CPP Threadpo",
+      "states_ms": {
+        "R": 138.083993,
+        "Running": 73.93844099999993,
+        "S": 19685.455108999995,
+        "R+": 3.160158
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "ara.indierpgmmo",
+      "states_ms": {
+        "R": 80.35838600000002,
+        "Running": 66.58802,
+        "S": 19724.309887999985,
+        "R+": 4.081198
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Binder:20368_4",
+      "states_ms": {
+        "R": 86.94776300000005,
+        "Running": 52.25161,
+        "S": 5629.0021350000015,
+        "R+": 5.077031
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Binder:20368_1",
+      "states_ms": {
+        "R": 120.39016300000004,
+        "Running": 26.424894999999946,
+        "S": 19794.36858099997,
+        "R+": 0.14026
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "HWC release",
+      "states_ms": {
+        "R": 16.900571,
+        "Running": 8.492134000000004,
+        "S": 8628.215104,
+        "R+": 0.10125
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "IL2CPP Threadpo",
+      "states_ms": {
+        "R": 6.305619,
+        "Running": 2.9158370000000007,
+        "S": 19503.534839
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Timer-Scheduler",
+      "states_ms": {
+        "R": 1.574375,
+        "Running": 0.773281,
+        "S": 9543.326453999998,
+        "R+": 0.895157
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "GC Finalizer",
+      "states_ms": {
+        "R": 1.7410430000000001,
+        "Running": 0.6167180000000001,
+        "S": 8265.446871000002,
+        "R+": 0.783958
+      },
+      "blocked_functions_ms": {}
+    },
+    {
+      "name": "Loading.Preload",
+      "states_ms": {
+        "R": 1.9866679999999999,
+        "Running": 0.39078100000000004,
+        "S": 8263.054006
+      },
+      "blocked_functions_ms": {}
+    }
+  ],
+  "frame_classes": {
+    "all": {
+      "interval_ms": {
+        "count": 107,
+        "median": 33.369688,
+        "p90": 33.503593,
+        "p99": 33.640521,
+        "maximum": 33.711094,
+        "mean": 33.34285191588785
+      },
+      "groups": {
+        "render": {
+          "running_ms": {
+            "count": 107,
+            "median": 7.871717,
+            "p90": 9.101771000000001,
+            "p99": 9.827758999999999,
+            "maximum": 10.296405,
+            "mean": 7.736190056074767
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 1.537656,
+            "p90": 2.7182820000000003,
+            "p99": 3.832708,
+            "maximum": 3.8718769999999996,
+            "mean": 1.6542124859813083
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 23.876043000000003,
+            "p90": 25.799271,
+            "p99": 26.516301,
+            "maximum": 26.748592,
+            "mean": 23.952449373831776
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        },
+        "other app threads": {
+          "running_ms": {
+            "count": 107,
+            "median": 2.974272,
+            "p90": 3.677396999999999,
+            "p99": 4.311090999999999,
+            "maximum": 5.229584999999999,
+            "mean": 3.0134783177570093
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 4.024221,
+            "p90": 6.6319799999999995,
+            "p99": 7.965832000000002,
+            "maximum": 8.100779000000001,
+            "mean": 4.484068242990654
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 525.462183,
+            "p90": 530.0271890000002,
+            "p99": 532.5134419999999,
+            "maximum": 533.175629,
+            "mean": 519.1065119158878
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        },
+        "UnityMain": {
+          "running_ms": {
+            "count": 107,
+            "median": 14.951146000000001,
+            "p90": 17.35828,
+            "p99": 22.142865,
+            "maximum": 22.555000999999997,
+            "mean": 14.979073644859813
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 1.003018,
+            "p90": 2.0192699999999997,
+            "p99": 2.612345,
+            "maximum": 3.0636480000000006,
+            "mean": 1.0910276355140187
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 17.352866,
+            "p90": 19.973594,
+            "p99": 20.936094,
+            "maximum": 21.673906,
+            "mean": 17.27275063551402
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        },
+        "Job.Worker": {
+          "running_ms": {
+            "count": 107,
+            "median": 2.302288999999999,
+            "p90": 2.833177999999999,
+            "p99": 3.9254679999999995,
+            "maximum": 4.321199,
+            "mean": 2.326411308411215
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 8.414688000000002,
+            "p90": 11.514164000000001,
+            "p99": 16.867916,
+            "maximum": 17.032500999999996,
+            "mean": 8.76159878504673
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 222.572283,
+            "p90": 225.55317799999995,
+            "p99": 226.8037,
+            "maximum": 227.65400900000003,
+            "mean": 221.09237000934579
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        }
+      },
+      "graphics_waits_ms": {
+        "GPU completion helper wait": {
+          "count": 107,
+          "median": 30.674062999999997,
+          "p90": 33.369582,
+          "p99": 33.532447000000005,
+          "maximum": 33.699062999999995,
+          "mean": 30.598658028037384
+        },
+        "Vulkan present call": {
+          "count": 107,
+          "median": 1.636146,
+          "p90": 3.589219,
+          "p99": 6.964479,
+          "maximum": 7.328593,
+          "mean": 2.126706093457944
+        },
+        "Vulkan submit call": {
+          "count": 107,
+          "median": 0.447864,
+          "p90": 0.581719,
+          "p99": 1.366666,
+          "maximum": 2.096823,
+          "mean": 0.48215492523364484
+        },
+        "render fence wait": {
+          "count": 107,
+          "median": 0.01927,
+          "p90": 2.159636,
+          "p99": 5.480521,
+          "maximum": 6.08625,
+          "mean": 0.5611059719626168
+        }
+      }
+    },
+    "under45ms": {
+      "interval_ms": {
+        "count": 107,
+        "median": 33.369688,
+        "p90": 33.503593,
+        "p99": 33.640521,
+        "maximum": 33.711094,
+        "mean": 33.34285191588785
+      },
+      "groups": {
+        "render": {
+          "running_ms": {
+            "count": 107,
+            "median": 7.871717,
+            "p90": 9.101771000000001,
+            "p99": 9.827758999999999,
+            "maximum": 10.296405,
+            "mean": 7.736190056074767
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 1.537656,
+            "p90": 2.7182820000000003,
+            "p99": 3.832708,
+            "maximum": 3.8718769999999996,
+            "mean": 1.6542124859813083
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 23.876043000000003,
+            "p90": 25.799271,
+            "p99": 26.516301,
+            "maximum": 26.748592,
+            "mean": 23.952449373831776
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        },
+        "other app threads": {
+          "running_ms": {
+            "count": 107,
+            "median": 2.974272,
+            "p90": 3.677396999999999,
+            "p99": 4.311090999999999,
+            "maximum": 5.229584999999999,
+            "mean": 3.0134783177570093
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 4.024221,
+            "p90": 6.6319799999999995,
+            "p99": 7.965832000000002,
+            "maximum": 8.100779000000001,
+            "mean": 4.484068242990654
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 525.462183,
+            "p90": 530.0271890000002,
+            "p99": 532.5134419999999,
+            "maximum": 533.175629,
+            "mean": 519.1065119158878
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        },
+        "UnityMain": {
+          "running_ms": {
+            "count": 107,
+            "median": 14.951146000000001,
+            "p90": 17.35828,
+            "p99": 22.142865,
+            "maximum": 22.555000999999997,
+            "mean": 14.979073644859813
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 1.003018,
+            "p90": 2.0192699999999997,
+            "p99": 2.612345,
+            "maximum": 3.0636480000000006,
+            "mean": 1.0910276355140187
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 17.352866,
+            "p90": 19.973594,
+            "p99": 20.936094,
+            "maximum": 21.673906,
+            "mean": 17.27275063551402
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        },
+        "Job.Worker": {
+          "running_ms": {
+            "count": 107,
+            "median": 2.302288999999999,
+            "p90": 2.833177999999999,
+            "p99": 3.9254679999999995,
+            "maximum": 4.321199,
+            "mean": 2.326411308411215
+          },
+          "runnable_ms": {
+            "count": 107,
+            "median": 8.414688000000002,
+            "p90": 11.514164000000001,
+            "p99": 16.867916,
+            "maximum": 17.032500999999996,
+            "mean": 8.76159878504673
+          },
+          "sleeping_ms": {
+            "count": 107,
+            "median": 222.572283,
+            "p90": 225.55317799999995,
+            "p99": 226.8037,
+            "maximum": 227.65400900000003,
+            "mean": 221.09237000934579
+          },
+          "other_ms": {
+            "count": 107,
+            "median": 0.0,
+            "p90": 0.0,
+            "p99": 0.0,
+            "maximum": 0.0,
+            "mean": 0.0
+          }
+        }
+      },
+      "graphics_waits_ms": {
+        "GPU completion helper wait": {
+          "count": 107,
+          "median": 30.674062999999997,
+          "p90": 33.369582,
+          "p99": 33.532447000000005,
+          "maximum": 33.699062999999995,
+          "mean": 30.598658028037384
+        },
+        "Vulkan present call": {
+          "count": 107,
+          "median": 1.636146,
+          "p90": 3.589219,
+          "p99": 6.964479,
+          "maximum": 7.328593,
+          "mean": 2.126706093457944
+        },
+        "Vulkan submit call": {
+          "count": 107,
+          "median": 0.447864,
+          "p90": 0.581719,
+          "p99": 1.366666,
+          "maximum": 2.096823,
+          "mean": 0.48215492523364484
+        },
+        "render fence wait": {
+          "count": 107,
+          "median": 0.01927,
+          "p90": 2.159636,
+          "p99": 5.480521,
+          "maximum": 6.08625,
+          "mean": 0.5611059719626168
+        }
+      }
+    },
+    "atleast45ms": {
+      "interval_ms": {
+        "count": 0
+      },
+      "groups": {
+        "render": {
+          "running_ms": {
+            "count": 0
+          },
+          "runnable_ms": {
+            "count": 0
+          },
+          "sleeping_ms": {
+            "count": 0
+          },
+          "other_ms": {
+            "count": 0
+          }
+        },
+        "other app threads": {
+          "running_ms": {
+            "count": 0
+          },
+          "runnable_ms": {
+            "count": 0
+          },
+          "sleeping_ms": {
+            "count": 0
+          },
+          "other_ms": {
+            "count": 0
+          }
+        },
+        "UnityMain": {
+          "running_ms": {
+            "count": 0
+          },
+          "runnable_ms": {
+            "count": 0
+          },
+          "sleeping_ms": {
+            "count": 0
+          },
+          "other_ms": {
+            "count": 0
+          }
+        },
+        "Job.Worker": {
+          "running_ms": {
+            "count": 0
+          },
+          "runnable_ms": {
+            "count": 0
+          },
+          "sleeping_ms": {
+            "count": 0
+          },
+          "other_ms": {
+            "count": 0
+          }
+        }
+      },
+      "graphics_waits_ms": {
+        "GPU completion helper wait": {
+          "count": 0
+        },
+        "Vulkan present call": {
+          "count": 0
+        },
+        "Vulkan submit call": {
+          "count": 0
+        },
+        "render fence wait": {
+          "count": 0
+        }
+      }
+    }
+  },
+  "main_cpu_frequency_placement": [
+    {
+      "cpu": 5,
+      "frequency_khz": 1036800.0,
+      "running_ms": 1202.3219319999996
+    },
+    {
+      "cpu": 4,
+      "frequency_khz": 1036800.0,
+      "running_ms": 1111.596571
+    },
+    {
+      "cpu": 7,
+      "frequency_khz": 1036800.0,
+      "running_ms": 995.8732759999997
+    },
+    {
+      "cpu": 6,
+      "frequency_khz": 1036800.0,
+      "running_ms": 881.6827609999995
+    },
+    {
+      "cpu": 5,
+      "frequency_khz": 1401600.0,
+      "running_ms": 783.5315540000003
+    },
+    {
+      "cpu": 6,
+      "frequency_khz": 1401600.0,
+      "running_ms": 780.9971279999994
+    },
+    {
+      "cpu": 4,
+      "frequency_khz": 1401600.0,
+      "running_ms": 681.2693749999995
+    },
+    {
+      "cpu": 7,
+      "frequency_khz": 1401600.0,
+      "running_ms": 651.3077059999994
+    },
+    {
+      "cpu": 4,
+      "frequency_khz": 1804800.0,
+      "running_ms": 259.55139900000006
+    },
+    {
+      "cpu": 5,
+      "frequency_khz": 1804800.0,
+      "running_ms": 250.12900700000003
+    },
+    {
+      "cpu": 4,
+      "frequency_khz": 1689600.0,
+      "running_ms": 187.272239
+    },
+    {
+      "cpu": 5,
+      "frequency_khz": 1689600.0,
+      "running_ms": 183.70177299999992
+    },
+    {
+      "cpu": 6,
+      "frequency_khz": 1804800.0,
+      "running_ms": 178.29853899999998
+    },
+    {
+      "cpu": 7,
+      "frequency_khz": 1804800.0,
+      "running_ms": 159.781764
+    },
+    {
+      "cpu": 6,
+      "frequency_khz": 1689600.0,
+      "running_ms": 137.48286099999996
+    },
+    {
+      "cpu": 5,
+      "frequency_khz": 652800.0,
+      "running_ms": 117.652865
+    },
+    {
+      "cpu": 7,
+      "frequency_khz": 1689600.0,
+      "running_ms": 109.34515699999999
+    },
+    {
+      "cpu": 7,
+      "frequency_khz": 652800.0,
+      "running_ms": 106.275211
+    },
+    {
+      "cpu": 4,
+      "frequency_khz": 652800.0,
+      "running_ms": 74.83322899999999
+    },
+    {
+      "cpu": 6,
+      "frequency_khz": 652800.0,
+      "running_ms": 58.262084
+    },
+    {
+      "cpu": 4,
+      "frequency_khz": null,
+      "running_ms": 42.541718
+    },
+    {
+      "cpu": 6,
+      "frequency_khz": null,
+      "running_ms": 17.588751000000002
+    },
+    {
+      "cpu": 7,
+      "frequency_khz": null,
+      "running_ms": 9.157081999999999
+    },
+    {
+      "cpu": 0,
+      "frequency_khz": 1804800.0,
+      "running_ms": 5.090312
+    },
+    {
+      "cpu": 2,
+      "frequency_khz": 1804800.0,
+      "running_ms": 0.298593
+    },
+    {
+      "cpu": 3,
+      "frequency_khz": null,
+      "running_ms": 0.019948
+    }
+  ],
+  "main_cpu_frame_placement_checks": {
+    "passed": 107,
+    "total": 107,
+    "tolerance_ms": 0.001
+  },
+  "main_cpu_frame_state_coverage_checks": {
+    "passed": 107,
+    "total": 107,
+    "tolerance_ms": 0.001
+  },
+  "app_marker_categories": [
+    {
+      "category": "wait",
+      "count": 3090,
+      "total_ms": 44007.560749,
+      "max_ms": 34.962239
+    },
+    {
+      "category": "queueBuffer",
+      "count": 2388,
+      "total_ms": 12861.003437,
+      "max_ms": 26.270469
+    },
+    {
+      "category": "other app slices",
+      "count": 8371,
+      "total_ms": 8548.411072,
+      "max_ms": 26.333021
+    },
+    {
+      "category": "fence",
+      "count": 1195,
+      "total_ms": 31.849263,
+      "max_ms": 0.771562
+    },
+    {
+      "category": "Unity markers",
+      "count": 2390,
+      "total_ms": 14.554539,
+      "max_ms": 0.751667
+    }
+  ],
+  "app_markers": [
+    {
+      "thread_name": "GPU completion",
+      "marker": "waiting for GPU completion <frame>",
+      "count": 597,
+      "total_ms": 18997.66432,
+      "max_ms": 34.962239
+    },
+    {
+      "thread_name": "GPU completion",
+      "marker": "waitForever",
+      "count": 597,
+      "total_ms": 18986.22343,
+      "max_ms": 34.951718
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "queueBuffer",
+      "count": 1194,
+      "total_ms": 12747.706711,
+      "max_ms": 26.270469
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "QueuePresentKHR",
+      "count": 597,
+      "total_ms": 6454.107179,
+      "max_ms": 26.333021
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "waitForever",
+      "count": 598,
+      "total_ms": 5551.541101,
+      "max_ms": 25.216042
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "onFrameAvailable",
+      "count": 597,
+      "total_ms": 739.695202,
+      "max_ms": 2.119948
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "processNextBufferLocked",
+      "count": 597,
+      "total_ms": 722.729229,
+      "max_ms": 2.088229
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "QueueSubmit",
+      "count": 597,
+      "total_ms": 247.467756,
+      "max_ms": 2.096823
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waitForever",
+      "count": 50,
+      "total_ms": 225.057085,
+      "max_ms": 9.51026
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "dequeueBuffer",
+      "count": 1194,
+      "total_ms": 113.296726,
+      "max_ms": 0.484167
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "AcquireNextImageKHR",
+      "count": 597,
+      "total_ms": 108.461633,
+      "max_ms": 1.212448
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "releaseBufferCallback",
+      "count": 296,
+      "total_ms": 73.447807,
+      "max_ms": 1.639948
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "releaseBufferCallback",
+      "count": 209,
+      "total_ms": 58.622555,
+      "max_ms": 1.678333
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "releaseBuffer",
+      "count": 296,
+      "total_ms": 24.249578,
+      "max_ms": 0.826927
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "acquireBuffer",
+      "count": 597,
+      "total_ms": 23.896821,
+      "max_ms": 0.360313
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "releaseBufferCallback",
+      "count": 94,
+      "total_ms": 23.198277,
+      "max_ms": 1.1575
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "releaseBuffer",
+      "count": 209,
+      "total_ms": 18.514315,
+      "max_ms": 0.912187
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "addAndGetFrameTimestamps",
+      "count": 597,
+      "total_ms": 11.985307,
+      "max_ms": 0.158021
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "wait",
+      "count": 592,
+      "total_ms": 9.700792,
+      "max_ms": 0.823802
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 122",
+      "count": 1,
+      "total_ms": 9.523386,
+      "max_ms": 9.523386
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 123",
+      "count": 1,
+      "total_ms": 8.77125,
+      "max_ms": 8.77125
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 125",
+      "count": 1,
+      "total_ms": 8.671302,
+      "max_ms": 8.671302
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "releaseBuffer",
+      "count": 94,
+      "total_ms": 8.410205,
+      "max_ms": 0.679011
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "transactionCallback",
+      "count": 296,
+      "total_ms": 7.920727,
+      "max_ms": 0.565938
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 138",
+      "count": 1,
+      "total_ms": 7.670417,
+      "max_ms": 7.670417
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 121",
+      "count": 1,
+      "total_ms": 7.665104,
+      "max_ms": 7.665104
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 131",
+      "count": 1,
+      "total_ms": 7.52875,
+      "max_ms": 7.52875
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 124",
+      "count": 1,
+      "total_ms": 7.473385,
+      "max_ms": 7.473385
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 117",
+      "count": 1,
+      "total_ms": 7.436146,
+      "max_ms": 7.436146
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 132",
+      "count": 1,
+      "total_ms": 6.940781,
+      "max_ms": 6.940781
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 133",
+      "count": 1,
+      "total_ms": 6.935938,
+      "max_ms": 6.935938
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 127",
+      "count": 1,
+      "total_ms": 6.844115,
+      "max_ms": 6.844115
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 153",
+      "count": 1,
+      "total_ms": 6.836823,
+      "max_ms": 6.836823
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "wait",
+      "count": 418,
+      "total_ms": 6.77662,
+      "max_ms": 0.821615
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 141",
+      "count": 1,
+      "total_ms": 6.470782,
+      "max_ms": 6.470782
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 135",
+      "count": 1,
+      "total_ms": 6.430729,
+      "max_ms": 6.430729
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 144",
+      "count": 1,
+      "total_ms": 6.39349,
+      "max_ms": 6.39349
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 126",
+      "count": 1,
+      "total_ms": 6.182084,
+      "max_ms": 6.182084
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 140",
+      "count": 1,
+      "total_ms": 6.166459,
+      "max_ms": 6.166459
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 143",
+      "count": 1,
+      "total_ms": 6.109479,
+      "max_ms": 6.109479
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 137",
+      "count": 1,
+      "total_ms": 5.706406,
+      "max_ms": 5.706406
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 134",
+      "count": 1,
+      "total_ms": 5.509583,
+      "max_ms": 5.509583
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 129",
+      "count": 1,
+      "total_ms": 5.348073,
+      "max_ms": 5.348073
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 146",
+      "count": 1,
+      "total_ms": 5.327447,
+      "max_ms": 5.327447
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 147",
+      "count": 1,
+      "total_ms": 5.323698,
+      "max_ms": 5.323698
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 130",
+      "count": 1,
+      "total_ms": 5.262292,
+      "max_ms": 5.262292
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 136",
+      "count": 1,
+      "total_ms": 5.234167,
+      "max_ms": 5.234167
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "transactionCallback",
+      "count": 209,
+      "total_ms": 5.171502,
+      "max_ms": 0.293385
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 155",
+      "count": 1,
+      "total_ms": 4.94224,
+      "max_ms": 4.94224
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 152",
+      "count": 1,
+      "total_ms": 4.760156,
+      "max_ms": 4.760156
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "wait",
+      "count": 188,
+      "total_ms": 4.707867,
+      "max_ms": 0.944166
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 139",
+      "count": 1,
+      "total_ms": 4.626562,
+      "max_ms": 4.626562
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 156",
+      "count": 1,
+      "total_ms": 4.592188,
+      "max_ms": 4.592188
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 128",
+      "count": 1,
+      "total_ms": 4.360521,
+      "max_ms": 4.360521
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "setTransformHint",
+      "count": 592,
+      "total_ms": 4.261288,
+      "max_ms": 0.253073
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 149",
+      "count": 1,
+      "total_ms": 4.102552,
+      "max_ms": 4.102552
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 142",
+      "count": 1,
+      "total_ms": 3.969948,
+      "max_ms": 3.969948
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "query",
+      "count": 598,
+      "total_ms": 3.952599,
+      "max_ms": 0.136771
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 150",
+      "count": 1,
+      "total_ms": 3.942187,
+      "max_ms": 3.942187
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 145",
+      "count": 1,
+      "total_ms": 3.851041,
+      "max_ms": 3.851041
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 2",
+      "count": 597,
+      "total_ms": 3.56119,
+      "max_ms": 0.0925
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 1",
+      "count": 597,
+      "total_ms": 3.452717,
+      "max_ms": 0.063698
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 148",
+      "count": 1,
+      "total_ms": 3.366979,
+      "max_ms": 3.366979
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 151",
+      "count": 1,
+      "total_ms": 3.337916,
+      "max_ms": 3.337916
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 0",
+      "count": 597,
+      "total_ms": 3.28146,
+      "max_ms": 0.10151
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "setTransformHint",
+      "count": 418,
+      "total_ms": 3.172278,
+      "max_ms": 0.357136
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 154",
+      "count": 1,
+      "total_ms": 2.831354,
+      "max_ms": 2.831354
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "processNextBufferLocked",
+      "count": 296,
+      "total_ms": 2.387337,
+      "max_ms": 0.162761
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "transactionCallback",
+      "count": 94,
+      "total_ms": 2.366822,
+      "max_ms": 0.142865
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 231",
+      "count": 1,
+      "total_ms": 2.051667,
+      "max_ms": 2.051667
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "processNextBufferLocked",
+      "count": 209,
+      "total_ms": 2.012081,
+      "max_ms": 0.21099
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "setTransformHint",
+      "count": 188,
+      "total_ms": 1.626925,
+      "max_ms": 0.384322
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 173",
+      "count": 1,
+      "total_ms": 1.311823,
+      "max_ms": 1.311823
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 1",
+      "count": 69,
+      "total_ms": 1.12589,
+      "max_ms": 0.751667
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 233",
+      "count": 1,
+      "total_ms": 1.070625,
+      "max_ms": 1.070625
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 203",
+      "count": 1,
+      "total_ms": 1.002813,
+      "max_ms": 1.002813
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 167",
+      "count": 1,
+      "total_ms": 0.903177,
+      "max_ms": 0.903177
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 219",
+      "count": 1,
+      "total_ms": 0.902032,
+      "max_ms": 0.902032
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace GPU completion fence 473",
+      "count": 1,
+      "total_ms": 0.771562,
+      "max_ms": 0.771562
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "processNextBufferLocked",
+      "count": 94,
+      "total_ms": 0.753649,
+      "max_ms": 0.015261
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 1",
+      "count": 100,
+      "total_ms": 0.70021,
+      "max_ms": 0.109688
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 2",
+      "count": 100,
+      "total_ms": 0.669116,
+      "max_ms": 0.114115
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 4",
+      "count": 1,
+      "total_ms": 0.646146,
+      "max_ms": 0.646146
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 6",
+      "count": 1,
+      "total_ms": 0.637604,
+      "max_ms": 0.637604
+    },
+    {
+      "thread_name": "Binder:20368_5",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 0",
+      "count": 96,
+      "total_ms": 0.479007,
+      "max_ms": 0.008385
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 263",
+      "count": 1,
+      "total_ms": 0.420208,
+      "max_ms": 0.420208
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 2",
+      "count": 68,
+      "total_ms": 0.391307,
+      "max_ms": 0.010156
+    },
+    {
+      "thread_name": "Binder:20368_3",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 0",
+      "count": 72,
+      "total_ms": 0.364687,
+      "max_ms": 0.007344
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace HWC release fence 12",
+      "count": 1,
+      "total_ms": 0.32823,
+      "max_ms": 0.32823
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 198",
+      "count": 1,
+      "total_ms": 0.299636,
+      "max_ms": 0.299636
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 2",
+      "count": 31,
+      "total_ms": 0.201982,
+      "max_ms": 0.010261
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 1",
+      "count": 31,
+      "total_ms": 0.177447,
+      "max_ms": 0.008125
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace HWC release fence 142",
+      "count": 1,
+      "total_ms": 0.15927,
+      "max_ms": 0.15927
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace HWC release fence 151",
+      "count": 1,
+      "total_ms": 0.1525,
+      "max_ms": 0.1525
+    },
+    {
+      "thread_name": "Binder:20368_4",
+      "marker": "SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0#1(BLAST Consumer)1: 0",
+      "count": 32,
+      "total_ms": 0.149526,
+      "max_ms": 0.006823
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace HWC release fence 149",
+      "count": 1,
+      "total_ms": 0.145677,
+      "max_ms": 0.145677
+    },
+    {
+      "thread_name": "HWC release",
+      "marker": "waiting for HWC release 12",
+      "count": 1,
+      "total_ms": 0.141875,
+      "max_ms": 0.141875
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace HWC release fence 198",
+      "count": 1,
+      "total_ms": 0.140729,
+      "max_ms": 0.140729
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace HWC release fence 148",
+      "count": 1,
+      "total_ms": 0.13849,
+      "max_ms": 0.13849
+    },
+    {
+      "thread_name": "UnityGfxDeviceW",
+      "marker": "Trace GPU completion fence 207",
+      "count": 1,
+      "total_ms": 0.13375,
+      "max_ms": 0.13375
+    }
+  ],
+  "app_graphics_wall_ms": {
+    "GPU completion helper wait": {
+      "count": 597,
+      "median": 31.956771,
+      "p90": 33.385,
+      "p99": 33.92401,
+      "maximum": 34.962239,
+      "mean": 31.821883283082077
+    },
+    "Vulkan present call": {
+      "count": 597,
+      "median": 5.595677,
+      "p90": 23.610364,
+      "p99": 25.632708,
+      "maximum": 26.333021,
+      "mean": 10.810899797319934
+    },
+    "Vulkan submit call": {
+      "count": 597,
+      "median": 0.374011,
+      "p90": 0.555885,
+      "p99": 1.035052,
+      "maximum": 2.096823,
+      "mean": 0.41451885427135676
+    },
+    "render fence wait": {
+      "count": 598,
+      "median": 4.1717189999999995,
+      "p90": 22.136979,
+      "p99": 24.437917,
+      "maximum": 25.216042,
+      "mean": 9.283513546822743
+    }
+  },
+  "system_pipeline_categories": [
+    {
+      "pipeline": "HWC",
+      "category": "composition",
+      "count": 1197,
+      "total_ms": 583.541035,
+      "max_ms": 1.079531
+    },
+    {
+      "pipeline": "HWC",
+      "category": "other pipeline slices",
+      "count": 1797,
+      "total_ms": 487.835802,
+      "max_ms": 0.820468
+    },
+    {
+      "pipeline": "HWC",
+      "category": "present",
+      "count": 599,
+      "total_ms": 196.908756,
+      "max_ms": 0.633385
+    },
+    {
+      "pipeline": "SurfaceFlinger",
+      "category": "other pipeline slices",
+      "count": 28362,
+      "total_ms": 5064.168064,
+      "max_ms": 5.897396
+    },
+    {
+      "pipeline": "SurfaceFlinger",
+      "category": "present",
+      "count": 3591,
+      "total_ms": 4342.51565,
+      "max_ms": 4.078854
+    },
+    {
+      "pipeline": "SurfaceFlinger",
+      "category": "composition",
+      "count": 5385,
+      "total_ms": 3371.679134,
+      "max_ms": 2.034375
+    },
+    {
+      "pipeline": "SurfaceFlinger",
+      "category": "vsync",
+      "count": 2946,
+      "total_ms": 3215.181082,
+      "max_ms": 7.275312
+    },
+    {
+      "pipeline": "SurfaceFlinger",
+      "category": "fence wait/completion",
+      "count": 2395,
+      "total_ms": 646.925002,
+      "max_ms": 1.678178
+    },
+    {
+      "pipeline": "SurfaceFlinger",
+      "category": "other wait",
+      "count": 875,
+      "total_ms": 347.531343,
+      "max_ms": 1.466615
+    },
+    {
+      "pipeline": "SurfaceFlinger",
+      "category": "acquire",
+      "count": 599,
+      "total_ms": 3.699905,
+      "max_ms": 0.08276
+    }
+  ],
+  "gpu_counters": [],
+  "data_loss": [],
+  "source_setup_errors": [],
+  "frame_timeline_availability": [
+    {
+      "all_rows": 600,
+      "app_pid_rows": 0,
+      "app_layer_rows": null
+    }
+  ],
+  "system_display_frame_timeline": [
+    {
+      "jank_type": "Display HAL",
+      "present_type": "Late Present",
+      "count": 598,
+      "max_slice_ms": 48.79901
+    },
+    {
+      "jank_type": "None",
+      "present_type": "On-time Present",
+      "count": 2,
+      "max_slice_ms": 15.14875
+    }
+  ],
+  "trace_buffer_overwrites": [
+    {
+      "name": "traced_chunks_discarded",
+      "idx": null,
+      "value": 1
+    }
+  ],
+  "unavailable_queries": [],
+  "limitations": [
+    "Thread scheduling is not Unity method/marker attribution.",
+    "System pipeline totals include other system work; slices may nest and totals are not additive.",
+    "Job.Worker aggregate sums multiple threads and can exceed frame wall time.",
+    "Frequency is weighted by app UnityMain running slices; absent initial frequency is unknown.",
+    "No GPU duration or app-specific fence causality may be inferred from absent GPU/fence events."
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "utc": "2026-12-27T15:34:32.038+00:00",
+  "client_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "builds": {
+    "android": {
+      "run": {
+        "attempt": 1,
+        "conclusion": "success",
+        "databaseId": 52119321551,
+        "headSha": "17be89d9bfec4520188d168662e7832398ce69b9",
+        "status": "completed",
+        "updatedAt": "2026-12-27T14:51:49Z"
+      },
+      "artifact_id": 17982696436,
+      "artifact_name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk",
+      "artifact_zip_sha256": "168c07b3ec68be67226b65c2c358cb369f1104a9b0ad5b209df5b2c2613cac96",
+      "advertised_digest_matches": true,
+      "server_key_supplied": true,
+      "tls_pin_supplied": true,
+      "profile": "cloud-test",
+      "apk_sha256": "5a9f56ffaf1fb95c6c3253523e84eb023140d673f13bde9054779f41a74a87d0",
+      "badging": [
+        "package: name='com.cuvara.indierpgmmo' versionCode='22' versionName='0.5.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+        "sdkVersion:'26'",
+        "targetSdkVersion:'36'",
+        "native-code: 'arm64-v8a' 'armeabi-v7a'"
+      ],
+      "native_libraries": {
+        "armeabi-v7a": 7,
+        "arm64-v8a": 7
+      }
+    },
+    "windows": {
+      "run": {
+        "attempt": 1,
+        "conclusion": "success",
+        "databaseId": 52128208767,
+        "headSha": "17be89d9bfec4520188d168662e7832398ce69b9",
+        "status": "completed",
+        "updatedAt": "2026-12-27T15:26:30Z"
+      },
+      "artifact_id": 17983844308,
+      "artifact_name": "IndieRPGMMOAdventure_0.5.0_25_development_windows",
+      "artifact_zip_sha256": "bb79fec94ecbb6f36b7abf328be4361c1eeb09e463d328fad5ba37df34fa7ff7",
+      "advertised_digest_matches": true,
+      "server_key_supplied": true,
+      "tls_pin_supplied": true,
+      "profile": "cloud-test",
+      "baker_field_excerpts": [
+        "server key supplied: True; transport key supplied: False; TLS pin supplied: True",
+        "server key supplied: True; transport key supplied: False; TLS pin supplied: True"
+      ],
+      "executable_sha256": "9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2"
+    }
+  },
+  "phone_commands": 0,
+  "cloud_stack_requests": 0
+}

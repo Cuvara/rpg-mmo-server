@@ -1,0 +1,7 @@
+{
+  "start_utc": "2026-12-27T14:53:53+00:00",
+  "hard_stop_utc": "2026-12-27T15:23:53+00:00",
+  "quality": "Low",
+  "parent_freeze": true,
+  "run_id": "gate-e-20261227"
+}

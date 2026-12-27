@@ -1,0 +1,163 @@
+{"utc": "2026-12-27T15:33:05.325+00:00", "command": "input keyevent KEYCODE_WAKEUP", "result": ""}
+{"utc": "2026-12-27T15:33:07.203+00:00", "command": "svc power stayon usb", "result": ""}
+{"utc": "2026-12-27T15:33:07.593+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:33:14.802+00:00", "command": "launch with Unity auto-login override", "result": "Starting: Intent { cmp=com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity (has extras) }\r\n"}
+{"utc": "2026-12-27T15:33:15.208+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:33:27.882+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:33:28.385+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:33:30.209+00:00", "command": "snapshot 01-login", "result": "12-27 22:33:29\r\n"}
+{"utc": "2026-12-27T15:33:45.081+00:00", "command": "input tap 80 1449", "result": ""}
+{"utc": "2026-12-27T15:33:47.827+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:33:49.325+00:00", "command": "snapshot 03-settings-open", "result": "12-27 22:33:48\r\n"}
+{"utc": "2026-12-27T15:33:56.984+00:00", "command": "force-stop for catalog arm", "result": ""}
+{"utc": "2026-12-27T15:33:57.130+00:00", "command": "launch catalog arm empty", "result": "Starting: Intent { cmp=com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity (has extras) }\r\n"}
+{"utc": "2026-12-27T15:33:57.525+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:34:04.040+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:34:05.362+00:00", "command": "snapshot 01-login-fresh", "result": "12-27 22:34:04\r\n"}
+{"utc": "2026-12-27T15:34:19.387+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:34:20.864+00:00", "command": "snapshot 01b-login", "result": "12-27 22:34:20\r\n"}
+{"utc": "2026-12-27T15:34:28.111+00:00", "command": "input tap 360 741", "result": ""}
+{"utc": "2026-12-27T15:34:35.885+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:34:37.410+00:00", "command": "snapshot 01c-after-guest", "result": "12-27 22:34:36\r\n"}
+{"utc": "2026-12-27T15:34:44.939+00:00", "command": "input tap 360 824", "result": ""}
+{"utc": "2026-12-27T15:34:45.659+00:00", "command": "read phone account reference from authentication log", "result": "phone-1; full id outside repository only"}
+{"utc": "2026-12-27T15:34:55.677+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:34:57.349+00:00", "command": "snapshot 02-hud", "result": "12-27 22:34:56\r\n"}
+{"utc": "2026-12-27T15:35:05.579+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:35:05.953+00:00", "command": "input tap 80 1449", "result": ""}
+{"utc": "2026-12-27T15:35:08.632+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:35:10.199+00:00", "command": "snapshot 03-settings-open", "result": "12-27 22:35:09\r\n"}
+{"utc": "2026-12-27T15:35:21.783+00:00", "command": "input tap 360 497", "result": ""}
+{"utc": "2026-12-27T15:35:23.322+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:35:24.805+00:00", "command": "snapshot 04-volume", "result": "12-27 22:35:24\r\n"}
+{"utc": "2026-12-27T15:35:25.121+00:00", "command": "input tap 100 657", "result": ""}
+{"utc": "2026-12-27T15:35:27.654+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:35:29.163+00:00", "command": "snapshot 05-quality-mobile", "result": "12-27 22:35:28\r\n"}
+{"utc": "2026-12-27T15:35:29.489+00:00", "command": "input tap 100 755", "result": ""}
+{"utc": "2026-12-27T15:35:32.076+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:35:33.570+00:00", "command": "snapshot 06-quality-low", "result": "12-27 22:35:33\r\n"}
+{"utc": "2026-12-27T15:35:33.918+00:00", "command": "input tap 100 917", "result": ""}
+{"utc": "2026-12-27T15:35:35.486+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:35:37.036+00:00", "command": "snapshot 07-language", "result": "12-27 22:35:36\r\n"}
+{"utc": "2026-12-27T15:35:56.700+00:00", "command": "input tap 100 657", "result": ""}
+{"utc": "2026-12-27T15:35:59.317+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:36:00.832+00:00", "command": "snapshot 08-persist-before", "result": "12-27 22:36:00\r\n"}
+{"utc": "2026-12-27T15:36:01.168+00:00", "command": "input tap 360 1183", "result": ""}
+{"utc": "2026-12-27T15:36:02.509+00:00", "command": "force-stop for catalog arm", "result": ""}
+{"utc": "2026-12-27T15:36:02.709+00:00", "command": "launch catalog arm empty", "result": "Starting: Intent { cmp=com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity (has extras) }\r\n"}
+{"utc": "2026-12-27T15:36:03.178+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:36:15.748+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:36:16.269+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:36:17.761+00:00", "command": "snapshot 08b-relaunch", "result": "12-27 22:36:17\r\n"}
+{"utc": "2026-12-27T15:36:24.744+00:00", "command": "input tap 360 741", "result": ""}
+{"utc": "2026-12-27T15:36:30.149+00:00", "command": "input tap 360 824", "result": ""}
+{"utc": "2026-12-27T15:36:36.924+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:36:37.415+00:00", "command": "input tap 80 1449", "result": ""}
+{"utc": "2026-12-27T15:36:39.960+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:36:41.454+00:00", "command": "snapshot 09-persist-after", "result": "12-27 22:36:40\r\n"}
+{"utc": "2026-12-27T15:36:50.368+00:00", "command": "input tap 100 755", "result": ""}
+{"utc": "2026-12-27T15:36:52.760+00:00", "command": "input tap 630 497", "result": ""}
+{"utc": "2026-12-27T15:36:54.344+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:36:55.807+00:00", "command": "snapshot 10-restored-low", "result": "12-27 22:36:55\r\n"}
+{"utc": "2026-12-27T15:36:56.156+00:00", "command": "input tap 360 1183", "result": ""}
+{"utc": "2026-12-27T15:36:57.541+00:00", "command": "input keyevent KEYCODE_F", "result": ""}
+{"utc": "2026-12-27T15:37:00.232+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:37:02.044+00:00", "command": "snapshot 11-friends", "result": "12-27 22:37:01\r\n"}
+{"utc": "2026-12-27T15:37:19.765+00:00", "command": "input keyevent KEYCODE_F", "result": ""}
+{"utc": "2026-12-27T15:37:23.445+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:37:24.908+00:00", "command": "snapshot 11b-friends-retry", "result": "12-27 22:37:24\r\n"}
+{"utc": "2026-12-27T15:37:33.270+00:00", "command": "input keyevent KEYCODE_ESCAPE", "result": ""}
+{"utc": "2026-12-27T15:37:34.645+00:00", "command": "input keyevent KEYCODE_F", "result": ""}
+{"utc": "2026-12-27T15:37:38.173+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:37:39.987+00:00", "command": "snapshot 11c-friends", "result": "12-27 22:37:39\r\n"}
+{"utc": "2026-12-27T15:37:50.587+00:00", "command": "input keyevent KEYCODE_M", "result": ""}
+{"utc": "2026-12-27T15:37:54.247+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:37:56.033+00:00", "command": "snapshot 12-mm-empty", "result": "12-27 22:37:55\r\n"}
+{"utc": "2026-12-27T15:38:22.066+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:38:23.893+00:00", "command": "snapshot 11d-friends-longpress", "result": "12-27 22:38:23\r\n"}
+{"utc": "2026-12-27T15:38:31.822+00:00", "command": "input keyevent <character-entry keys>", "result": ""}
+{"utc": "2026-12-27T15:38:35.597+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:38:37.087+00:00", "command": "snapshot 11e-friends-longpress", "result": "12-27 22:38:36\r\n"}
+{"utc": "2026-12-27T15:38:45.758+00:00", "command": "input tap 184 79", "result": ""}
+{"utc": "2026-12-27T15:38:48.339+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:38:50.060+00:00", "command": "snapshot 13-report-friends-open", "result": "12-27 22:38:49\r\n"}
+{"utc": "2026-12-27T15:38:58.160+00:00", "command": "input tap 390 755", "result": ""}
+{"utc": "2026-12-27T15:39:00.453+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:39:02.136+00:00", "command": "snapshot 13b-reason", "result": "12-27 22:39:01\r\n"}
+{"utc": "2026-12-27T15:39:12.182+00:00", "command": "input tap 360 841", "result": ""}
+{"utc": "2026-12-27T15:39:13.648+00:00", "command": "input tap 390 785", "result": ""}
+{"utc": "2026-12-27T15:39:18.195+00:00", "command": "input text TEST_FRIENDS_CONTROLLED_PEER_GATE_D", "result": ""}
+{"utc": "2026-12-27T15:39:20.261+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:39:22.080+00:00", "command": "snapshot 13c-filled", "result": "12-27 22:39:21\r\n"}
+{"utc": "2026-12-27T15:39:29.339+00:00", "command": "input tap 562 1556", "result": ""}
+{"utc": "2026-12-27T15:39:31.385+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:39:33.100+00:00", "command": "snapshot 13d-keyboard-hidden", "result": "12-27 22:39:32\r\n"}
+{"utc": "2026-12-27T15:39:40.320+00:00", "command": "single TEST report Submit friends", "result": ""}
+{"utc": "2026-12-27T15:39:43.887+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:39:45.779+00:00", "command": "snapshot 13e-friends-result", "result": "12-27 22:39:45\r\n"}
+{"utc": "2026-12-27T15:39:51.729+00:00", "command": "input tap 360 801", "result": ""}
+{"utc": "2026-12-27T15:39:53.123+00:00", "command": "input keyevent <character-entry keys>", "result": ""}
+{"utc": "2026-12-27T15:39:56.687+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:39:58.155+00:00", "command": "snapshot 14-chat", "result": "12-27 22:39:57\r\n"}
+{"utc": "2026-12-27T15:40:05.071+00:00", "command": "input tap 147 77", "result": ""}
+{"utc": "2026-12-27T15:40:07.805+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:40:09.516+00:00", "command": "snapshot 15-report-chat-open", "result": "12-27 22:40:09\r\n"}
+{"utc": "2026-12-27T15:40:15.631+00:00", "command": "input tap 390 762", "result": ""}
+{"utc": "2026-12-27T15:40:17.765+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:40:19.430+00:00", "command": "snapshot 15b-reason", "result": "12-27 22:40:18\r\n"}
+{"utc": "2026-12-27T15:40:26.548+00:00", "command": "input tap 360 847", "result": ""}
+{"utc": "2026-12-27T15:40:27.933+00:00", "command": "input tap 390 791", "result": ""}
+{"utc": "2026-12-27T15:40:31.981+00:00", "command": "input text TEST_CHAT_CONTROLLED_PEER_GATE_D", "result": ""}
+{"utc": "2026-12-27T15:40:33.887+00:00", "command": "input tap 562 1556", "result": ""}
+{"utc": "2026-12-27T15:40:35.892+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:40:37.754+00:00", "command": "snapshot 15c-filled", "result": "12-27 22:40:37\r\n"}
+{"utc": "2026-12-27T15:40:43.968+00:00", "command": "single TEST report Submit chat", "result": ""}
+{"utc": "2026-12-27T15:40:47.501+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:40:49.371+00:00", "command": "snapshot 15d-chat-result", "result": "12-27 22:40:48\r\n"}
+{"utc": "2026-12-27T15:40:55.655+00:00", "command": "input tap 360 801", "result": ""}
+{"utc": "2026-12-27T15:40:57.031+00:00", "command": "input keyevent <character-entry keys>", "result": ""}
+{"utc": "2026-12-27T15:41:00.524+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:41:02.345+00:00", "command": "snapshot 16-mm-empty", "result": "12-27 22:41:01\r\n"}
+{"utc": "2026-12-27T15:41:09.445+00:00", "command": "input tap 317 808", "result": ""}
+{"utc": "2026-12-27T15:41:11.548+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:41:13.390+00:00", "command": "snapshot 16b-mm-empty-queue-tap", "result": "12-27 22:41:12\r\n"}
+{"utc": "2026-12-27T15:41:13.725+00:00", "command": "input tap 403 808", "result": ""}
+{"utc": "2026-12-27T15:41:15.135+00:00", "command": "force-stop for catalog arm", "result": ""}
+{"utc": "2026-12-27T15:41:15.281+00:00", "command": "launch catalog arm content", "result": "Starting: Intent { cmp=com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity (has extras) }\r\n"}
+{"utc": "2026-12-27T15:41:15.661+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:41:28.210+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:41:28.562+00:00", "command": "input tap 360 741", "result": ""}
+{"utc": "2026-12-27T15:41:33.916+00:00", "command": "input tap 360 824", "result": ""}
+{"utc": "2026-12-27T15:41:41.470+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:41:41.814+00:00", "command": "input keyevent <character-entry keys>", "result": ""}
+{"utc": "2026-12-27T15:41:45.381+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:41:47.201+00:00", "command": "snapshot 17-mm-content", "result": "12-27 22:41:46\r\n"}
+{"utc": "2026-12-27T15:41:53.685+00:00", "command": "input keyevent <character-entry keys>", "result": ""}
+{"utc": "2026-12-27T15:41:57.210+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:41:59.023+00:00", "command": "snapshot 17b-mm-content", "result": "12-27 22:41:58\r\n"}
+{"utc": "2026-12-27T15:42:05.405+00:00", "command": "input tap 317 818", "result": ""}
+{"utc": "2026-12-27T15:42:08.956+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:42:10.710+00:00", "command": "snapshot 18-mm-queued", "result": "12-27 22:42:10\r\n"}
+{"utc": "2026-12-27T15:42:17.157+00:00", "command": "input tap 359 801", "result": ""}
+{"utc": "2026-12-27T15:42:20.730+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:42:22.477+00:00", "command": "snapshot 18b-mm-cancelled", "result": "12-27 22:42:22\r\n"}
+{"utc": "2026-12-27T15:42:29.929+00:00", "command": "input tap 403 818", "result": ""}
+{"utc": "2026-12-27T15:42:31.301+00:00", "command": "input tap 690 1503", "result": ""}
+{"utc": "2026-12-27T15:42:33.840+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:42:35.606+00:00", "command": "snapshot 19-secure-open", "result": "12-27 22:42:35\r\n"}
+{"utc": "2026-12-27T15:42:42.928+00:00", "command": "input tap 360 849", "result": ""}
+{"utc": "2026-12-27T15:42:44.458+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:42:46.209+00:00", "command": "snapshot 19b-secure-closed", "result": "12-27 22:42:45\r\n"}
+{"utc": "2026-12-27T15:42:46.538+00:00", "command": "input tap 80 1449", "result": ""}
+{"utc": "2026-12-27T15:42:49.073+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:42:50.553+00:00", "command": "snapshot 20-settings-final", "result": "12-27 22:42:50\r\n"}
+{"utc": "2026-12-27T15:42:50.940+00:00", "command": "input tap 360 1074", "result": ""}
+{"utc": "2026-12-27T15:42:53.469+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:42:54.969+00:00", "command": "snapshot 21-logout-confirm", "result": "12-27 22:42:54\r\n"}
+{"utc": "2026-12-27T15:43:01.859+00:00", "command": "input tap 360 1211", "result": ""}
+{"utc": "2026-12-27T15:43:06.400+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T15:43:07.852+00:00", "command": "snapshot 22-after-logout", "result": "12-27 22:43:07\r\n"}
+{"utc": "2026-12-27T15:43:17.800+00:00", "command": "am force-stop com.cuvara.indierpgmmo", "result": ""}
+{"utc": "2026-12-27T15:43:17.891+00:00", "command": "restore stay awake 7 (leg e original-settings.json)", "result": ""}
+{"utc": "2026-12-27T15:43:18.001+00:00", "command": "restore rotation accelerometer_rotation 1 (leg e original-settings.json)", "result": ""}
+{"utc": "2026-12-27T15:43:18.085+00:00", "command": "restore rotation user_rotation 0 (leg e original-settings.json)", "result": ""}

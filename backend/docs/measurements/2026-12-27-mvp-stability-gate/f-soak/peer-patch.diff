@@ -1,0 +1,73 @@
+--- a/backend/loadtest/load/player.go
++++ b/backend/loadtest/load/player.go
+@@ -113,6 +113,7 @@
+ 	joinToken string
+ 	srvAddr   string
+ 	srvTrans  string
++	srvPub    []byte // leg-f: server identity key from EnterWorldResponse
+ 
+ 	gwConn net.Conn
+ 	gwRead *bufio.Reader
+@@ -341,6 +342,7 @@
+ 	p.joinToken = enterResp.JoinToken
+ 	// Whatever the gateway advertised; dialGameServer refuses anything but kcp.
+ 	p.srvTrans = enterResp.Transport
++	p.srvPub = enterResp.ServerPublicKey
+ 
+ 	if !p.cfg.HoldGateway {
+ 		_ = conn.Close()
+@@ -427,13 +429,19 @@
+ 	// Verified rather than merely parsed: the harness minted this token itself,
+ 	// so a failure here is a configuration fault worth failing on rather than a
+ 	// peer's problem.
+-	claims, err := jwt.Verify(p.joinToken, p.cfg.JoinTokenSecret)
++	// leg-f: seal as a shipped client. It cannot verify the join token's HMAC,
++	// so it reads the jti unverified and requires the server identity key.
++	secret := ""
++	if len(p.srvPub) == 0 {
++		return fmt.Errorf("leg-f: gateway sent no server identity key")
++	}
++	claims, err := jwt.ParseUnverified(p.joinToken)
+ 	if err != nil {
+ 		return fmt.Errorf("read jti: %w", err)
+ 	}
+ 
+ 	result, err := sealed.RunClientHandshake(
+-		sealed.ClientHandshakeConfig{JTI: claims.Jti, JoinTokenSecret: p.cfg.JoinTokenSecret},
++		sealed.ClientHandshakeConfig{JTI: claims.Jti, JoinTokenSecret: secret, ServerPublicKey: p.srvPub},
+ 		func(pub []byte) error {
+ 			return p.send(conn, mustEnvelope(p.cfg.Encoding, messages.MsgSealedClientHello,
+ 				messages.SealedClientHello{PublicKey: pub}))
+--- a/backend/loadtest/load/auth.go
++++ b/backend/loadtest/load/auth.go
+@@ -32,6 +32,7 @@
+ 			Transport: &http.Transport{
+ 				MaxIdleConns:        512,
+ 				MaxIdleConnsPerHost: 512,
++				TLSClientConfig:     soakNakamaTLS(), // leg-f: pinned certificate as the only root
+ 			},
+ 		},
+ 	}
+--- /dev/null
++++ b/backend/loadtest/load/soak_tls.go
+@@ -0,0 +1,20 @@
++package load
++
++import (
++	"crypto/tls"
++	"crypto/x509"
++	"os"
++)
++
++// soakNakamaTLS roots Nakama TLS on the leg-f supplied certificate only.
++func soakNakamaTLS() *tls.Config {
++	pem, err := os.ReadFile(os.Getenv("SOAK_CA_FILE"))
++	if err != nil {
++		panic("leg-f: certificate file unavailable")
++	}
++	roots := x509.NewCertPool()
++	if !roots.AppendCertsFromPEM(pem) {
++		panic("leg-f: certificate parse failed")
++	}
++	return &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}
++}

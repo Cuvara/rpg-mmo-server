@@ -1,0 +1,1006 @@
+{
+  "observed_at": "2026-12-27T13:47:38.305183+00:00",
+  "repositories": [
+    {
+      "repo": "Cuvara/rpg-mmo-server",
+      "branch": "develop",
+      "head_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "branch_exception": false,
+      "inventory": [
+        {
+          "workflow": "Go module",
+          "eligible": false,
+          "path": ".github/workflows/_go-module.yml",
+          "events": {
+            "workflow_call": null
+          }
+        },
+        {
+          "workflow": "arm64 images",
+          "eligible": false,
+          "path": ".github/workflows/arm64-images.yml",
+          "events": {
+            "pull_request": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Dev backup rehearsal",
+          "eligible": false,
+          "path": ".github/workflows/backup-dev.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "CD — Build & Deploy",
+          "eligible": true,
+          "path": ".github/workflows/cd.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "develop",
+                "staging",
+                "release-*"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "CI — GameServer .NET",
+          "eligible": true,
+          "path": ".github/workflows/ci-dotnet.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main",
+                "master",
+                "develop",
+                "staging"
+              ],
+              "paths": [
+                "backend/gameserver-dotnet/**",
+                "backend/shared/storage/redisstore/testdata/publish_admissions.lua",
+                ".github/workflows/ci-dotnet.yml"
+              ]
+            },
+            "pull_request": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "CI — Backend",
+          "eligible": true,
+          "path": ".github/workflows/ci.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main",
+                "master",
+                "develop",
+                "staging"
+              ],
+              "paths": [
+                "backend/**",
+                ".github/workflows/**"
+              ]
+            },
+            "pull_request": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Cleanup — Stale merged branches",
+          "eligible": false,
+          "path": ".github/workflows/cleanup-branches.yml",
+          "events": {
+            "schedule": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Host-down probe",
+          "eligible": false,
+          "path": ".github/workflows/host-down-probe.yml",
+          "events": {
+            "schedule": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Nightly remote smoke",
+          "eligible": false,
+          "path": ".github/workflows/nightly-remote-smoke.yml",
+          "events": {
+            "schedule": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Publish images",
+          "eligible": true,
+          "path": ".github/workflows/publish-images.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "develop"
+              ],
+              "tags": [
+                "core-baseline-*"
+              ],
+              "paths": [
+                "backend/gateway/**",
+                "backend/shared/**",
+                "backend/gameserver-dotnet/**",
+                "backend/content/**",
+                "backend/deploy/docker/**",
+                ".github/workflows/publish-images.yml"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Publish Shared.GameLogic UPM Package",
+          "eligible": false,
+          "path": ".github/workflows/publish-shared-gamelogic.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main"
+              ],
+              "paths": [
+                "backend/gameserver-dotnet/Shared.GameLogic/**"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Restore rehearsal",
+          "eligible": false,
+          "path": ".github/workflows/restore-drill.yml",
+          "events": {
+            "pull_request": null,
+            "schedule": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "SGL identity",
+          "eligible": true,
+          "path": ".github/workflows/sgl-identity.yml",
+          "events": {
+            "push": {
+              "paths": [
+                "backend/gameserver-dotnet/Shared.GameLogic/**",
+                "tools/sgl-identity/**",
+                ".github/workflows/sgl-identity.yml"
+              ]
+            },
+            "pull_request": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "SGL release — tell the client",
+          "eligible": false,
+          "path": ".github/workflows/sgl-notify-client.yml",
+          "events": {
+            "push": {
+              "tags": [
+                "sgl-v*"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Shared.GameLogic release reminder",
+          "eligible": true,
+          "path": ".github/workflows/sgl-release-reminder.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main",
+                "develop"
+              ],
+              "paths": [
+                "backend/gameserver-dotnet/Shared.GameLogic/**",
+                ".github/workflows/sgl-release-reminder.yml"
+              ]
+            },
+            "pull_request": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release sgl-template asset",
+          "eligible": false,
+          "path": ".github/workflows/sgl-template-release.yml",
+          "events": {
+            "push": {
+              "tags": [
+                "sgl-v*"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Verify Shared.GameLogic tag",
+          "eligible": false,
+          "path": ".github/workflows/verify-sgl-tag.yml",
+          "events": {
+            "push": {
+              "tags": [
+                "sgl-v*"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        }
+      ],
+      "runs": [
+        {
+          "repo": "Cuvara/rpg-mmo-server",
+          "workflow": "CD — Build & Deploy",
+          "run_id": 52065007091,
+          "head_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-27T05:49:53Z",
+          "updated_at": "2026-12-27T06:04:33Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/52065007091"
+        },
+        {
+          "repo": "Cuvara/rpg-mmo-server",
+          "workflow": "CI — GameServer .NET",
+          "run_id": null,
+          "head_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+          "conclusion": null,
+          "attempt": null,
+          "created_at": null,
+          "updated_at": null,
+          "changed_file_count": 313,
+          "matching_file_count": 0,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER"
+        },
+        {
+          "repo": "Cuvara/rpg-mmo-server",
+          "workflow": "CI — Backend",
+          "run_id": 52065007208,
+          "head_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-27T05:49:53Z",
+          "updated_at": "2026-12-27T05:58:51Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/52065007208"
+        },
+        {
+          "repo": "Cuvara/rpg-mmo-server",
+          "workflow": "Publish images",
+          "run_id": null,
+          "head_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+          "conclusion": null,
+          "attempt": null,
+          "created_at": null,
+          "updated_at": null,
+          "changed_file_count": 313,
+          "matching_file_count": 0,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER"
+        },
+        {
+          "repo": "Cuvara/rpg-mmo-server",
+          "workflow": "SGL identity",
+          "run_id": null,
+          "head_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+          "conclusion": null,
+          "attempt": null,
+          "created_at": null,
+          "updated_at": null,
+          "changed_file_count": 313,
+          "matching_file_count": 0,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER"
+        },
+        {
+          "repo": "Cuvara/rpg-mmo-server",
+          "workflow": "Shared.GameLogic release reminder",
+          "run_id": null,
+          "head_sha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+          "conclusion": null,
+          "attempt": null,
+          "created_at": null,
+          "updated_at": null,
+          "changed_file_count": 313,
+          "matching_file_count": 0,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER"
+        }
+      ]
+    },
+    {
+      "repo": "Cuvara/Netcode",
+      "branch": "develop",
+      "head_sha": "a4fd7a2a1b57dad5d33547d556c6e945f2e52269",
+      "branch_exception": false,
+      "inventory": [
+        {
+          "workflow": "CI",
+          "eligible": true,
+          "path": ".github/workflows/ci.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "develop",
+                "main"
+              ]
+            },
+            "pull_request": null
+          }
+        },
+        {
+          "workflow": "Release reminder",
+          "eligible": true,
+          "path": ".github/workflows/release-reminder.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "develop"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release",
+          "eligible": false,
+          "path": ".github/workflows/release.yml",
+          "events": {
+            "push": {
+              "tags": [
+                "v*"
+              ]
+            }
+          }
+        },
+        {
+          "workflow": "Sync main to the released tag",
+          "eligible": false,
+          "path": ".github/workflows/sync-main.yml",
+          "events": {
+            "push": {
+              "tags": [
+                "v*"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        }
+      ],
+      "runs": [
+        {
+          "repo": "Cuvara/Netcode",
+          "workflow": "CI",
+          "run_id": 51793277874,
+          "head_sha": "a4fd7a2a1b57dad5d33547d556c6e945f2e52269",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-25T13:35:29Z",
+          "updated_at": "2026-12-25T13:41:09Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/Netcode/actions/runs/51793277874"
+        },
+        {
+          "repo": "Cuvara/Netcode",
+          "workflow": "Release reminder",
+          "run_id": 51793277790,
+          "head_sha": "a4fd7a2a1b57dad5d33547d556c6e945f2e52269",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-25T13:35:29Z",
+          "updated_at": "2026-12-25T13:35:43Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/Netcode/actions/runs/51793277790"
+        }
+      ]
+    },
+    {
+      "repo": "Cuvara/UnityDots",
+      "branch": "main",
+      "head_sha": "b431afc5ca6175acfbf79cf99d8f3fa344ae2629",
+      "branch_exception": true,
+      "inventory": [
+        {
+          "workflow": "CI",
+          "eligible": true,
+          "path": ".github/workflows/ci.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main",
+                "develop"
+              ]
+            },
+            "pull_request": null
+          }
+        },
+        {
+          "workflow": "Release reminder",
+          "eligible": true,
+          "path": ".github/workflows/release-reminder.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release",
+          "eligible": false,
+          "path": ".github/workflows/release.yml",
+          "events": {
+            "push": {
+              "tags": [
+                "v*"
+              ]
+            }
+          }
+        }
+      ],
+      "runs": [
+        {
+          "repo": "Cuvara/UnityDots",
+          "workflow": "CI",
+          "run_id": 51795350708,
+          "head_sha": "b431afc5ca6175acfbf79cf99d8f3fa344ae2629",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-25T13:52:44Z",
+          "updated_at": "2026-12-25T14:02:37Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/UnityDots/actions/runs/51795350708"
+        },
+        {
+          "repo": "Cuvara/UnityDots",
+          "workflow": "Release reminder",
+          "run_id": 51795350691,
+          "head_sha": "b431afc5ca6175acfbf79cf99d8f3fa344ae2629",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-25T13:52:44Z",
+          "updated_at": "2026-12-25T13:52:56Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/UnityDots/actions/runs/51795350691"
+        }
+      ]
+    },
+    {
+      "repo": "Cuvara/UIToolkit",
+      "branch": "main",
+      "head_sha": "50fefe528adf92b4b441e4959cbba6965a8aac38",
+      "branch_exception": true,
+      "inventory": [
+        {
+          "workflow": "CI",
+          "eligible": true,
+          "path": ".github/workflows/ci.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main",
+                "develop"
+              ]
+            },
+            "pull_request": null
+          }
+        },
+        {
+          "workflow": "Release reminder",
+          "eligible": true,
+          "path": ".github/workflows/release-reminder.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release",
+          "eligible": false,
+          "path": ".github/workflows/release.yml",
+          "events": {
+            "push": {
+              "tags": [
+                "v*"
+              ]
+            }
+          }
+        },
+        {
+          "workflow": "Source generator",
+          "eligible": true,
+          "path": ".github/workflows/source-generator.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main",
+                "develop"
+              ]
+            },
+            "pull_request": null
+          }
+        },
+        {
+          "workflow": "Version Bump",
+          "eligible": false,
+          "path": ".github/workflows/version-bump.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        }
+      ],
+      "runs": [
+        {
+          "repo": "Cuvara/UIToolkit",
+          "workflow": "CI",
+          "run_id": 51831123078,
+          "head_sha": "50fefe528adf92b4b441e4959cbba6965a8aac38",
+          "conclusion": "success",
+          "attempt": 2,
+          "created_at": "2026-12-25T18:43:33Z",
+          "updated_at": "2026-12-25T19:01:32Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/UIToolkit/actions/runs/51831123078"
+        },
+        {
+          "repo": "Cuvara/UIToolkit",
+          "workflow": "Release reminder",
+          "run_id": 51831123011,
+          "head_sha": "50fefe528adf92b4b441e4959cbba6965a8aac38",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-25T18:43:33Z",
+          "updated_at": "2026-12-25T18:43:45Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/UIToolkit/actions/runs/51831123011"
+        },
+        {
+          "repo": "Cuvara/UIToolkit",
+          "workflow": "Source generator",
+          "run_id": 51831122964,
+          "head_sha": "50fefe528adf92b4b441e4959cbba6965a8aac38",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-25T18:43:33Z",
+          "updated_at": "2026-12-25T18:44:12Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/UIToolkit/actions/runs/51831122964"
+        }
+      ]
+    },
+    {
+      "repo": "Cuvara/hosting-platform",
+      "branch": "main",
+      "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+      "branch_exception": true,
+      "inventory": [
+        {
+          "workflow": "Agent evals (live)",
+          "eligible": false
+        },
+        {
+          "workflow": "Agent evals",
+          "eligible": true
+        },
+        {
+          "workflow": "Agent skills",
+          "eligible": true
+        },
+        {
+          "workflow": "API contract",
+          "eligible": true
+        },
+        {
+          "workflow": "MCP publish",
+          "eligible": false
+        },
+        {
+          "workflow": "MCP server",
+          "eligible": true
+        },
+        {
+          "workflow": "sdk-contract",
+          "eligible": true
+        },
+        {
+          "workflow": "sdk",
+          "eligible": true
+        },
+        {
+          "workflow": "SGL scan image",
+          "eligible": true
+        }
+      ],
+      "runs": [
+        {
+          "repo": "Cuvara/hosting-platform",
+          "workflow": "Agent evals",
+          "run_id": 51990383044,
+          "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+          "conclusion": "success"
+        },
+        {
+          "repo": "Cuvara/hosting-platform",
+          "workflow": "Agent skills",
+          "run_id": null,
+          "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+          "conclusion": null,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER"
+        },
+        {
+          "repo": "Cuvara/hosting-platform",
+          "workflow": "API contract",
+          "run_id": 51990382983,
+          "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+          "conclusion": "success"
+        },
+        {
+          "repo": "Cuvara/hosting-platform",
+          "workflow": "MCP server",
+          "run_id": 51990383007,
+          "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+          "conclusion": "success"
+        },
+        {
+          "repo": "Cuvara/hosting-platform",
+          "workflow": "sdk-contract",
+          "run_id": 51990382977,
+          "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+          "conclusion": "success"
+        },
+        {
+          "repo": "Cuvara/hosting-platform",
+          "workflow": "sdk",
+          "run_id": 51990382970,
+          "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+          "conclusion": "success"
+        },
+        {
+          "repo": "Cuvara/hosting-platform",
+          "workflow": "SGL scan image",
+          "run_id": null,
+          "head_sha": "952a9624af17580c428f5870a49f5d154b208c9e",
+          "conclusion": null,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER"
+        }
+      ]
+    },
+    {
+      "repo": "Cuvara/StudioHub",
+      "branch": "main",
+      "head_sha": "19e4e6217acfb7dee4561d17d605d52052e94ead",
+      "branch_exception": true,
+      "inventory": [
+        {
+          "workflow": "Billing sandbox",
+          "eligible": false
+        },
+        {
+          "workflow": "CI",
+          "eligible": true
+        }
+      ],
+      "runs": [
+        {
+          "repo": "Cuvara/StudioHub",
+          "workflow": "CI",
+          "run_id": 52058943961,
+          "head_sha": "19e4e6217acfb7dee4561d17d605d52052e94ead",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "repo": "Cuvara/IndieRPGMMOAdventure",
+      "branch": "develop",
+      "head_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+      "branch_exception": false,
+      "inventory": [
+        {
+          "workflow": "CI / Validate & Test (docs)",
+          "eligible": false,
+          "path": ".github/workflows/01-ci-docs.yml",
+          "events": {
+            "pull_request": null
+          }
+        },
+        {
+          "workflow": "CI / Validate & Test",
+          "eligible": true,
+          "path": ".github/workflows/01-ci.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "develop",
+                "staging",
+                "release-*"
+              ],
+              "paths-ignore": [
+                "**.md",
+                "docs/**",
+                "LICENSE",
+                ".gitignore"
+              ]
+            },
+            "pull_request": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Package pins",
+          "eligible": true,
+          "path": ".github/workflows/02-package-pins.yml",
+          "events": {
+            "pull_request": null,
+            "push": {
+              "branches": [
+                "develop",
+                "main"
+              ],
+              "paths": [
+                "Packages/manifest.json",
+                "Packages/packages-lock.json",
+                "Assets/Samples/Netcode/**"
+              ]
+            }
+          }
+        },
+        {
+          "workflow": "Build / Development",
+          "eligible": false,
+          "path": ".github/workflows/10-build-development.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Build / Release",
+          "eligible": false,
+          "path": ".github/workflows/11-build-release.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release / Android",
+          "eligible": false,
+          "path": ".github/workflows/20-release-android.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release / WebGL",
+          "eligible": false,
+          "path": ".github/workflows/22-release-webgl.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release / Windows",
+          "eligible": false,
+          "path": ".github/workflows/23-release-windows.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Release / Linux",
+          "eligible": false,
+          "path": ".github/workflows/24-release-linux.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Content / Build and Publish",
+          "eligible": false,
+          "path": ".github/workflows/30-content-build.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Cleanup — Stale merged branches",
+          "eligible": false,
+          "path": ".github/workflows/cleanup-branches.yml",
+          "events": {
+            "schedule": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "GameCI Baseline Unity Personal",
+          "eligible": false,
+          "path": ".github/workflows/gameci-baseline.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Generate Docker License",
+          "eligible": false,
+          "path": ".github/workflows/generate-license.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "License Check",
+          "eligible": false,
+          "path": ".github/workflows/license-check.yml",
+          "events": {
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Shared.GameLogic pin",
+          "eligible": false,
+          "path": ".github/workflows/sgl-pin-check.yml",
+          "events": {
+            "pull_request": null,
+            "schedule": null,
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Template Init — Rename project",
+          "eligible": false,
+          "path": ".github/workflows/template-init.yml",
+          "events": {
+            "push": {
+              "branches": [
+                "main"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "Guard — unity-build-workflows pin",
+          "eligible": true,
+          "path": ".github/workflows/update-submodule.yml",
+          "events": {
+            "pull_request": null,
+            "push": {
+              "branches": [
+                "develop",
+                "staging",
+                "release-*"
+              ],
+              "paths": [
+                "unity-build-workflows",
+                ".gitmodules",
+                ".github/workflows/**"
+              ]
+            },
+            "workflow_dispatch": null
+          }
+        },
+        {
+          "workflow": "UXML Codegen Drift",
+          "eligible": false,
+          "path": ".github/workflows/uxml-codegen-drift.yml",
+          "events": {
+            "pull_request": null,
+            "workflow_dispatch": null
+          }
+        }
+      ],
+      "runs": [
+        {
+          "repo": "Cuvara/IndieRPGMMOAdventure",
+          "workflow": "CI / Validate & Test",
+          "run_id": 52119256199,
+          "head_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+          "conclusion": "success",
+          "attempt": 1,
+          "created_at": "2026-12-27T13:59:14Z",
+          "updated_at": "2026-12-27T14:15:00Z",
+          "status": "completed",
+          "event": "push",
+          "url": "https://github.com/Cuvara/IndieRPGMMOAdventure/actions/runs/52119256199"
+        },
+        {
+          "repo": "Cuvara/IndieRPGMMOAdventure",
+          "workflow": "Package pins",
+          "run_id": null,
+          "head_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+          "conclusion": null,
+          "attempt": null,
+          "created_at": null,
+          "updated_at": null,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER",
+          "changed_file_count": 13,
+          "matching_file_count": 0
+        },
+        {
+          "repo": "Cuvara/IndieRPGMMOAdventure",
+          "workflow": "Guard — unity-build-workflows pin",
+          "run_id": null,
+          "head_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+          "conclusion": null,
+          "attempt": null,
+          "created_at": null,
+          "updated_at": null,
+          "evidence_status": "NOT_TRIGGERED_PATH_FILTER",
+          "changed_file_count": 13,
+          "matching_file_count": 0
+        }
+      ]
+    }
+  ],
+  "historical_attempts": [
+    {
+      "repo": "Cuvara/UIToolkit",
+      "workflow": "CI",
+      "run_id": 51831123078,
+      "head_sha": "50fefe528adf92b4b441e4959cbba6965a8aac38",
+      "conclusion": "failure",
+      "attempt": 1,
+      "created_at": "2026-12-25T18:43:33Z",
+      "updated_at": "2026-12-25T18:51:44Z",
+      "failure_summary": "PlayMode: Expected: \"Menu\"; But was: \"Timer\"; total=930 passed=925 failed=1 inconclusive=4 skipped=0."
+    }
+  ],
+  "reruns_requested_by_worker": 0,
+  "client_approved_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "client_head_advanced": false,
+  "client_unity_tests": {
+    "run_id": 52119256199,
+    "artifact_id": 17980596849,
+    "artifact_name": "unity-tests-All",
+    "downloaded_to_new_empty_temp_directory_outside_repo": true,
+    "root_counts": [
+      {
+        "file": "editmode-results.xml",
+        "root_element": "test-run",
+        "total": 3986,
+        "passed": 3985,
+        "failed": 0,
+        "skipped": 1,
+        "mode": "EditMode"
+      },
+      {
+        "file": "playmode-results.xml",
+        "root_element": "test-run",
+        "total": 562,
+        "passed": 556,
+        "failed": 0,
+        "skipped": 0,
+        "mode": "PlayMode"
+      }
+    ]
+  },
+  "client_observed_at": "2026-12-27T14:38:50.624420+00:00",
+  "leg_verdict": "PASS"
+}

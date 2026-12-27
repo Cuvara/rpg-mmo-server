@@ -1,0 +1,8 @@
+Device clock UTC+7; 12-27 22:42:45.000 <= timestamp < 12-27 22:43:10.000.
+12-27 22:42:46.081  4199  4231 I Unity   : [Settings] entry pressed: opening
+12-27 22:43:01.501  4199  4231 I Unity   : [DOTSNet] State -> Ended
+12-27 22:43:01.503  4199  4231 I Unity   : [Settings] logout
+12-27 22:43:01.583  4199  4231 I Unity   : [DOTSNet] session driver #1 disposed (phase InWorld)
+12-27 22:43:01.631  4199  4231 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=<endpoint> map=map_01 device=<identity>
+12-27 22:43:01.632  4199  4231 I Unity   : [DOTSNet] session driver #2 start: disposed=False tokenCancelled=False clientState=Ended
+12-27 22:43:01.633  4199  4231 I Unity   : [DOTSNet] login: waiting for the login screen

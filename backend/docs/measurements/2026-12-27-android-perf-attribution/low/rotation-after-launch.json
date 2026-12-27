@@ -1,0 +1,6 @@
+{
+  "utc": "2026-12-27T12:43:32.657+00:00",
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "window": "  overrideConfig={1.0 452mcc1mnc [vi_VN] ldltr sw411dp w411dp h840dp 280dpi nrml long port finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 720, 1600) mAppBounds=Rect(0, 45 - 720, 1516) mMaxBounds=Rect(0, 0 - 720, 1600) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOver=undefined mFreeformTaskPinningState=undefined} s.2222 fontWeightAdjustment=0 ff=0 bf=0 bts=0 enb/d themeSeq=0}\r\n      overrideConfig={0.0 ?mcc?mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mWindowingMode=undefined mDisplayWindowingMode=undefined mActivityType=undefined mAlwaysOnTop=undefined mRotation=undefined mPopOver=undefined mFreeformTaskPinningState=unpinned} ?fontWeightAdjustment ff=0 bf=-1 bts=-1 enb/? themeSeq=0}\r\n    mLastOrientation=13\r\n    mRotation=0 mDeferredRotationPauseCount=0\r\n      mCurrentRotation=ROTATION_0\r\n"
+}

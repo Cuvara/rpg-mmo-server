@@ -1,0 +1,14 @@
+{
+  "friends": {
+    "utc": "2026-12-27T15:39:40.091+00:00",
+    "attempts": 1,
+    "result": "Observed 'Report sent. Thank you.' (screen-09); reason Other; note TEST_FRIENDS_CONTROLLED_PEER_GATE_D; target peer-1 (pending incoming friend request row)",
+    "parent_read": "PENDING parent evidence after END"
+  },
+  "chat": {
+    "utc": "2026-12-27T15:40:43.741+00:00",
+    "attempts": 1,
+    "result": "Observed 'Report sent. Thank you.' (screen-13); reason Other; note TEST_CHAT_CONTROLLED_PEER_GATE_D; target peer-1 (its one TEST zone message, 'about a chat message')",
+    "parent_read": "PENDING parent evidence after END"
+  }
+}

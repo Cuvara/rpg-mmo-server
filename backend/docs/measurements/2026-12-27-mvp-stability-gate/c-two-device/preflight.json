@@ -1,0 +1,69 @@
+{
+  "client_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "phone_commands": 0,
+  "cloud_stack_requests": 0,
+  "players_launched": 0,
+  "utc": "2026-12-27T15:34:01.138+00:00",
+  "android": {
+    "run_id": 52119321551,
+    "build": {
+      "attempt": 1,
+      "conclusion": "success",
+      "createdAt": "2026-12-27T13:59:50Z",
+      "headBranch": "develop",
+      "headSha": "17be89d9bfec4520188d168662e7832398ce69b9",
+      "status": "completed",
+      "updatedAt": "2026-12-27T14:51:49Z"
+    },
+    "artifact_id": 17982696436,
+    "artifact_name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk",
+    "artifact_sha256": "168c07b3ec68be67226b65c2c358cb369f1104a9b0ad5b209df5b2c2613cac96",
+    "artifact_api_digest": "sha256:168c07b3ec68be67226b65c2c358cb369f1104a9b0ad5b209df5b2c2613cac96",
+    "artifact_digest_matches": true,
+    "size_bytes": 108865034,
+    "server_key_supplied": true,
+    "tls_pin_supplied": true,
+    "profile": "cloud-test",
+    "apk_sha256": "5a9f56ffaf1fb95c6c3253523e84eb023140d673f13bde9054779f41a74a87d0",
+    "badging": [
+      "package: name='com.cuvara.indierpgmmo' versionCode='22' versionName='0.5.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+      "sdkVersion:'26'",
+      "targetSdkVersion:'36'",
+      "application-label:'IndieRPGMMOAdventure'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a'"
+    ],
+    "native_library_counts": {
+      "armeabi-v7a": 7,
+      "arm64-v8a": 7
+    }
+  },
+  "free_ram_kib": 16845156,
+  "windows": {
+    "run_id": 52128208767,
+    "build": {
+      "attempt": 1,
+      "conclusion": "success",
+      "createdAt": "2026-12-27T15:12:07Z",
+      "headBranch": "develop",
+      "headSha": "17be89d9bfec4520188d168662e7832398ce69b9",
+      "status": "completed",
+      "updatedAt": "2026-12-27T15:26:30Z"
+    },
+    "artifact_id": 17983844308,
+    "artifact_name": "IndieRPGMMOAdventure_0.5.0_25_development_windows",
+    "artifact_sha256": "bb79fec94ecbb6f36b7abf328be4361c1eeb09e463d328fad5ba37df34fa7ff7",
+    "artifact_api_digest": "sha256:bb79fec94ecbb6f36b7abf328be4361c1eeb09e463d328fad5ba37df34fa7ff7",
+    "artifact_digest_matches": true,
+    "size_bytes": 52216653,
+    "server_key_supplied": true,
+    "tls_pin_supplied": true,
+    "profile": "cloud-test",
+    "selected_file_sha256": {
+      "StandaloneWindows64/StandaloneWindows64.exe": "9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2",
+      "StandaloneWindows64/UnityCrashHandler64.exe": "3435137bf921a545b044ddcaae33a0f2cb613ef9b946737404686cda14efe832",
+      "StandaloneWindows64/UnityPlayer.dll": "38db99e19730fad74e8cc21758c87ffe7387b7774ebd9a14405c62ae481f2550",
+      "StandaloneWindows64/StandaloneWindows64_Data/resources.assets": "320fa53c9c528d215322009ad30283a8c3a434f9e95f0bb6d891f9cb2f54a99e",
+      "StandaloneWindows64/StandaloneWindows64_Data/Managed/Assembly-CSharp.dll": "297d3209c57ba27755f782f37e7a19faa0db69068db094347adff1f955f35036"
+    }
+  }
+}

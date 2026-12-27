@@ -1,0 +1,10 @@
+{
+  "utc": "2026-12-27T15:43:18.086+00:00",
+  "source": "leg e original-settings.json (coordinator cleanup duty)",
+  "restored_stay_awake": "7",
+  "rotation": {
+    "accelerometer_rotation": "1",
+    "user_rotation": "0"
+  },
+  "app_pid": ""
+}

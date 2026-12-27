@@ -1,0 +1,42 @@
+{
+  "source": "parent-verified server log check, relayed by the run lead (msg_850258a30750) and the task lead (msg_eae03b2e724c); the worker cannot read server logs",
+  "start_utc": "2026-12-27T15:57:17.202+00:00",
+  "end_utc": "2026-12-27T16:27:17.758+00:00",
+  "parent_query_since_utc": "2026-12-27T15:57:17Z",
+  "parent_query_until_utc": "2026-12-27T16:27:18Z",
+  "query_covers_soak_span": true,
+  "method": "docker logs --since/--until on the VM for the span",
+  "error_filter": "\"level\":\"(error|fatal|panic|ERROR|FATAL|PANIC|Error|Fatal|CRITICAL|critical)\" | level=(error|fatal|panic) | \\b(ERROR|FATAL|PANIC)\\b | ^panic: ",
+  "exception_filter": "Exception|panic:|Unhandled",
+  "containers": {
+    "rpg-gateway": {
+      "lines_in_span": 396,
+      "levels": "all INFO",
+      "errors": 0,
+      "exceptions": 0
+    },
+    "rpg-gameserver": {
+      "lines_in_span": 0,
+      "note": "low-volume logger; all 115 lines since its 06:04Z start are INFO",
+      "errors": 0,
+      "exceptions": 0
+    },
+    "rpg-gameserver-map02": {
+      "lines_in_span": 0,
+      "errors": 0,
+      "exceptions": 0
+    },
+    "other stack gateway and gameserver": {
+      "lines_in_span": 0,
+      "errors": 0,
+      "exceptions": 0
+    }
+  },
+  "errors": 0,
+  "exceptions": 0,
+  "pattern_positive_control_matches": 1,
+  "positive_control": "the same ERROR filter matches a \"level\":\"fatal\" line and plain ERROR lines in out-of-scope containers (JSON and plain formats); the parent reported the control as matching, without a line count",
+  "container_restart": false,
+  "container_started_utc": "2026-12-27T06:04Z",
+  "freeze_off_utc": "2026-12-27T16:31:52Z"
+}

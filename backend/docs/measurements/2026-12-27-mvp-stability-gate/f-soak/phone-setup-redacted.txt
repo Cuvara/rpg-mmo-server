@@ -1,0 +1,1423 @@
+--------- beginning of main
+
+12-27 22:56:07.056  7000  7000 V Unity   : Context Type: GameActivity
+
+12-27 22:56:07.072  7000  7030 I Unity   : UnityApplication::CreateInstance
+
+12-27 22:56:07.072  7000  7030 I Unity   : GameActivity Package Version '4.4.0'
+
+12-27 22:56:07.073  7000  7030 I Unity   : Starting Game Loop
+
+12-27 22:56:07.100  7000  7030 I Unity   : Handle cmd APP_CMD_START(11)
+
+12-27 22:56:07.103  7000  7030 I Unity   : Handle cmd APP_CMD_RESUME(12)
+
+12-27 22:56:07.138  7000  7030 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+
+12-27 22:56:07.156  7000  7030 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+
+12-27 22:56:07.157  7000  7030 I Unity   : Handle cmd APP_CMD_CONTENT_RECT_CHANGED(5)
+
+12-27 22:56:07.163  7000  7030 I Unity   : Handle cmd APP_CMD_INIT_WINDOW(1)
+
+12-27 22:56:07.189  7000  7030 I Unity   : MemoryManager: Using 'Dynamic Heap' Allocator.
+
+12-27 22:56:07.189  7000  7030 I Unity   : Mimalloc is enabled and will override the Dynamic Heap and Dual Thread (Main and MainThread) allocators.
+
+12-27 22:56:07.286  7000  7030 I Unity   : SystemInfo CPU = ARMv7 VFPv3 NEON, Cores = 8, Memory = 2816mb
+
+12-27 22:56:07.286  7000  7030 I Unity   : SystemInfo ARM big.LITTLE configuration: 8 big (mask: 0xff), 0 little (mask: 0x0)
+
+12-27 22:56:07.286  7000  7030 I Unity   : ApplicationInfo 'com.cuvara.indierpgmmo', Version '0.5.0', Min API Level '26', Target API Level '36'
+
+12-27 22:56:07.286  7000  7030 I Unity   : Built from '6000.6/staging' branch, Version '6000.6.7f1 (b22767f04f04)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'armeabi-v7a', Stripping 'Enabled'
+
+12-27 22:56:07.287  7000  7030 I Unity   : Device Model 'samsung SM-A025F', OS 'Android OS 12 (API 31)'
+
+12-27 22:56:09.026  7000  7030 I Unity   : Company Name: Cuvara
+
+12-27 22:56:09.026  7000  7030 I Unity   : Product Name: IndieRPGMMOAdventure
+
+12-27 22:56:10.025  7000  7030 I Unity   :     HasWindow = 1, HasFocus = 0
+
+12-27 22:56:10.026  7000  7030 I Unity   : Handle cmd APP_CMD_WINDOW_RESIZED(3)
+
+12-27 22:56:10.026  7000  7030 I Unity   : Handle cmd APP_CMD_WINDOW_REDRAW_NEEDED(4)
+
+12-27 22:56:10.026  7000  7030 I Unity   : Handle cmd APP_CMD_GAINED_FOCUS(7)
+
+12-27 22:56:10.027  7000  7030 I Unity   : Handle cmd APP_CMD_LOW_MEMORY(10)
+
+12-27 22:56:10.027  7000  7030 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+
+12-27 22:56:13.114  7000  7030 I Unity   : [FrameRateCap] targetFrameRate = 30 (platform default = 30 for Android; vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+
+12-27 22:56:13.114  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:13.114  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:13.114  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:13.114  7000  7030 I Unity   : Scripts.FrameRateCap:Apply()
+
+12-27 22:56:13.114  7000  7030 I Unity   :
+
+12-27 22:56:13.131  7000  7030 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, statusUrl, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+
+12-27 22:56:13.131  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:13.131  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:13.131  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:13.131  7000  7030 I Unity   : Scripts.Session.BackendCommandLine:LoadProfile(String, String)
+
+12-27 22:56:13.131  7000  7030 I Unity   : Scripts.Session.BackendCommandLine:Resolve(String, Int32, String, String)
+
+12-27 22:56:13.131  7000  7030 I Unity   : Scripts.DI.GameLifetimeScope:Configure(IContainerBuilder)
+
+12-27 22:56:13.131  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:InstallTo(IContainerBuilder)
+
+12-27 22:56:13.131  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.131  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.131  7000  7030 I Unity   : VContainer.Unity.VContainerSettings:GetOrCreateRootLifetimeScopeInstance()
+
+12-27 22:56:13.131  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:GetRuntimeParent()
+
+12-27 22:56:13.131  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.131  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.131  7000  7030 I Unity   :
+
+12-27 22:56:13.141  7000  7030 I Unity   : [transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+
+12-27 22:56:13.141  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:13.141  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:13.141  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:13.141  7000  7030 I Unity   : Scripts.DI.TransportSecurityReport:Warn(Settings)
+
+12-27 22:56:13.141  7000  7030 I Unity   : Scripts.DI.GameLifetimeScope:Configure(IContainerBuilder)
+
+12-27 22:56:13.141  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:InstallTo(IContainerBuilder)
+
+12-27 22:56:13.141  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.141  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.141  7000  7030 I Unity   : VContainer.Unity.VContainerSettings:GetOrCreateRootLifetimeScopeInstance()
+
+12-27 22:56:13.141  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:GetRuntimeParent()
+
+12-27 22:56:13.141  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.141  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.141  7000  7030 I Unity   :
+
+12-27 22:56:13.142  7000  7030 I Unity   : [transport-security] gateway → <address>: TLS, pinned to the baked certificate
+
+12-27 22:56:13.142  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:13.142  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:13.142  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:13.142  7000  7030 I Unity   : Scripts.DI.TransportSecurityReport:Warn(Settings)
+
+12-27 22:56:13.142  7000  7030 I Unity   : Scripts.DI.GameLifetimeScope:Configure(IContainerBuilder)
+
+12-27 22:56:13.142  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:InstallTo(IContainerBuilder)
+
+12-27 22:56:13.142  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.142  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.142  7000  7030 I Unity   : VContainer.Unity.VContainerSettings:GetOrCreateRootLifetimeScopeInstance()
+
+12-27 22:56:13.142  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:GetRuntimeParent()
+
+12-27 22:56:13.142  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.142  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.142  7000  7030 I Unity   :
+
+12-27 22:56:13.143  7000  7030 I Unity   : [transport-security] game server (address as<identity> at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+
+12-27 22:56:13.143  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:13.143  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:13.143  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:13.143  7000  7030 I Unity   : Scripts.DI.TransportSecurityReport:ReportGameplayTransport(Settings)
+
+12-27 22:56:13.143  7000  7030 I Unity   : Scripts.DI.TransportSecurityReport:ReportGameplayHop(Settings)
+
+12-27 22:56:13.143  7000  7030 I Unity   : Scripts.DI.TransportSecurityReport:Warn(Settings)
+
+12-27 22:56:13.143  7000  7030 I Unity   : Scripts.DI.GameLifetimeScope:Configure(IContainerBuilder)
+
+12-27 22:56:13.143  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:InstallTo(IContainerBuilder)
+
+12-27 22:56:13.143  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.143  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.143  7000  7030 I Unity   : VContainer.Unity.VContainerSettings:GetOrCreateRootLifetimeScopeInstance()
+
+12-27 22:56:13.143  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:GetRuntimeParent()
+
+12-27 22:56:13.143  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.143  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.143  7000  7030 I Unity   :
+
+12-27 22:56:13.144  7000  7030 I Unity   : [transport-security] game server (address as<identity> at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+
+12-27 22:56:13.144  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:13.144  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:13.144  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:13.144  7000  7030 I Unity   : Scripts.DI.TransportSecurityReport:ReportGameplayHop(Settings)
+
+12-27 22:56:13.144  7000  7030 I Unity   : Scripts.DI.TransportSecurityReport:Warn(Settings)
+
+12-27 22:56:13.144  7000  7030 I Unity   : Scripts.DI.GameLifetimeScope:Configure(IContainerBuilder)
+
+12-27 22:56:13.144  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:InstallTo(IContainerBuilder)
+
+12-27 22:56:13.144  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.144  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.144  7000  7030 I Unity   : VContainer.Unity.VContainerSettings:GetOrCreateRootLifetimeScopeInstance()
+
+12-27 22:56:13.144  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:GetRuntimeParent()
+
+12-27 22:56:13.144  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.144  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.144  7000  7030 I Unity   :
+
+12-27 22:56:13.157  7000  7030 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+
+12-27 22:56:13.157  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:13.157  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:13.157  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:13.157  7000  7030 I Unity   : Scripts.DI.ClientRootInstaller:Install(IContainerBuilder, RootInstallerArgs)
+
+12-27 22:56:13.157  7000  7030 I Unity   : Scripts.DI.GameLifetimeScope:Configure(IContainerBuilder)
+
+12-27 22:56:13.157  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:InstallTo(IContainerBuilder)
+
+12-27 22:56:13.157  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.157  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.157  7000  7030 I Unity   : VContainer.Unity.VContainerSettings:GetOrCreateRootLifetimeScopeInstance()
+
+12-27 22:56:13.157  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:GetRuntimeParent()
+
+12-27 22:56:13.157  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Build()
+
+12-27 22:56:13.157  7000  7030 I Unity   : VContainer.Unity.LifetimeScope:Awake()
+
+12-27 22:56:13.157  7000  7030 I Unity   :
+
+12-27 22:56:14.094  7000  7030 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=<redacted> map=map_01 device=<identity>
+
+12-27 22:56:14.094  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:14.094  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:14.094  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:14.094  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:Start()
+
+12-27 22:56:14.094  7000  7030 I Unity   : VContainer.Unity.StartableLoopItem:MoveNext()
+
+12-27 22:56:14.094  7000  7030 I Unity   : VContainer.Unity.PlayerLoopRunner:Run()
+
+12-27 22:56:14.094  7000  7030 I Unity   :
+
+12-27 22:56:14.095  7000  7030 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+
+12-27 22:56:14.095  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:14.095  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:14.095  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:14.095  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:Start()
+
+12-27 22:56:14.095  7000  7030 I Unity   : VContainer.Unity.StartableLoopItem:MoveNext()
+
+12-27 22:56:14.095  7000  7030 I Unity   : VContainer.Unity.PlayerLoopRunner:Run()
+
+12-27 22:56:14.095  7000  7030 I Unity   :
+
+12-27 22:56:14.148  7000  7030 I Unity   : [DOTSNet] login: waiting for the login screen
+
+12-27 22:56:14.148  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:14.148  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:14.148  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:14.148  7000  7030 I Unity   : Scripts.DI.<WaitForLoginAsync>d__46:MoveNext()
+
+12-27 22:56:14.148  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:WaitForLoginAsync(CancellationToken)
+
+12-27 22:56:14.148  7000  7030 I Unity   : Scripts.DI.<RunAsync>d__45:MoveNext()
+
+12-27 22:56:14.148  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:RunAsync(CancellationToken)
+
+12-27 22:56:14.148  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:Start()
+
+12-27 22:56:14.148  7000  7030 I Unity   : VContainer.Unity.StartableLoopItem:MoveNext()
+
+12-27 22:56:14.148  7000  7030 I Unity   : VContainer.Unity.PlayerLoopRunner:Run()
+
+12-27 22:56:14.148  7000  7030 I Unity   :
+
+12-27 22:56:16.094  7000  7030 W Unity   : Additional Lights Cookie Format (GrayscaleHigh) is not supported by the platform. Falling back to 32-bit format (RGBA8 UNorm)
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:get_additionalLightsCookieFormat()
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.Universal.UniversalRenderer:.ctor(UniversalRendererData)
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.Universal.UniversalRendererData:Create()
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreateRenderers()
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreatePipeline()
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.RenderPipelineAsset:InternalCreatePipeline()
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.RenderPipelineManager:TryPrepareRenderPipeline(RenderPipelineAsset)
+
+12-27 22:56:16.094  7000  7030 W Unity   : UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal(RenderPipelineAsset, IntPtr, Object)
+
+12-27 22:56:16.094  7000  7030 W Unity   :
+
+12-27 22:56:16.107  7000  7030 I Unity   : Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcessUtils:LoadShader(Shader, String, LogType)
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.Universal.DepthOfFieldGaussianPostProcessPass:.ctor(Shader)
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcess:.ctor(PostProcessData)
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderer:.ctor(UniversalRendererData)
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRendererData:Create()
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreateRenderers()
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreatePipeline()
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineAsset:InternalCreatePipeline()
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:TryPrepareRenderPipeline(RenderPipelineAsset)
+
+12-27 22:56:16.107  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal(RenderPipelineAsset, IntPtr, Object)
+
+12-27 22:56:16.107  7000  7030 I Unity   :
+
+12-27 22:56:16.108  7000  7030 I Unity   : Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcessUtils:LoadShader(Shader, String, LogType)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.DepthOfFieldGaussianPostProcessPass:.ctor(Shader)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcess:.ctor(PostProcessData)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderer:.ctor(UniversalRendererData)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRendererData:Create()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreateRenderers()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreatePipeline()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineAsset:InternalCreatePipeline()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:TryPrepareRenderPipeline(RenderPipelineAsset)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal(RenderPipelineAsset, IntPtr, Object)
+
+12-27 22:56:16.108  7000  7030 I Unity   :
+
+12-27 22:56:16.108  7000  7030 I Unity   : Shader 'Hidden/Universal Render Pipeline/BokehDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldBokehPostProcessPass'). PostProcessing render passes will not execute.
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcessUtils:LoadShader(Shader, String, LogType)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.DepthOfFieldBokehPostProcessPass:.ctor(Shader)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcess:.ctor(PostProcessData)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderer:.ctor(UniversalRendererData)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRendererData:Create()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreateRenderers()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreatePipeline()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineAsset:InternalCreatePipeline()
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:TryPrepareRenderPipeline(RenderPipelineAsset)
+
+12-27 22:56:16.108  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal(RenderPipelineAsset, IntPtr, Object)
+
+12-27 22:56:16.108  7000  7030 I Unity   :
+
+12-27 22:56:16.109  7000  7030 I Unity   : Shader 'Hidden/Universal Render Pipeline/PaniniProjection' is not supported or has been stripped from the build (in 'PaniniProjectionPostProcessPass'). PostProcessing render passes will not execute.
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcessUtils:LoadShader(Shader, String, LogType)
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PaniniProjectionPostProcessPass:.ctor(Shader)
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.Universal.PostProcess:.ctor(PostProcessData)
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderer:.ctor(UniversalRendererData)
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRendererData:Create()
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreateRenderers()
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset:CreatePipeline()
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineAsset:InternalCreatePipeline()
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:TryPrepareRenderPipeline(RenderPipelineAsset)
+
+12-27 22:56:16.109  7000  7030 I Unity   : UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal(RenderPipelineAsset, IntPtr, Object)
+
+12-27 22:56:16.109  7000  7030 I Unity   :
+
+12-27 22:56:43.522  7000  7030 I Unity   : [Settings] picked guest (Position)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:43.522  7000  7030 I Unity   : Scripts.UI.Settings.SettingsEntryPoint:OnFirstPointerDown(PointerDownEvent)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.DynamicCallbackList:Invoke(EventBase, BaseVisualElementPanel, VisualElement, EventCallbackRegistry)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatchUtilities:HandleEventAcrossPropagationPathWithCompatibilityEvent(EventBase, EventBase, BaseVisualElementPanel, VisualElement, Boolean)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.FocusController:SyncIMGUIFocus(Int32, Focusable, Boolean)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatchUtilities:DispatchToElementUnderPointerOrPanelRoot(EventBase, BaseVisualElementPanel, Int32, Vector2)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatchUtilities:DispatchToCapturingElementOrElementUnderPointer(EventBase, BaseVisualElementPanel, Int32, Vector2)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.PointerDownEvent:Dispatch(BaseVisualElementPanel)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatcher:ProcessEvent(EventBase, BaseVisualElementPanel)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.BaseVisualElementPanel:SendEvent(EventBase, DispatchMode)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.DefaultEventSystem:SendPositionBasedEvent(Vector3, Vector3, Int32, Nullable`1, Func`3, TArg, Boolean)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.InputForUIProcessor:ProcessPointerEvent(PointerEvent)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.InputForUIProcessor:ProcessInputForUIEvents()
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.DefaultEventSystem:Update(UpdateMode)
+
+12-27 22:56:43.522  7000  7030 I Unity   : UnityEngine.UIElements.UIElementsRuntimeUtility:UpdatePanels()
+
+12-27 22:56:43.522  7000  7030 I Unity   :
+
+12-27 22:56:43.523  7000  7030 I Unity   : [Settings] first tap at (960, 1976) picked guest in EconomyUI-container (entry button hit: False)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.DynamicCallbackList:Invoke(EventBase, BaseVisualElementPanel, VisualElement, EventCallbackRegistry)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatchUtilities:HandleEventAcrossPropagationPathWithCompatibilityEvent(EventBase, EventBase, BaseVisualElementPanel, VisualElement, Boolean)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.FocusController:SyncIMGUIFocus(Int32, Focusable, Boolean)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatchUtilities:DispatchToElementUnderPointerOrPanelRoot(EventBase, BaseVisualElementPanel, Int32, Vector2)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatchUtilities:DispatchToCapturingElementOrElementUnderPointer(EventBase, BaseVisualElementPanel, Int32, Vector2)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.PointerDownEvent:Dispatch(BaseVisualElementPanel)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.EventDispatcher:ProcessEvent(EventBase, BaseVisualElementPanel)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.BaseVisualElementPanel:SendEvent(EventBase, DispatchMode)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.DefaultEventSystem:SendPositionBasedEvent(Vector3, Vector3, Int32, Nullable`1, Func`3, TArg, Boolean)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.InputForUIProcessor:ProcessPointerEvent(PointerEvent)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.InputForUIProcessor:ProcessInputForUIEvents()
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.DefaultEventSystem:Update(UpdateMode)
+
+12-27 22:56:43.523  7000  7030 I Unity   : UnityEngine.UIElements.UIElementsRuntimeUtility:UpdatePanels()
+
+12-27 22:56:43.523  7000  7030 I Unity   :
+
+12-27 22:56:44.453  7000  7030 I Unity   : [Nakama] Authenticated as <identity> (username=<identity>)
+
+12-27 22:56:44.453  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:44.453  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:44.453  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:44.453  7000  7030 I Unity   : Scripts.Nakama.<AuthenticateDeviceAsync>d__22:MoveNext()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.453  7000  7030 I Unity   : Nakama.<AuthenticateDeviceAsync>d__43:MoveNext()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.453  7000  7030 I Unity   : Nakama.<InvokeWithRetry>d__2`1:MoveNext()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.453  7000  7030 I Unity   : Nakama.<AuthenticateDeviceAsync>d__13:MoveNext()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.453  7000  7030 I Unity   : System.Threading.Tasks.TaskCompletionSource`1:TrySetResult(TResult)
+
+12-27 22:56:44.453  7000  7030 I Unity   : Scripts.Nakama.Tls.<>c__DisplayClass9_0:<SendAsync>b__1(As<identity>)
+
+12-27 22:56:44.453  7000  7030 I Unity   : UnityEngine.As<identity>)
+
+12-27 22:56:44.453  7000  7030 I Unity   :
+
+12-27 22:56:44.460  7000  7030 I Unity   : [DOTSNet] login: Guest chosen
+
+12-27 22:56:44.460  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:44.460  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:44.460  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:44.460  7000  7030 I Unity   : Scripts.DI.<WaitForLoginAsync>d__46:MoveNext()
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.460  7000  7030 I Unity   : Scripts.UI.Login.<WaitCoreAsync>d__8:MoveNext()
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.460  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:44.460  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:56:44.460  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:56:44.460  7000  7030 I Unity   :
+
+12-27 22:56:44.464  7000  7030 I Unity   : [DOTSNet] Authenticating device=<identity>
+
+12-27 22:56:44.464  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:44.464  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:44.464  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:44.464  7000  7030 I Unity   : Scripts.Session.<RunAsync>d__30:MoveNext()
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.464  7000  7030 I Unity   : Scripts.Session.MainSessionFlow:RunAsync(IEndpoint, String, String, Boolean, String, String, Action`1, Action`1, CancellationToken)
+
+12-27 22:56:44.464  7000  7030 I Unity   : Scripts.DI.<RunFlowAsync>d__51:MoveNext()
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.464  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:RunFlowAsync(CancellationToken)
+
+12-27 22:56:44.464  7000  7030 I Unity   : Scripts.DI.<RunAsync>d__45:MoveNext()
+
+12-27 22:56:44.464  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:56:44.464  7000  7030 I Unity   : Scripts.DI.<WaitForLoginAsync>d__46:MoveNext()
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.464  7000  7030 I Unity   : Scripts.UI.Login.<WaitCoreAsync>d__8:MoveNext()
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.464  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:44.464  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:56:44.464  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:56:44.464  7000  7030 I Unity   :
+
+12-27 22:56:44.465  7000  7030 I Unity   : [DOTSNet] Auth OK, user_id=<identity>
+
+12-27 22:56:44.465  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:44.465  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:44.465  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:44.465  7000  7030 I Unity   : Scripts.Session.<RunAsync>d__30:MoveNext()
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.465  7000  7030 I Unity   : Scripts.Session.MainSessionFlow:RunAsync(IEndpoint, String, String, Boolean, String, String, Action`1, Action`1, CancellationToken)
+
+12-27 22:56:44.465  7000  7030 I Unity   : Scripts.DI.<RunFlowAsync>d__51:MoveNext()
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.465  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:RunFlowAsync(CancellationToken)
+
+12-27 22:56:44.465  7000  7030 I Unity   : Scripts.DI.<RunAsync>d__45:MoveNext()
+
+12-27 22:56:44.465  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:56:44.465  7000  7030 I Unity   : Scripts.DI.<WaitForLoginAsync>d__46:MoveNext()
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.465  7000  7030 I Unity   : Scripts.UI.Login.<WaitCoreAsync>d__8:MoveNext()
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.465  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:44.465  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:56:44.465  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:56:44.465  7000  7030 I Unity   :
+
+12-27 22:56:44.468  7000  7030 I Unity   : [DOTSNet] <character selection redacted>
+
+12-27 22:56:44.468  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:44.468  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:44.468  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.DI.<PickCharacterAsync>d__48:MoveNext()
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:PickCharacterAsync(IEndpoint, String, CancellationToken)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.DI.ScreenAuthenticatedEndpoint:SelectCharacterAsync(String, CancellationToken)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.Session.<RunAsync>d__30:MoveNext()
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.Session.MainSessionFlow:RunAsync(IEndpoint, String, String, Boolean, String, String, Action`1, Action`1, CancellationToken)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.DI.<RunFlowAsync>d__51:MoveNext()
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:RunFlowAsync(CancellationToken)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.DI.<RunAsync>d__45:MoveNext()
+
+12-27 22:56:44.468  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.DI.<WaitForLoginAsync>d__46:MoveNext()
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:44.468  7000  7030 I Unity   : Scripts.UI.Login.<WaitCoreAsync>d__8:MoveNext()
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:44.468  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:44.468  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:56:44.468  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:56:44.468  7000  7030 I Unity   :
+
+12-27 22:56:59.320  7000  7030 I Unity   : [DOTSNet] <character selection redacted>
+
+12-27 22:56:59.320  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:59.320  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:59.320  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:59.320  7000  7030 I Unity   : Scripts.DI.<PickCharacterAsync>d__48:MoveNext()
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:59.320  7000  7030 I Unity   : Scripts.UI.Characters.<WaitCoreAsync>d__8:MoveNext()
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.320  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.320  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:56:59.320  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:56:59.320  7000  7030 I Unity   :
+
+12-27 22:56:59.322  7000  7030 I Unity   : [DOTSNet] <character selection redacted>
+
+12-27 22:56:59.322  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:59.322  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:59.322  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:59.322  7000  7030 I Unity   : Scripts.Session.<RunAsync>d__30:MoveNext()
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:59.322  7000  7030 I Unity   : Scripts.DI.<PickCharacterAsync>d__48:MoveNext()
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:59.322  7000  7030 I Unity   : Scripts.UI.Characters.<WaitCoreAsync>d__8:MoveNext()
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.322  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.322  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:56:59.322  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:56:59.322  7000  7030 I Unity   :
+
+12-27 22:56:59.325  7000  7030 I Unity   : [DOTSNet] State -> Authenticating
+
+12-27 22:56:59.325  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:56:59.325  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:56:59.325  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:OnStateChanged(NetworkClientState)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Cuvara.Netcode.Diagnostics.SubscriberInvoker:InvokeSafely(Action`1, T, String, INetLog)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:InvokeSafely(Action`1, T, String)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:set_State(NetworkClientState)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunConnectAsync>d__96:MoveNext()
+
+12-27 22:56:59.325  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:RunConnectAsync(Int32, String, String, String, String, CancellationToken, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:ConnectAsync(String, CancellationToken)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Scripts.DI.<ConnectAsync>d__12:MoveNext()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Scripts.DI.Endpoint:ConnectAsync(String, CancellationToken)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Scripts.Session.<RunAsync>d__30:MoveNext()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Scripts.DI.<PickCharacterAsync>d__48:MoveNext()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:56:59.325  7000  7030 I Unity   : Scripts.UI.Characters.<WaitCoreAsync>d__8:MoveNext()
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:56:59.325  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:56:59.325  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:56:59.325  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:56:59.325  7000  7030 I Unity   :
+
+12-27 22:57:01.203  7000  7030 I Unity   : [Net] authenticated with the gateway as <identity>
+
+12-27 22:57:01.203  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:01.203  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:01.203  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cuvara.Netcode.Client.<AuthenticateAsync>d__22:MoveNext()
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cuvara.Netcode.Client.<ExpectAsync>d__32:MoveNext()
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cuvara.Netcode.Client.<ReceiveAsync>d__33:MoveNext()
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__21:MoveNext()
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadSomeAsync>d__28:MoveNext()
+
+12-27 22:57:01.203  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSource`1:TrySignalCompletion(UniTaskStatus)
+
+12-27 22:57:01.203  7000  7030 I Unity   : System.Threading.Tasks.Task:Execute()
+
+12-27 22:57:01.203  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.203  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.203  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteWithThreadLocal(Task&)
+
+12-27 22:57:01.203  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteEntry(Boolean)
+
+12-27 22:57:01.203  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:57:01.203  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:57:01.203  7000  7030 I Unity   :
+
+12-27 22:57:01.205  7000  7030 I Unity   : [DOTSNet] State -> As<identity>
+
+12-27 22:57:01.205  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:01.205  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:01.205  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:OnStateChanged(NetworkClientState)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Diagnostics.SubscriberInvoker:InvokeSafely(Action`1, T, String, INetLog)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:InvokeSafely(Action`1, T, String)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:set_State(NetworkClientState)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunConnectAsync>d__96:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Client.<AuthenticateGatewayWithRetryAsync>d__97:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Client.<AuthenticateAsync>d__22:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Client.<ExpectAsync>d__32:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Client.<ReceiveAsync>d__33:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__21:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadSomeAsync>d__28:MoveNext()
+
+12-27 22:57:01.205  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSource`1:TrySignalCompletion(UniTaskStatus)
+
+12-27 22:57:01.205  7000  7030 I Unity   : System.Threading.Tasks.Task:Execute()
+
+12-27 22:57:01.205  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.205  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.205  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteWithThreadLocal(Task&)
+
+12-27 22:57:01.205  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteEntry(Boolean)
+
+12-27 22:57:01.205  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:57:01.205  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:57:01.205  7000  7030 I Unity   :
+
+12-27 22:57:01.388  7000  7030 I Unity   : [Net] map 'map_01' as<identity> to <address>:9000 over KCP/UDP
+
+12-27 22:57:01.388  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:01.388  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:01.388  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cuvara.Netcode.Client.<EnterWorldCoreAsync>d__26:MoveNext()
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cuvara.Netcode.Client.<ReceiveAsync>d__33:MoveNext()
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__21:MoveNext()
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadSomeAsync>d__28:MoveNext()
+
+12-27 22:57:01.388  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSource`1:TrySignalCompletion(UniTaskStatus)
+
+12-27 22:57:01.388  7000  7030 I Unity   : System.Threading.Tasks.Task:Execute()
+
+12-27 22:57:01.388  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.388  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.388  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteWithThreadLocal(Task&)
+
+12-27 22:57:01.388  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteEntry(Boolean)
+
+12-27 22:57:01.388  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:57:01.388  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:57:01.388  7000  7030 I Unity   :
+
+12-27 22:57:01.399  7000  7030 I Unity   : [DOTSNet] State -> Joining
+
+12-27 22:57:01.399  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:01.399  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:01.399  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:OnStateChanged(NetworkClientState)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Diagnostics.SubscriberInvoker:InvokeSafely(Action`1, T, String, INetLog)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:InvokeSafely(Action`1, T, String)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:set_State(NetworkClientState)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunConnectAsync>d__96:MoveNext()
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Client.<EnterWorldCoreAsync>d__26:MoveNext()
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Client.<ReceiveAsync>d__33:MoveNext()
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__21:MoveNext()
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadSomeAsync>d__28:MoveNext()
+
+12-27 22:57:01.399  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSource`1:TrySignalCompletion(UniTaskStatus)
+
+12-27 22:57:01.399  7000  7030 I Unity   : System.Threading.Tasks.Task:Execute()
+
+12-27 22:57:01.399  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.399  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:01.399  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteWithThreadLocal(Task&)
+
+12-27 22:57:01.399  7000  7030 I Unity   : System.Threading.Tasks.Task:ExecuteEntry(Boolean)
+
+12-27 22:57:01.399  7000  7030 I Unity   : UnityEngine.WorkRequest:Invoke()
+
+12-27 22:57:01.399  7000  7030 I Unity   : UnityEngine.UnitySynchronizationContext:Exec()
+
+12-27 22:57:01.399  7000  7030 I Unity   :
+
+12-27 22:57:01.928  7000  7030 I Unity   : [Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+
+12-27 22:57:01.928  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:01.928  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:01.928  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunSealedHandshakeAsync>d__94:MoveNext()
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunAsync>d__3:MoveNext()
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__47:MoveNext()
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.DelayRealtimePromise:MoveNext()
+
+12-27 22:57:01.928  7000  7030 I Unity   : Cysharp.Threading.Tasks.Internal.PlayerLoopRunner:RunCore()
+
+12-27 22:57:01.928  7000  7030 I Unity   :
+
+12-27 22:57:02.004  7000  7030 I Unity   : [Net] joined <address>:9000 as <identity>
+
+12-27 22:57:02.004  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:02.004  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:02.004  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cuvara.Netcode.Client.<JoinAsync>d__93:MoveNext()
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunSealedHandshakeAsync>d__94:MoveNext()
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunAsync>d__3:MoveNext()
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__47:MoveNext()
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.DelayRealtimePromise:MoveNext()
+
+12-27 22:57:02.004  7000  7030 I Unity   : Cysharp.Threading.Tasks.Internal.PlayerLoopRunner:RunCore()
+
+12-27 22:57:02.004  7000  7030 I Unity   :
+
+12-27 22:57:02.005  7000  7030 I Unity   : [DOTSNet] State -> InWorld
+
+12-27 22:57:02.005  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:02.005  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:02.005  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Scripts.DI.MainSessionDriver:OnStateChanged(NetworkClientState)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Diagnostics.SubscriberInvoker:InvokeSafely(Action`1, T, String, INetLog)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:InvokeSafely(Action`1, T, String)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Client.NetworkClient:set_State(NetworkClientState)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunConnectAsync>d__96:MoveNext()
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Client.<JoinAsync>d__93:MoveNext()
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunSealedHandshakeAsync>d__94:MoveNext()
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunAsync>d__3:MoveNext()
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__47:MoveNext()
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.DelayRealtimePromise:MoveNext()
+
+12-27 22:57:02.005  7000  7030 I Unity   : Cysharp.Threading.Tasks.Internal.PlayerLoopRunner:RunCore()
+
+12-27 22:57:02.005  7000  7030 I Unity   :
+
+12-27 22:57:02.007  7000  7030 I Unity   : [DOTSNet] IN WORLD as <identity>
+
+12-27 22:57:02.007  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:02.007  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:02.007  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Scripts.Session.<RunAsync>d__30:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.Tasks.AwaitTaskContinuation:RunCallback(ContextCallback, Object, Task&)
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.Tasks.SynchronizationContextAwaitTaskContinuation:Run(Task, Boolean)
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.Tasks.Task:FinishContinuations()
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.Tasks.Task`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Runtime.CompilerServices.As<identity>)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Scripts.DI.<ConnectAsync>d__12:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.ExecutionContext:RunInternal(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Threading.ExecutionContext:Run(ExecutionContext, ContextCallback, Object, Boolean)
+
+12-27 22:57:02.007  7000  7030 I Unity   : System.Runtime.CompilerServices.MoveNextRunner:Run()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunConnectAsync>d__96:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cuvara.Netcode.Client.<JoinAsync>d__93:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunSealedHandshakeAsync>d__94:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cuvara.Netcode.Client.<RunAsync>d__3:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.CompilerServices.As<identity>)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cuvara.Netcode.Connection.<ReceiveFrameAsync>d__51:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cuvara.Netcode.Transport.<ReadFrameAsync>d__47:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.UniTaskCompletionSourceCore`1:TrySetResult(TResult)
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.DelayRealtimePromise:MoveNext()
+
+12-27 22:57:02.007  7000  7030 I Unity   : Cysharp.Threading.Tasks.Internal.PlayerLoopRunner:RunCore()
+
+12-27 22:57:02.007  7000  7030 I Unity   :
+
+12-27 22:57:02.046  7000  7030 I Unity   : [DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+
+12-27 22:57:02.046  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:02.046  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:02.046  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:02.046  7000  7030 I Unity   : Scripts.DI.Dots.EcsSessionInstallation:ApplyServerProtocol()
+
+12-27 22:57:02.046  7000  7030 I Unity   : Scripts.DI.Dots.EcsSessionInstallation:OnSessionBegan(GameSessionClient)
+
+12-27 22:57:02.046  7000  7030 I Unity   : Scripts.DI.Dots.SessionResetGate`1:Tick(Boolean, TSession, Action`1, Action)
+
+12-27 22:57:02.046  7000  7030 I Unity   : Scripts.DI.Dots.EcsSessionInstallation:Tick(Action)
+
+12-27 22:57:02.046  7000  7030 I Unity   :
+
+12-27 22:57:02.047  7000  7030 I Unity   : [DotsWorldBridge] Session began: view generation 2, binder and predictor reset.
+
+12-27 22:57:02.047  7000  7030 I Unity   : UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+12-27 22:57:02.047  7000  7030 I Unity   : UnityEngine.DebugLogHandler:LogFormat(LogType, Object, String, Object[])
+
+12-27 22:57:02.047  7000  7030 I Unity   : UnityEngine.Logger:Log(LogType, Object)
+
+12-27 22:57:02.047  7000  7030 I Unity   : Scripts.DI.Dots.EcsSessionInstallation:OnSessionBegan(GameSessionClient)
+
+12-27 22:57:02.047  7000  7030 I Unity   : Scripts.DI.Dots.SessionResetGate`1:Tick(Boolean, TSession, Action`1, Action)
+
+12-27 22:57:02.047  7000  7030 I Unity   : Scripts.DI.Dots.EcsSessionInstallation:Tick(Action)
+
+12-27 22:57:02.047  7000  7030 I Unity   :

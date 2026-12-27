@@ -1,0 +1,113 @@
+Assets/Scripts/FrameRateCap.cs
+6: /// Configures the render frame rate, with an Android pacing/thermal default and a
+36: /// With no argument the cap is <see cref="DefaultTargetFpsFor"/> for the current platform.
+37: /// Android uses 30 fps with Optimized Frame Pacing (Swappy) in Player Settings. The s38
+42: /// (<c>vSyncCount: 0</c>); <see cref="Application.targetFrameRate"/> is ignored while
+49: /// <summary>Uncapped default for platforms other than Android and the one-argument parser.</summary>
+69: public const int DefaultTargetFps = 0;
+71: /// <summary>Android pacing/thermal target, paired with Optimized Frame Pacing (Swappy).</summary>
+77: public const int AndroidTargetFps = 30;
+81: /// <summary>Returns Android's pacing target, or the unchanged uncapped default elsewhere.</summary>
+82: public static int DefaultTargetFpsFor(RuntimePlatform platform)
+84: return platform == RuntimePlatform.Android ? AndroidTargetFps : DefaultTargetFps;
+90: int platformDefault = DefaultTargetFpsFor(Application.platform);
+95: Application.targetFrameRate = target > 0 ? target : -1;
+97: Debug.Log($"[FrameRateCap] targetFrameRate = {Application.targetFrameRate} " +
+99: $"vSyncCount = {QualitySettings.vSyncCount}; a non-zero vSyncCount " +
+105: /// <see cref="DefaultTargetFps"/> regardless of platform.
+109: return ResolveFromCommandLine(args, DefaultTargetFps);
+Assets/Scripts/UI/Settings/SettingsRuntime.cs
+14: void ApplyQualityLevel(int qualityLevel);
+26: public int CurrentQualityLevel => QualitySettings.GetQualityLevel();
+30: public void ApplyQualityLevel(int qualityLevel) => QualitySettings.SetQualityLevel(qualityLevel, true);
+51: runtime.ApplyQualityLevel(settings.GraphicsQuality);
+ProjectSettings/QualitySettings.asset
+10: name: Mobile
+32: vSyncCount: 0
+64: name: PC
+86: vSyncCount: 0
+116: - Android
+119: name: Low
+141: vSyncCount: 0
+174: m_PerPlatformDefaultQuality:
+175: Android: 2
+ProjectSettings/ProjectSettings.asset
+8: AndroidProfiler: 0
+9: AndroidFilterTouchesWhenObscured: 0
+10: AndroidEnableSustainedPerformanceMode: 0
+15: companyName: Cuvara
+16: productName: IndieRPGMMOAdventure
+60: androidShowActivityIndicatorOnLoading: -1
+70: androidStartInFullscreen: 1
+71: androidRenderOutsideSafeArea: 1
+72: androidUseSwappy: 1
+73: androidDisplayOptions: 1
+74: androidBlitType: 0
+75: androidResizeableActivity: 1
+76: androidDefaultWindowWidth: 1920
+77: androidDefaultWindowHeight: 1080
+78: androidMinimumWindowWidth: 400
+79: androidMinimumWindowHeight: 300
+80: androidFullscreenMode: 1
+81: androidAutoRotationBehavior: 1
+82: androidPredictiveBackSupport: 1
+83: androidApplicationEntry: 2
+167: androidSupportedAspectRatio: 1
+168: androidMaxAspectRatio: 2.4
+169: androidMinAspectRatio: 1
+171: Android: com.cuvara.indierpgmmo
+180: AndroidBundleVersionCode: 1
+181: AndroidMinSdkVersion: 25
+182: AndroidTargetSdkVersion: 0
+183: AndroidPreferredInstallLocation: 1
+184: AndroidPreferredDataLocation: 1
+192: androidSplitApplicationBinary: 0
+272: AndroidTargetArchitectures: 3
+273: AndroidAllowedArchitectures: -1
+274: AndroidSplashScreenScale: 0
+275: androidSplashScreen: {fileID: 0}
+276: AndroidKeystoreName:
+277: AndroidKeyaliasName:
+278: AndroidEnableArmv9SecurityFeatures: 0
+279: AndroidEnableArm64MTE: 0
+280: AndroidBuildApkPerCpuArchitecture: 0
+281: AndroidTVCompatibility: 0
+282: AndroidIsGame: 1
+283: androidAppCategory: 3
+284: useAndroidAppCategory: 1
+285: androidAppCategoryOther:
+286: AndroidEnableTango: 0
+287: androidEnableBanner: 1
+288: androidUseLowAccuracyLocation: 0
+289: androidUseCustomKeystore: 0
+290: m_AndroidBanners:
+294: androidGamepadSupportLevel: 0
+295: AndroidMinifyRelease: 0
+296: AndroidMinifyDebug: 0
+297: AndroidValidateAppBundleSize: 1
+298: AndroidAppBundleSizeToValidate: 150
+299: AndroidReportGooglePlayAppDependencies: 1
+300: androidSymbolsSizeThreshold: 800
+400: - m_BuildTarget: Android
+540: - m_BuildTarget: AndroidPlayer
+554: Android: 1
+559: m_BuildTarget: Android
+565: - m_BuildTarget: Android
+569: m_BuildTarget: Android
+837: Android: ODIN_INSPECTOR;ODIN_INSPECTOR_3;ODIN_INSPECTOR_3_1;ODIN_INSPECTOR_3_2;ODIN_INSPECTOR_3_3;DOTWEEN;UNITY_MCP_READY
+860: Android: 1
+877: metroPackageName: IndieRPGMMOAdventure
+886: metroTileShortName:
+887: metroTileShowName: 0
+888: metroMediumTileShowName: 0
+889: metroLargeTileShowName: 0
+890: metroWideTileShowName: 0
+901: metroFTAName:
+903: metroProtocolName:
+930: XboxOneOverrideIdentityName:
+935: m_Name:
+944: m_VersionName:
+958: projectName: NDC-Unity-Template
+966: androidVulkanDenyFilterList: []
+967: androidVulkanAllowFilterList: []
+968: androidVulkanDeviceFilterListAsset: {fileID: 0}

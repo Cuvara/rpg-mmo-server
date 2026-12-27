@@ -1,0 +1,17 @@
+{
+  "utc": "2026-12-27T15:54:16.073+00:00",
+  "phone_stopped": true,
+  "originals": {
+    "accelerometer_rotation": "1",
+    "user_rotation": "0",
+    "stay_on_while_plugged_in": "7"
+  },
+  "restored": {
+    "accelerometer_rotation": "1",
+    "user_rotation": "0",
+    "stay_on_while_plugged_in": "7"
+  },
+  "exact_restoration": true,
+  "windows_stopped": true,
+  "end_utc": "2026-12-27T15:54:18.606+00:00"
+}

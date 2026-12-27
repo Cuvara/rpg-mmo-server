@@ -1,0 +1,8 @@
+{
+  "utc": "2026-12-27T15:55:49.705+00:00",
+  "values": {
+    "accelerometer_rotation": "1",
+    "user_rotation": "0",
+    "stay_on_while_plugged_in": "7"
+  }
+}

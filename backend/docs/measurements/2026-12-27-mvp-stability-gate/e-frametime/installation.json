@@ -1,0 +1,10 @@
+{
+  "utc": "2026-12-27T14:55:27.769+00:00",
+  "already_installed": true,
+  "apk_sha256": "5a9f56ffaf1fb95c6c3253523e84eb023140d673f13bde9054779f41a74a87d0",
+  "installed_apk_sha256": "5a9f56ffaf1fb95c6c3253523e84eb023140d673f13bde9054779f41a74a87d0",
+  "installed_by_this_leg": true,
+  "prior_package_uninstalled": true,
+  "fresh_install_no_saved_quality": true,
+  "authorization": "Task lead reordered e first and explicitly requested fresh install"
+}

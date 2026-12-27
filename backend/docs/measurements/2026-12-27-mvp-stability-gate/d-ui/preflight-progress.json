@@ -1,0 +1,30 @@
+{
+  "utc": "2026-12-27T14:52:45.970+00:00",
+  "run_id": "gate-d-20261227",
+  "client_sha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "builds": {
+    "android": {
+      "run_id": 52119321551,
+      "run": {
+        "attempt": 1,
+        "conclusion": "success",
+        "createdAt": "2026-12-27T13:59:50Z",
+        "headBranch": "develop",
+        "headSha": "17be89d9bfec4520188d168662e7832398ce69b9",
+        "name": "Build / Development",
+        "status": "completed",
+        "updatedAt": "2026-12-27T14:51:49Z"
+      },
+      "artifact_name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk",
+      "artifact_sha256": "168c07b3ec68be67226b65c2c358cb369f1104a9b0ad5b209df5b2c2613cac96",
+      "github_digest_verified": true,
+      "size_bytes": 108865034,
+      "server_key_supplied": true,
+      "tls_pin_supplied": true,
+      "profile": "cloud-test"
+    }
+  },
+  "cloud_requests": 0,
+  "phone_access": "none",
+  "windows_player_started": false
+}

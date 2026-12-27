@@ -1,0 +1,81 @@
+﻿Exact-SHA read-only GitHub source review: 17be89d9bfec4520188d168662e7832398ce69b9
+Assets/Scripts/UI/Settings/SettingsViewModel.cs
+        private readonly List<string> qualityChoices = new List<string>();
+            var names = runtime.QualityNames;
+            for (var i = 0; i < Math.Min(names.Count, 4); i++) this.qualityChoices.Add(names[i]);
+        public IReadOnlyList<string> QualityChoices => this.qualityChoices;
+        // The shipped UXML is English; locale-provider mappings and test fixtures are not translations.
+        public IReadOnlyList<string> LanguageChoices { get; } = Array.AsReadOnly(new[] { "English" });
+        public float MasterVolume
+            get => this.open ? this.settings.MasterVolume : 1f;
+                if (this.settings.MasterVolume.Equals(clamped)) return;
+                this.settings.SetMasterVolume(clamped);
+                this.runtime.ApplyMasterVolume(this.settings.MasterVolume);
+                this.NotifyAlso(nameof(this.MasterVolume));
+        public string GraphicsQuality
+            get => this.qualityChoices.Count == 0 ? string.Empty : this.qualityChoices[this.ClampQuality(this.settings.GraphicsQuality)];
+                var index = this.qualityChoices.IndexOf(value);
+                if (index < 0 || index == this.settings.GraphicsQuality) return;
+                this.settings.SetGraphicsQuality(index);
+                this.runtime.ApplyQualityLevel(this.settings.GraphicsQuality);
+                this.NotifyAlso(nameof(this.GraphicsQuality), nameof(this.GraphicsQualityIndex));
+        public int GraphicsQualityIndex
+            get => this.ClampQuality(this.settings.GraphicsQuality);
+                if (value >= 0 && value < this.qualityChoices.Count) this.GraphicsQuality = this.qualityChoices[value];
+            get => "English";
+                if (!this.CanEdit || value != "English" || this.settings.Language == "en") return;
+            set { if (value == 0) this.Language = "English"; }
+        [CreateProperty] public bool CanChooseQuality => this.CanEdit && this.qualityChoices.Count > 1;
+            this.NotifyAlso(nameof(this.MasterVolume), nameof(this.GraphicsQuality), nameof(this.GraphicsQualityIndex),
+        private int ClampQuality(int value) => Math.Max(0, Math.Min(value, Math.Max(0, this.qualityChoices.Count - 1)));
+            this.NotifyAlso(nameof(this.Busy), nameof(this.CanEdit), nameof(this.CanChooseQuality));
+Assets/Scripts/UI/Settings/SettingsRuntime.cs
+    /// <summary>Runtime seam so ViewModel tests do not change the Editor's quality or audio.</summary>
+        IReadOnlyList<string> QualityNames { get; }
+        float CurrentMasterVolume { get; }
+        int CurrentQualityLevel { get; }
+        void ApplyMasterVolume(float masterVolume);
+        void ApplyQualityLevel(int qualityLevel);
+        private const string MasterVolumeKey = "settings.master_volume";
+        private const string GraphicsQualityKey = "settings.graphics_quality";
+        public IReadOnlyList<string> QualityNames => QualitySettings.names;
+        public float CurrentMasterVolume => AudioListener.volume;
+        public int CurrentQualityLevel => QualitySettings.GetQualityLevel();
+        public void ApplyMasterVolume(float masterVolume) => AudioListener.volume = masterVolume;
+        public void ApplyQualityLevel(int qualityLevel) => QualitySettings.SetQualityLevel(qualityLevel, true);
+            // SettingsModel's defaults are not the active platform's audio or quality defaults.
+            var volume = PlayerPrefs.HasKey(MasterVolumeKey) ? settings.MasterVolume : runtime.CurrentMasterVolume;
+            settings.SetMasterVolume(float.IsNaN(volume) || float.IsInfinity(volume) ? 1f : volume);
+            var quality = PlayerPrefs.HasKey(GraphicsQualityKey) ? settings.GraphicsQuality : runtime.CurrentQualityLevel;
+            var maxQuality = Mathf.Max(0, Mathf.Min(runtime.QualityNames.Count, 4) - 1);
+            settings.SetGraphicsQuality(Mathf.Clamp(quality, 0, maxQuality));
+            if (!PlayerPrefs.HasKey(MasterVolumeKey) && !PlayerPrefs.HasKey(GraphicsQualityKey)) return;
+            runtime.ApplyMasterVolume(settings.MasterVolume);
+            runtime.ApplyQualityLevel(settings.GraphicsQuality);
+Assets/Scripts/UI/Settings/SettingsView.cs
+            var volume = this.Root.Require<Slider>("master-volume");
+            var quality = this.Root.Require<RadioButtonGroup>("graphics-quality");
+            quality.choices = new List<string>(viewModel.QualityChoices);
+            language.choices = new List<string>(viewModel.LanguageChoices);
+            bindings.Value(volume, nameof(SettingsViewModel.MasterVolume));
+            bindings.Value(quality, nameof(SettingsViewModel.GraphicsQualityIndex));
+            bindings.Enabled(volume, nameof(SettingsViewModel.CanEdit));
+            bindings.Enabled(quality, nameof(SettingsViewModel.CanChooseQuality));
+Assets/UI/Settings/Resources/Settings/Settings.uxml
+                <ui:Label text="Master volume" class="settings-label" />
+                <ui:Slider name="master-volume" low-value="0" high-value="1" value="1" class="settings-input" tooltip="Master volume from muted to full volume" />
+                <ui:Label text="Graphics quality" class="settings-label" />
+                <ui:RadioButtonGroup name="graphics-quality" class="settings-input" />
+                <ui:Label text="English is the available client language." class="settings-caption" />
+ProjectSettings/QualitySettings.asset
+QualitySettings:
+  m_CurrentQuality: 1
+  m_QualitySettings:
+    name: Mobile
+    terrainQualityOverrides: 0
+    terrainQualityOverrides: 0
+    - Android
+    name: Low
+    terrainQualityOverrides: 0
+  m_PerPlatformDefaultQuality:
+    Android: 2

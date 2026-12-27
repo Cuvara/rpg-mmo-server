@@ -1,0 +1,39 @@
+{
+  "utc": "2026-12-27T12:20:13.123+00:00",
+  "recent_cd": [
+    {
+      "conclusion": "success",
+      "databaseId": 52065007091,
+      "headSha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 51964962519,
+      "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 51953023671,
+      "headSha": "0ed2d128f74e67137865c02e0edbcefeb3ec4191",
+      "status": "completed"
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 51945282382,
+      "headSha": "0954685b14bcd99c0265abd9f551103284e68a6b",
+      "status": "completed"
+    },
+    {
+      "conclusion": "failure",
+      "databaseId": 51934422101,
+      "headSha": "8971dbc930a612605b8a729f679035749531e032",
+      "status": "completed"
+    }
+  ],
+  "free_ram_kib": 20012796,
+  "local_player_docker_ssh_count": 0,
+  "phone_commands": 0,
+  "status_reads": 0
+}

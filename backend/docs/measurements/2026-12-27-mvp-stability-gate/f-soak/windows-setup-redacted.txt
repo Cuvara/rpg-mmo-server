@@ -1,0 +1,58 @@
+Mono path[0] = '<local-path>'
+Mono config path = '<local-path>'
+CodeReloadManager initialized
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.7f1 (b22767f04f04)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path <local-path>
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 5060 (ID=0x2d05)
+    Vendor:   NVIDIA
+    VRAM:     7895 MB
+    Driver:   32.0.16.2124
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.013 seconds
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+<RI> Initializing input.
+
+Using Windows.Gaming.Input
+UnloadTime: 1.098200 ms
+[FrameRateCap] targetFrameRate = -1 (platform default = 0 for WindowsPlayer; vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+[Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, statusUrl, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+[transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+[transport-security] gateway → <address>: TLS, pinned to the baked certificate
+[transport-security] game server (address as<identity> at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+[transport-security] game server (address as<identity> at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+[Economy] Using game server catalog source because a content origin is configured.
+[DOTSNet] backend gateway=<address>:8000 nakama=<redacted> map=map_01 device=<identity>
+[DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+[DOTSNet] login: automatic (auto-login flag)
+[DOTSNet] Authenticating device=<identity>
+Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/BokehDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldBokehPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/PaniniProjection' is not supported or has been stripped from the build (in 'PaniniProjectionPostProcessPass'). PostProcessing render passes will not execute.
+[Nakama] Authenticated as <identity> (username=<identity>)
+[DOTSNet] Auth OK, user_id=<identity>
+[DOTSNet] <character selection redacted>
+[DOTSNet] <character selection redacted>
+[DOTSNet] State -> Authenticating
+[Net] authenticated with the gateway as <identity>
+[DOTSNet] State -> As<identity>
+[Net] map 'map_01' as<identity> to <address>:9000 over KCP/UDP
+[DOTSNet] State -> Joining
+[Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+[Net] joined <address>:9000 as <identity>
+[DOTSNet] State -> InWorld
+[DOTSNet] IN WORLD as <identity>
+[DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+[DotsWorldBridge] Session began: view generation 2, binder and predictor reset.

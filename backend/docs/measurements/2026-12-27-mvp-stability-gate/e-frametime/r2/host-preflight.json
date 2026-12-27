@@ -1,0 +1,48 @@
+{
+  "utc": "2026-12-27T16:49:01.363+00:00",
+  "ram_kib": {
+    "FreePhysicalMemory": 16593448,
+    "TotalVisibleMemorySize": 33328124
+  },
+  "free_ram_ge_4_gib": true,
+  "recent_cd": [
+    {
+      "conclusion": "success",
+      "databaseId": 52065007091,
+      "headSha": "5ee299be4c2496bc8257703fd06ccfe737394555",
+      "status": "completed",
+      "updatedAt": "2026-12-27T06:04:33Z"
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 51964962519,
+      "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+      "status": "completed",
+      "updatedAt": "2026-12-26T15:15:54Z"
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 51953023671,
+      "headSha": "0ed2d128f74e67137865c02e0edbcefeb3ec4191",
+      "status": "completed",
+      "updatedAt": "2026-12-26T13:56:07Z"
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 51945282382,
+      "headSha": "0954685b14bcd99c0265abd9f551103284e68a6b",
+      "status": "completed",
+      "updatedAt": "2026-12-26T12:34:24Z"
+    },
+    {
+      "conclusion": "failure",
+      "databaseId": 51934422101,
+      "headSha": "8971dbc930a612605b8a729f679035749531e032",
+      "status": "completed",
+      "updatedAt": "2026-12-26T10:45:42Z"
+    }
+  ],
+  "phone_commands": 0,
+  "cloud_stack_requests": 0,
+  "windows_player_started": false
+}

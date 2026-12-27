@@ -1,0 +1,57 @@
+{
+  "platform": "android",
+  "run_id": 52119321551,
+  "observed_utc": "2026-12-27T14:58:56.343+00:00",
+  "status": "completed",
+  "conclusion": "success",
+  "headSha": "17be89d9bfec4520188d168662e7832398ce69b9",
+  "headBranch": "develop",
+  "attempt": 1,
+  "createdAt": "2026-12-27T13:59:50Z",
+  "updatedAt": "2026-12-27T14:51:49Z",
+  "failed_jobs": [],
+  "artifacts": [
+    {
+      "id": 17982696436,
+      "name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk",
+      "size_in_bytes": 108865034,
+      "digest": "sha256:168c07b3ec68be67226b65c2c358cb369f1104a9b0ad5b209df5b2c2613cac96"
+    },
+    {
+      "id": 17982646837,
+      "name": "pipeline-result-build-Android",
+      "size_in_bytes": 441,
+      "digest": "sha256:68a66921aa0af3bc7c673ebd1b48e760e7a1b97c998740b53af607573c4ce506"
+    },
+    {
+      "id": 17982536358,
+      "name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk-log-summary",
+      "size_in_bytes": 224,
+      "digest": "sha256:5b63bef823fe01d1c8f5a41adb122ccf4d368b2b3b5a9b56459255fc8df6bff4"
+    },
+    {
+      "id": 17982262167,
+      "name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk-validation-report",
+      "size_in_bytes": 553,
+      "digest": "sha256:baf954d49b01b6483d12fb5d18208acbd3f1f2480de57b32bad4289d26debb68"
+    },
+    {
+      "id": 17981853398,
+      "name": "pipeline-result-validate-Android",
+      "size_in_bytes": 213,
+      "digest": "sha256:fbbcb8e8e6d3dce263e220e5545155d80f07f4a58736475b53dfdd3132971514"
+    },
+    {
+      "id": 17981529492,
+      "name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk-logs",
+      "size_in_bytes": 32507,
+      "digest": "sha256:53053049f3559d13189f6602f49a9770edf1192bccfd7a62a1904b14f7d6f425"
+    },
+    {
+      "id": 17981429856,
+      "name": "IndieRPGMMOAdventure_0.5.0_22_development_android_apk-manifest",
+      "size_in_bytes": 1004,
+      "digest": "sha256:c4a7d5f7e311678c85ec566d0690fbb44324a49fff36315e502ff7882a77859a"
+    }
+  ]
+}
