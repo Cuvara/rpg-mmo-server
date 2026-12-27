@@ -1,0 +1,70 @@
+{"utc": "2026-12-27T05:10:32.420+00:00", "command": "input keyevent KEYCODE_WAKEUP", "result": ""}
+{"utc": "2026-12-27T05:10:34.360+00:00", "command": "svc power stayon usb", "result": ""}
+{"utc": "2026-12-27T05:10:34.711+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:10:44.571+00:00", "command": "uninstall tested package after signature mismatch", "result": "Success\r\n"}
+{"utc": "2026-12-27T05:10:53.387+00:00", "command": "adb install -r <verified APK>", "result": "Performing Streamed Install\r\nSuccess\r\n"}
+{"utc": "2026-12-27T05:10:53.845+00:00", "command": "launch with Unity auto-login override", "result": "Starting: Intent { cmp=com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity (has extras) }\r\n"}
+{"utc": "2026-12-27T05:10:54.366+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:11:11.137+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:11:12.416+00:00", "command": "snapshot login", "result": "12-27 12:11:11\r\n"}
+{"utc": "2026-12-27T05:11:20.686+00:00", "command": "input tap 360 742", "result": ""}
+{"utc": "2026-12-27T05:11:27.205+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:11:28.501+00:00", "command": "snapshot picker", "result": "12-27 12:11:27\r\n"}
+{"utc": "2026-12-27T05:11:34.929+00:00", "command": "input tap 390 782", "result": ""}
+{"utc": "2026-12-27T05:11:36.954+00:00", "command": "input text <character-name>", "result": ""}
+{"utc": "2026-12-27T05:11:38.684+00:00", "command": "input keyevent 66", "result": ""}
+{"utc": "2026-12-27T05:11:40.297+00:00", "command": "input tap 360 803", "result": ""}
+{"utc": "2026-12-27T05:11:47.089+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:11:48.367+00:00", "command": "snapshot picker-created", "result": "12-27 12:11:47\r\n"}
+{"utc": "2026-12-27T05:11:53.806+00:00", "command": "input tap 360 825", "result": ""}
+{"utc": "2026-12-27T05:11:55.728+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:11:57.049+00:00", "command": "snapshot world-loading", "result": "12-27 12:11:56\r\n"}
+{"utc": "2026-12-27T05:12:03.620+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:12:05.136+00:00", "command": "snapshot settings-unobstructed", "result": "12-27 12:12:04\r\n"}
+{"utc": "2026-12-27T05:12:14.073+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-27T05:12:15.997+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:12:17.504+00:00", "command": "snapshot settings-first", "result": "12-27 12:12:16\r\n"}
+{"utc": "2026-12-27T05:12:27.315+00:00", "command": "input swipe 615 547 300 547 600", "result": ""}
+{"utc": "2026-12-27T05:12:29.170+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:12:30.640+00:00", "command": "snapshot volume-changed", "result": "12-27 12:12:30\r\n"}
+{"utc": "2026-12-27T05:12:37.683+00:00", "command": "input tap 360 1135", "result": ""}
+{"utc": "2026-12-27T05:12:39.610+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:12:41.180+00:00", "command": "snapshot volume-closed", "result": "12-27 12:12:40\r\n"}
+{"utc": "2026-12-27T05:12:42.818+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-27T05:12:44.708+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:12:46.062+00:00", "command": "snapshot volume-reopened", "result": "12-27 12:12:45\r\n"}
+{"utc": "2026-12-27T05:12:54.645+00:00", "command": "input tap 102 705", "result": ""}
+{"utc": "2026-12-27T05:12:56.557+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:12:58.006+00:00", "command": "snapshot quality-tapped", "result": "12-27 12:12:57\r\n"}
+{"utc": "2026-12-27T05:12:59.595+00:00", "command": "input tap 360 1135", "result": ""}
+{"utc": "2026-12-27T05:13:01.253+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-27T05:13:03.224+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:13:04.634+00:00", "command": "snapshot quality-reopened", "result": "12-27 12:13:04\r\n"}
+{"utc": "2026-12-27T05:13:13.140+00:00", "command": "input tap 101 868", "result": ""}
+{"utc": "2026-12-27T05:13:15.091+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:13:16.446+00:00", "command": "snapshot language-tapped", "result": "12-27 12:13:15\r\n"}
+{"utc": "2026-12-27T05:13:19.297+00:00", "command": "input swipe 300 547 633 547 600", "result": ""}
+{"utc": "2026-12-27T05:13:21.226+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:13:22.555+00:00", "command": "snapshot values-restored", "result": "12-27 12:13:21\r\n"}
+{"utc": "2026-12-27T05:13:30.555+00:00", "command": "input tap 360 1135", "result": ""}
+{"utc": "2026-12-27T05:13:32.249+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-27T05:13:34.171+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:13:35.511+00:00", "command": "snapshot restored-reopened", "result": "12-27 12:13:34\r\n"}
+{"utc": "2026-12-27T05:13:37.772+00:00", "command": "input tap 360 1135", "result": ""}
+{"utc": "2026-12-27T05:13:41.014+00:00", "command": "input tap 690 1503", "result": ""}
+{"utc": "2026-12-27T05:13:42.878+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:13:44.487+00:00", "command": "snapshot secure-open", "result": "12-27 12:13:43\r\n"}
+{"utc": "2026-12-27T05:13:54.643+00:00", "command": "input tap 360 850", "result": ""}
+{"utc": "2026-12-27T05:13:56.563+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:13:58.469+00:00", "command": "snapshot secure-closed", "result": "12-27 12:13:57\r\n"}
+{"utc": "2026-12-27T05:14:00.149+00:00", "command": "input tap 80 1450", "result": ""}
+{"utc": "2026-12-27T05:14:01.833+00:00", "command": "input tap 360 1025", "result": ""}
+{"utc": "2026-12-27T05:14:03.681+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:14:05.016+00:00", "command": "snapshot logout-confirmation", "result": "12-27 12:14:04\r\n"}
+{"utc": "2026-12-27T05:14:11.535+00:00", "command": "input tap 360 1162", "result": ""}
+{"utc": "2026-12-27T05:14:13.430+00:00", "command": "verify portrait orientation lock", "result": "{\"accelerometer_rotation\": \"0\", \"user_rotation\": \"0\"}"}
+{"utc": "2026-12-27T05:14:14.717+00:00", "command": "snapshot logout-login", "result": "12-27 12:14:14\r\n"}
+{"utc": "2026-12-27T05:14:24.892+00:00", "command": "am force-stop com.cuvara.indierpgmmo", "result": ""}
+{"utc": "2026-12-27T05:14:24.996+00:00", "command": "restore stay awake 7", "result": ""}
+{"utc": "2026-12-27T05:14:25.108+00:00", "command": "restore rotation accelerometer_rotation 1", "result": ""}
+{"utc": "2026-12-27T05:14:25.189+00:00", "command": "restore rotation user_rotation 0", "result": ""}
