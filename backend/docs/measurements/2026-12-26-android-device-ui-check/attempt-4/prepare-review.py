@@ -36,7 +36,7 @@ paths = [
 parts = ["Read-only git show at client " + CLIENT + "; no checkout or source edits."]
 for path in paths:
     source = run(["git", "-C", "C:/Workspaces/UnityIndie/IndieRPGMMOAdventure", "show", CLIENT + ":" + path])
-    parts.append(path + "\n" + "\n".join(f"{n}: {line}" for n, line in enumerate(source.splitlines(), 1)))
+    parts.append(path + "\n" + "\n".join(f"{n}: {line}".rstrip() for n, line in enumerate(source.splitlines(), 1)))
 lock = json.loads(content("IndieRPGMMOAdventure", "Packages/packages-lock.json", CLIENT))
 toolkit = lock["dependencies"]["com.cuvara.uitoolkit"]["hash"]
 model = content("UIToolkit", "Runtime/Flow/SettingsModel.cs", toolkit)

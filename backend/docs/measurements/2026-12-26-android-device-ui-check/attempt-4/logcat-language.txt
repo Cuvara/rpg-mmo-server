@@ -1,3 +1,2 @@
 Device clock UTC+7; 12-27 12:13:12 <= timestamp < 12-27 12:13:18.
 Unity diagnostic headlines only; stack frames omitted.
-

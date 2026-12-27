@@ -1,5 +1,5 @@
 {
-  "utc": "2026-12-27T05:18:47.100+00:00",
+  "utc": "2026-12-27T05:26:49.892+00:00",
   "scanned_text_files": 28,
   "counts": {
     "raw_ipv4": 0,
@@ -10,8 +10,7 @@
   },
   "targeted_values": {
     "FRAMETIME_ADB_SERIAL": 0,
-    "USERNAME": 0,
-    "UI_CHECK_CHARACTER": 0
+    "USERNAME": 0
   },
   "finding_files": {
     "raw_ipv4": {},

@@ -23,7 +23,7 @@ for label, window in config["windows"].items():
         warning = severity == "W" and bool(message) and not re.match(r"[\w.`]+(?:[:<]|\()", message)
         if message.startswith("[") or headline or warning:
             selected.append(redact(line))
-    (OUT / ("logcat-" + label + ".txt")).write_text("Device clock UTC+7; " + window[0] + " <= timestamp < " + window[1] + ".\nUnity diagnostic headlines only; stack frames omitted.\n" + "\n".join(selected) + "\n", encoding="utf-8")
+    (OUT / ("logcat-" + label + ".txt")).write_text("Device clock UTC+7; " + window[0] + " <= timestamp < " + window[1] + ".\nUnity diagnostic headlines only; stack frames omitted.\n" + ("\n".join(selected) + "\n" if selected else ""), encoding="utf-8")
     counts[label] = dict(headlines=len(selected), error_lines_including_stack=errors, device_start=window[0], device_end_exclusive=window[1])
 for name, rectangles in config["screenshot_masks"].items():
     image = Image.open(raw / config.get("screenshot_sources", {}).get(name, name.removeprefix("screen-"))).convert("RGB")
