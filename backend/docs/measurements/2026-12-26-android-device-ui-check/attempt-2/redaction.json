@@ -10,7 +10,14 @@
       ]
     ],
     "screen-hud.png": [],
-    "screen-hud-system-bars.png": [],
+    "screen-hud-system-bars.png": [
+      [
+        104,
+        0,
+        210,
+        45
+      ]
+    ],
     "screen-hud-touch.png": [],
     "screen-friends.png": [],
     "screen-chat.png": [],
@@ -61,7 +68,7 @@
     "matchmaking": "settings-final",
     "settings": "settings-final"
   },
-  "inspection": "All 11 selected screenshots inspected; picker character name black-box masked. Empty Friends and Zone chat contain no row identities. Settings entry screenshots show the world because panel never opened. Early launcher screenshots containing other apps are excluded.",
+  "inspection": "All 11 selected screenshots re-inspected; picker character name and the system-bar notification-icon area are black-box masked. Clock and status-bar geometry remain visible. Other retained screenshots do not show a revealed status bar. Empty Friends and Zone chat contain no row identities. Settings entry screenshots show the world because panel never opened. Early launcher screenshots containing other apps are excluded.",
   "utc": "2026-12-26T23:52:13.946+00:00",
   "screenshot_count": 11,
   "logs": {

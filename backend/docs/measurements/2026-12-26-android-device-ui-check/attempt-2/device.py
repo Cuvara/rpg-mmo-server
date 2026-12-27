@@ -74,6 +74,8 @@ def main():
             record("uninstall tested package after signature mismatch", adb("uninstall", PKG))
             result = adb("install", "-r", str(apk))
         record("adb install -r <verified APK>", result)
+        # As-run launch line recorded in operations.jsonl row 5 used UnityPlayerActivity.
+        # The launch line was corrected after the run to use the declared GameActivity.
         record("launch with Unity auto-login override", shell("am", "start", "-n", PKG + "/com.unity3d.player.UnityPlayerGameActivity", "--es", "unity", "-cuvara-auto-login 0"))
     elif a.action == "open":
         record("open aapt launchable GameActivity with auto-login override", shell("am", "start", "-n", PKG + "/com.unity3d.player.UnityPlayerGameActivity", "--es", "unity", "-cuvara-auto-login 0"))
