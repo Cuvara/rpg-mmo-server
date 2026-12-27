@@ -1,0 +1,13 @@
+{"utc": "2026-12-27T02:34:30.433+00:00", "action": "authenticate", "peer": "peer-1", "created": true, "user_ref": "peer-1", "tls_verified": true}
+{"utc": "2026-12-27T02:34:40.367+00:00", "action": "authenticate", "peer": "peer-1", "created": true, "user_ref": "peer-1", "tls_verified": true}
+{"utc": "2026-12-27T02:35:15.209+00:00", "action": "add-friend", "peer": "peer-1", "failed": true, "error_type": "RuntimeError"}
+{"utc": "2026-12-27T02:35:44.412+00:00", "action": "list-friends", "peer": "peer-1", "failed": true, "error_type": "RuntimeError"}
+{"utc": "2026-12-27T02:35:45.305+00:00", "action": "post-zone", "peer": "peer-1", "messages": 1, "text": "TEST controlled peer UI report check"}
+{"utc": "2026-12-27T02:36:31.082+00:00", "action": "whoami", "peer": "peer-1", "user_ref": "peer-1"}
+{"utc": "2026-12-27T02:37:03.393+00:00", "action": "quit", "peer": "peer-1", "account_left": true}
+{"utc": "2026-12-27T02:37:05.557+00:00", "action": "authenticate", "peer": "peer-1", "created": true, "user_ref": "peer-1", "tls_verified": true}
+{"utc": "2026-12-27T02:37:24.696+00:00", "action": "add-friend", "peer": "peer-1", "target": "phone-1"}
+{"utc": "2026-12-27T02:37:25.107+00:00", "action": "list-friends", "peer": "peer-1", "count": 1, "states": ["invite_sent"]}
+{"utc": "2026-12-27T02:37:25.980+00:00", "action": "post-zone", "peer": "peer-1", "messages": 1, "text": "TEST controlled peer UI report check"}
+{"utc": "2026-12-27T02:37:58.595+00:00", "action": "list-friends", "peer": "peer-1", "count": 1, "states": ["friend"]}
+{"utc": "2026-12-27T02:48:36.364+00:00", "action": "quit", "peer": "peer-1", "account_left": true}
