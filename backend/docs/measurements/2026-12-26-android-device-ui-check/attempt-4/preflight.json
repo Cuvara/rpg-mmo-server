@@ -1,0 +1,84 @@
+{
+  "utc": "2026-12-27T05:07:25.272+00:00",
+  "build": {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-27T04:09:30Z",
+    "headBranch": "develop",
+    "headSha": "f7913645657f4dede7dd4279e2e54edd060bb546",
+    "status": "completed",
+    "updatedAt": "2026-12-27T05:01:45Z"
+  },
+  "apk_sha256": "11fb1c70a126c834d510e7f9dc8d718f12ed2727d7510ced1b553cc3fbc85c07",
+  "badging": [
+    "package: name='com.cuvara.indierpgmmo' versionCode='20' versionName='0.5.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+    "sdkVersion:'26'",
+    "targetSdkVersion:'36'",
+    "application-label:'IndieRPGMMOAdventure'",
+    "native-code: 'arm64-v8a' 'armeabi-v7a'"
+  ],
+  "libraries": {
+    "armeabi-v7a": [
+      "lib/armeabi-v7a/lib_burst_generated.so",
+      "lib/armeabi-v7a/libc++_shared.so",
+      "lib/armeabi-v7a/libgame.so",
+      "lib/armeabi-v7a/libil2cpp.so",
+      "lib/armeabi-v7a/libmain.so",
+      "lib/armeabi-v7a/libunity.so"
+    ],
+    "arm64-v8a": [
+      "lib/arm64-v8a/lib_burst_generated.so",
+      "lib/arm64-v8a/libc++_shared.so",
+      "lib/arm64-v8a/libgame.so",
+      "lib/arm64-v8a/libil2cpp.so",
+      "lib/arm64-v8a/libmain.so",
+      "lib/arm64-v8a/libunity.so"
+    ]
+  },
+  "client_sha": "f7913645657f4dede7dd4279e2e54edd060bb546",
+  "netcode_pin": "source:Cuvara/Netcode.git#v0.57.1",
+  "netcode_lock": {
+    "version": "source:Cuvara/Netcode.git#v0.57.1",
+    "depth": 0,
+    "source": "git",
+    "hash": "54a076d2e2c365add895b7e0be7286235eedb542"
+  },
+  "protocol_path": "Runtime/Protocol/WireProtocolVersion.cs",
+  "client_protocol": 3,
+  "host_ram_kib": {
+    "FreePhysicalMemory": 18568616,
+    "TotalVisibleMemorySize": 33328124
+  },
+  "device_touched": false,
+  "local_unity_player_started": false,
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.WAKE_LOCK",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "com.cuvara.indierpgmmo.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "foreground_service_permissions": 0,
+  "server_sha_from_cd": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+  "server_min_protocol": 2,
+  "server_max_protocol": 3,
+  "deployed_cd": {
+    "conclusion": "success",
+    "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+    "status": "completed",
+    "updatedAt": "2026-12-26T15:15:54Z"
+  },
+  "latest_cd": [
+    {
+      "conclusion": "success",
+      "databaseId": 51964962519,
+      "headSha": "f5b05e609e0db3f84978e1eaee01bcc908e58f99",
+      "status": "completed"
+    }
+  ],
+  "compatible": true,
+  "review_utc": "2026-12-27T05:09:11.102+00:00",
+  "prohibited_process_count": 0,
+  "unity_test_lock_count": 0,
+  "protocol_evidence": "Public status lacks range and SHA; latest successful develop CD and exact-SHA server sources establish range"
+}

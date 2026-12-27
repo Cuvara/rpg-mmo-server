@@ -1,0 +1,46 @@
+{
+  "utc": "2026-12-27T05:15:18.622+00:00",
+  "diagnostics": [
+    "12-27 12:11:20.157 23430 23501 I Unity   : [Settings] first tap at (960, 1978.667) picked guest in EconomyUI-container (entry button hit: False)",
+    "12-27 12:12:13.466 23430 23501 I Unity   : [Settings] entry pressed: opening",
+    "12-27 12:12:42.221 23430 23501 I Unity   : [Settings] entry pressed: opening",
+    "12-27 12:13:00.689 23430 23501 I Unity   : [Settings] entry pressed: opening",
+    "12-27 12:13:31.642 23430 23501 I Unity   : [Settings] entry pressed: opening",
+    "12-27 12:13:59.561 23430 23501 I Unity   : [Settings] entry pressed: opening",
+    "12-27 12:14:10.997 23430 23501 I Unity   : [Settings] logout"
+  ],
+  "markers": {
+    "settings_first_tap": 1,
+    "settings_entry_pressed": 5,
+    "settings_logout": 1,
+    "exception_mentions": 0,
+    "unity_error_lines": 0,
+    "class_not_found": 0,
+    "asset_pack_manager": 0
+  },
+  "owner_clicks": 0,
+  "peer_harness": false,
+  "worker_nakama_calls": 0,
+  "volume": {
+    "original": "maximum, normalized 1.00",
+    "changed": "estimated 0.39 from thumb position",
+    "reopened": "same thumb center x=300",
+    "restored": "maximum, normalized 1.00",
+    "restored_reopened": true
+  },
+  "quality": {
+    "before": "Mobile",
+    "after": "Mobile",
+    "choice_count": 1,
+    "enabled": false,
+    "change_verdict": "FAIL-blocked",
+    "reason": "No alternate Android quality level ships"
+  },
+  "language": {
+    "before": "English",
+    "after": "English",
+    "mode": "render-only",
+    "verdict": "PASS"
+  },
+  "diagnostic_limitation": "One-shot first-tap handler ran at guest-login tap, not Settings; picked guest in EconomyUI-container. Entry event independently confirms Settings tap."
+}

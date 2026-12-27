@@ -1,0 +1,1580 @@
+Read-only git show at client f7913645657f4dede7dd4279e2e54edd060bb546; no checkout or source edits.
+
+Assets/Scripts/Session/BackendCommandLine.cs
+1: namespace Scripts.Session
+2: {
+3:     using System;
+4:     using System.Collections.Generic;
+5:     using System.IO;
+6:     using UnityEngine;
+7: 
+8:     /// <summary>
+9:     /// Backend addresses for a player, resolved once at startup: command line first, then the
+10:     /// <c>CUVARA_*</c> environment, backend.env, baked profile, then caller defaults. The same flags
+11:     /// <c>Tools/run-clients.sh</c> passes and the netcode DOTS sample reads, so one harness drives
+12:     /// both the sample player and the real MainScene player.
+13:     /// </summary>
+14:     /// <remarks>
+15:     /// The game project's own copy of the sample's <c>BackendCommandLine</c>: the sample assembly
+16:     /// is not a dependency the DI layer may take, and this one adds an injectable
+17:     /// <see cref="Resolve(string[], Func{string, string}, string, int, string, string)"/> so the
+18:     /// precedence rules are unit-tested rather than believed.
+19:     /// <para>
+20:     /// Inline TLS pins come only from the baked profile, never from flags, environment or backend.env.
+21:     /// </para>
+22:     /// </remarks>
+23:     public static class BackendCommandLine
+24:     {
+25:         /// <summary>Legacy <c>{"type":N,...}</c> wire encoding. First body byte <c>0x7B</c>.</summary>
+26:         public const string EncodingJson = "json";
+27: 
+28:         /// <summary>Protobuf wire encoding, the backend's default. First body byte <c>0x08</c>.</summary>
+29:         public const string EncodingProtobuf = "proto";
+30: 
+31:         public struct Settings
+32:         {
+33:             public string ProfileName;
+34:             public string GatewayHost;
+35:             public int GatewayPort;
+36:             public string MapId;
+37:             public bool MapExplicit;
+38: 
+39:             /// <summary>
+40:             /// <c>-cuvara-party</c> / <c>CUVARA_PARTY</c>. What to do about a party before
+41:             /// entering the world: <c>create</c>, a party id to join, or absent for neither.
+42:             /// </summary>
+43:             /// <remarks>
+44:             /// This exists so a BUILT player can be driven into a party from a script, the way
+45:             /// Tools/run-clients.sh drives everything else. Without it the only way to test a
+46:             /// two-player dungeon is two humans and two mice.
+47:             /// </remarks>
+48:             public string Party;
+49: 
+50:             /// <summary>
+51:             /// <c>-cuvara-dungeon</c> / <c>CUVARA_DUNGEON</c>. When set, the client enters a
+52:             /// DUNGEON INSTANCE of this content id for its party instead of a map.
+53:             /// </summary>
+54:             /// <remarks>
+55:             /// Requires a party: a dungeon instance is keyed by one (ADR-26 decision 2), and a
+56:             /// client asking for a dungeon with no party is a configuration mistake that must
+57:             /// fail loudly rather than quietly entering a map.
+58:             /// </remarks>
+59:             public string DungeonContentId;
+60: 
+61:             /// <summary>Whether this client was told to enter a dungeon.</summary>
+62:             public bool WantsDungeon => !string.IsNullOrEmpty(DungeonContentId);
+63: 
+64:             /// <summary>Whether this client was told to create a new party.</summary>
+65:             public bool CreatesParty =>
+66:                 string.Equals(Party, "create", StringComparison.OrdinalIgnoreCase);
+67: 
+68:             /// <summary>The party id to join, or null when creating or not partying.</summary>
+69:             public string PartyIdToJoin => CreatesParty || string.IsNullOrEmpty(Party) ? null : Party;
+70:             public string NakamaScheme;
+71:             public string NakamaHost;
+72:             public int NakamaPort;
+73:             public string NakamaServerKey;
+74:             public bool NakamaExplicit;
+75: 
+76:             /// <summary>
+77:             /// <c>-cuvara-nakama-tls-cert</c> / <c>CUVARA_NAKAMA_TLS_CERT</c>: path to a PEM
+78:             /// certificate to PIN on the Nakama hop, for a Nakama terminating its own TLS
+79:             /// (ADR-24) with a certificate no CA signed.
+80:             /// </summary>
+81:             /// <remarks>
+82:             /// <para>
+83:             /// Null uses <see cref="NakamaTlsPinPem"/> if supplied, otherwise leaves Unity's
+84:             /// own validation deciding, which correctly REFUSES a self-signed Nakama. The
+85:             /// gateway hop's <see cref="GatewayTlsCertPath"/> is the same idea; the two are
+86:             /// separate flags because they are separate certificates on separate hops, and
+87:             /// neither implies the other.
+88:             /// </para>
+89:             /// <para>
+90:             /// There is no accept-anything option to go with it. Pinning is how a self-signed
+91:             /// certificate is reached, and it is stricter than the trust store, not looser.
+92:             /// </para>
+93:             /// </remarks>
+94:             public string NakamaTlsCertPath;
+95: 
+96:             /// <summary>
+97:             /// Inline PEM certificate from the baked profile only; used when
+98:             /// <see cref="NakamaTlsCertPath"/> is empty. Never logged.
+99:             /// </summary>
+100:             public string NakamaTlsPinPem;
+101: 
+102:             /// <summary>
+103:             /// True for the combination that cannot work: a Nakama certificate pinned while
+104:             /// the scheme is still <c>http</c>. Reported rather than corrected — flipping the
+105:             /// scheme would guess which of the two the operator meant, and guessing wrong
+106:             /// means a plaintext hop that reads as <identity>
+107:             /// </summary>
+108:             public bool NakamaPinWithoutHttps =>
+109:                 (!string.IsNullOrEmpty(NakamaTlsCertPath) || !string.IsNullOrEmpty(NakamaTlsPinPem)) &&
+110:                 !string.Equals(NakamaScheme, "https", StringComparison.OrdinalIgnoreCase);
+111: 
+112:             /// <summary><c>-cuvara-gateway-tls</c> / <c>CUVARA_GATEWAY_TLS</c>. The gateway
+113:             /// terminates TLS itself (ADR-23); off unless the deployment turned it on.</summary>
+114:             public bool GatewayTls;
+115: 
+116:             /// <summary><c>-cuvara-gateway-tls-cert</c> / <c>CUVARA_GATEWAY_TLS_CERT</c>: path to a
+117:             /// PEM certificate to pin, for a gateway holding a self-signed one. Null uses
+118:             /// <see cref="GatewayTlsPinPem"/> if supplied, otherwise the platform trust store.</summary>
+119:             public string GatewayTlsCertPath;
+120: 
+121:             /// <summary>
+122:             /// Inline PEM certificate from the baked profile only; used when
+123:             /// <see cref="GatewayTlsCertPath"/> is empty. Never logged.
+124:             /// </summary>
+125:             public string GatewayTlsPinPem;
+126: 
+127:             /// <summary>
+128:             /// <c>-cuvara-sealed</c> / <c>CUVARA_SEALED</c>. Ask the game server for a sealed
+129:             /// session (ADR-22) instead of a cleartext one. <b>Off unless asked for</b>, and
+130:             /// that default is not timidity: there is no negotiation and no fallback, so a
+131:             /// client that seals against a server running <c>GAMESERVER_SEALED=off</c> waits
+132:             /// for a hello that never comes and the join times out. Every deployed environment
+133:             /// pins the server to <c>off</c> today, so defaulting this to on would break every
+134:             /// dev run to make one environment work.
+135:             /// </summary>
+136:             public bool Sealed;
+137: 
+138:             /// <summary>
+139:             /// <c>-cuvara-encoding</c> / <c>CUVARA_ENCODING</c>, normalised to
+140:             /// <see cref="EncodingJson"/> or <see cref="EncodingProtobuf"/>.
+141:             /// </summary>
+142:             /// <remarks>
+143:             /// <para>
+144:             /// <b>Defaults to protobuf</b>, which is a deliberate change of what a plain run
+145:             /// does. Three reasons, in order of weight:
+146:             /// </para>
+147:             /// <list type="number">
+148:             /// <item><description>
+149:             /// A JSON client can never seal. The sealed handshake messages are absent from the
+150:             /// JSON message set on purpose, so a server running <c>GAMESERVER_SEALED=require</c>
+151:             /// refuses a JSON client at the join with <c>encoding_cannot_seal</c>. Leaving the
+152:             /// default at JSON would make <see cref="Sealed"/> a flag that cannot work unless a
+153:             /// second flag is remembered alongside it.
+154:             /// </description></item>
+155:             /// <item><description>
+156:             /// Protobuf is what the backend defaults to and what the package's golden vectors
+157:             /// cover; it is ~81% smaller on the wire once id interning is counted.
+158:             /// </description></item>
+159:             /// <item><description>
+160:             /// It costs no server change. Both servers sniff the first body byte
+161:             /// (<c>0x08</c> protobuf, <c>0x7B</c> JSON) and answer in kind, so an <c>off</c>
+162:             /// server serves a protobuf client exactly as <identity> served a JSON one. That is the
+163:             /// claim the unsealed acceptance run exists to check.
+164:             /// </description></item>
+165:             /// </list>
+166:             /// <para>
+167:             /// <c>-cuvara-encoding json</c> puts the old behaviour back for anyone who needs a
+168:             /// readable capture.
+169:             /// </para>
+170:             /// </remarks>
+171:             public string Encoding;
+172: 
+173:             /// <summary>True when <see cref="Encoding"/> resolved to protobuf.</summary>
+174:             public bool EncodingIsProtobuf =>
+175:                 string.Equals(Encoding, EncodingProtobuf, StringComparison.Ordinal);
+176: 
+177:             /// <summary>
+178:             /// True for the one combination that cannot work: sealing asked for over JSON.
+179:             /// Reported rather than silently corrected — forcing protobuf here would be
+180:             /// guessing which of the two flags the operator meant.
+181:             /// </summary>
+182:             public bool SealedOverJsonIsImpossible => Sealed && !EncodingIsProtobuf;
+183: 
+184:             public string StatusUrl;
+185:             public bool StatusUrlExplicit;
+186: 
+187:             /// <summary><c>-cuvara-device</c> / <c>CUVARA_DEVICE_ID</c>, verbatim; null when not given.</summary>
+188:             public string DeviceId;
+189: 
+190:             /// <summary><c>-cuvara-instance</c> / <c>CUVARA_INSTANCE</c>; null when not given.</summary>
+191:             public string InstanceLabel;
+192: 
+193:             /// <summary>
+194:             /// <c>-cuvara-character</c> / <c>CUVARA_CHARACTER</c>: the roster character to play
+195:             /// (ADR-31), by id or by name; a valid name not yet on the roster is created. Null
+196:             /// when not given: the last character this account played here, else the first slot,
+197:             /// else a newly created default. See <see cref="CharacterSelection"/>.
+198:             /// </summary>
+199:             public string Character;
+200: 
+201:             /// <summary>
+202:             /// <c>-cuvara-content-url</c> / <c>CUVARA_CONTENT_URL</c>: the game server's content
+203:             /// origin (<c>http://host:metrics-port</c>; a trailing <c>/content</c> is accepted).
+204:             /// Null when not given: the origin of <see cref="StatusUrl"/>, which the server serves
+205:             /// beside <c>/content</c> on its metrics port.
+206:             /// </summary>
+207:             public string ContentUrl;
+208: 
+209:             /// <summary>
+210:             /// <c>-cuvara-transport-key</c> / <c>CUVARA_TRANSPORT_KEY</c>: the pre-shared key for the
+211:             /// gameplay hop's KCP datagram encryption, 64 hex characters, equal to the game
+212:             /// server's <c>TRANSPORT_KEY</c>. Null when not given: plaintext datagrams (dev).
+213:             /// Realtime gameplay is KCP/UDP only; this does not touch the TCP gateway hop.
+214:             /// Never logged — <see cref="HasTransportKey"/> is what the startup report prints.
+215:             /// </summary>
+216:             public string TransportKey;
+217: 
+218:             /// <summary>True when <see cref="TransportKey"/> was given.</summary>
+219:             public bool HasTransportKey => !string.IsNullOrWhiteSpace(TransportKey);
+220: 
+221:             /// <summary>
+222:             /// <c>-cuvara-auto-login</c> / <c>CUVARA_AUTO_LOGIN</c>, or the bare switch
+223:             /// <c>-autoLogin</c>: whether MainScene logs in by itself (device authentication, as
+<identity>             /// every harness run does) instead of waiting for the login screen. <b>Null when
+225:             /// none of them is given</b>, so <see cref="LoginPolicy"/> can tell "not asked" from
+226:             /// "asked for false".
+227:             /// </summary>
+228:             /// <remarks>
+229:             /// Precedence: <c>-cuvara-auto-login &lt;bool&gt;</c> on the command line, then the
+230:             /// bare <c>-autoLogin</c> switch (present means true; it takes no value), then the
+231:             /// <c>CUVARA_AUTO_LOGIN</c> environment or backend.env (no baked-profile field). The
+232:             /// value accepts the same spellings as <identity> cref="Sealed"/>; an unrecognised one
+233:             /// warns and resolves to null rather than to a guess.
+234:             /// </remarks>
+235:             public bool? AutoLogin;
+236: 
+237:             public string NakamaBaseUrl => $"{NakamaScheme}://{NakamaHost}:{NakamaPort}";
+238:         }
+239: 
+240:         /// <summary>Resolves from the process command line and environment.</summary>
+241:         public static Settings Resolve(string defaultGatewayHost, int defaultGatewayPort, string defaultMapId, string defaultStatusUrl)
+242:         {
+243:             var profile = LoadProfile(Resources.Load<TextAsset>(BackendProfile.ResourceName)?.text,
+244:                 "Resources/" + BackendProfile.ResourceName);
+245:             var file = LoadConfigFile();
+246:             return Resolve(SafeArgs(), Layer(SafeEnv,
+247:                 name => file.TryGetValue(name, out var value) ? value : null,
+248:                 profile, Application.persistentDataPath), defaultGatewayHost, defaultGatewayPort,
+249:                 defaultMapId, defaultStatusUrl, profile?.profileName, profile);
+250:         }
+251: 
+252:         /// <summary>Resolves from explicit arguments and an environment lookup — the testable core.</summary>
+253:         public static Settings Resolve(
+254:             string[] args,
+255:             Func<string, string> env,
+256:             string defaultGatewayHost,
+257:             int defaultGatewayPort,
+258:             string defaultMapId,
+259:             string defaultStatusUrl)
+260:         {
+261:             return Resolve(args, env, defaultGatewayHost, defaultGatewayPort, defaultMapId, defaultStatusUrl, null);
+262:         }
+263: 
+264:         /// <summary>Explicit-input resolution with the selected baked profile's diagnostic name.</summary>
+265:         public static Settings Resolve(string[] args, Func<string, string> env, string defaultGatewayHost,
+266:             int defaultGatewayPort, string defaultMapId, string defaultStatusUrl, string profileName)
+267:         {
+268:             return Resolve(args, env, defaultGatewayHost, defaultGatewayPort, defaultMapId, defaultStatusUrl, profileName, null);
+269:         }
+270: 
+271:         /// <summary>Explicit-input resolution with the baked profile and its diagnostic name.</summary>
+272:         /// <remarks>Inline TLS pins are read directly from the profile, bypassing override lookups.</remarks>
+273:         public static Settings Resolve(string[] args, Func<string, string> env, string defaultGatewayHost,
+274:             int defaultGatewayPort, string defaultMapId, string defaultStatusUrl, string profileName, BackendProfile profile)
+275:         {
+276:             args ??= Array.Empty<string>();
+277:             env ??= _ => null;
+278: 
+279:             var s = new Settings
+280:             {
+281:                 ProfileName = profileName,
+282:                 GatewayHost = Str(args, env, "-cuvara-gateway-host", "CUVARA_GATEWAY_HOST", defaultGatewayHost),
+283:                 GatewayPort = Int(args, env, "-cuvara-gateway-port", "CUVARA_GATEWAY_PORT", defaultGatewayPort),
+284:                 NakamaScheme = Str(args, env, "-cuvara-nakama-scheme", "CUVARA_NAKAMA_SCHEME", "http"),
+285:                 NakamaHost = Str(args, env, "-cuvara-nakama-host", "CUVARA_NAKAMA_HOST", "<address>"),
+286:                 NakamaPort = Int(args, env, "-cuvara-nakama-port", "CUVARA_NAKAMA_PORT", 7350),
+287:                 NakamaServerKey = Str(args, env, "-cuvara-nakama-key", "CUVARA_NAKAMA_SERVER_KEY", "defaultkey"),
+288:                 NakamaTlsCertPath = Str(args, env, "-cuvara-nakama-tls-cert", "CUVARA_NAKAMA_TLS_CERT", null),
+289:                 NakamaTlsPinPem = profile?.Lookup("CUVARA_NAKAMA_TLS_PIN_PEM", null),
+290:                 GatewayTls = Bool(args, env, "-cuvara-gateway-tls", "CUVARA_GATEWAY_TLS", false),
+291:                 GatewayTlsCertPath = Str(args, env, "-cuvara-gateway-tls-cert", "CUVARA_GATEWAY_TLS_CERT", null),
+292:                 GatewayTlsPinPem = profile?.Lookup("CUVARA_GATEWAY_TLS_PIN_PEM", null),
+293:                 Sealed = Bool(args, env, "-cuvara-sealed", "CUVARA_SEALED", false),
+294:                 Encoding = EncodingOf(args, env, "-cuvara-encoding", "CUVARA_ENCODING", EncodingProtobuf),
+295:                 NakamaExplicit =
+296:                     Str(args, env, "-cuvara-nakama-scheme", "CUVARA_NAKAMA_SCHEME", null) != null ||
+297:                     Str(args, env, "-cuvara-nakama-host", "CUVARA_NAKAMA_HOST", null) != null ||
+298:                     Str(args, env, "-cuvara-nakama-port", "CUVARA_NAKAMA_PORT", null) != null,
+299:                 Party = Str(args, env, "-cuvara-party", "CUVARA_PARTY", null),
+300:                 DungeonContentId = Str(args, env, "-cuvara-dungeon", "CUVARA_DUNGEON", null),
+301:                 DeviceId = Str(args, env, "-cuvara-device", "CUVARA_DEVICE_ID", null),
+302:                 InstanceLabel = Str(args, env, "-cuvara-instance", "CUVARA_INSTANCE", null),
+303:                 Character = Str(args, env, "-cuvara-character", "CUVARA_CHARACTER", null),
+304:                 ContentUrl = Str(args, env, "-cuvara-content-url", "CUVARA_CONTENT_URL", null),
+305:                 TransportKey = Str(args, env, "-cuvara-transport-key", "CUVARA_TRANSPORT_KEY", null),
+306:                 AutoLogin = AutoLoginOf(args, env),
+307:             };
+308: 
+309:             var map = Str(args, env, "-cuvara-map", "CUVARA_MAP_ID", null);
+310:             s.MapExplicit = !string.IsNullOrEmpty(map);
+311:             s.MapId = s.MapExplicit ? map : defaultMapId;
+312: 
+313:             var status = Str(args, env, "-cuvara-status-url", "CUVARA_STATUS_URL", null);
+314:             s.StatusUrlExplicit = !string.IsNullOrEmpty(status);
+315:             s.StatusUrl = s.StatusUrlExplicit ? status : defaultStatusUrl;
+316: 
+317:             return s;
+318:         }
+319: 
+320:         private static int generatedDeviceIds;
+321: 
+322:         /// <summary>
+323:         /// The device id this process authenticates with, or null to let the Nakama layer use
+324:         /// the machine's own identifier: an explicit <c>-cuvara-device</c> wins; an instance
+325:         /// label alone yields a generated id so several instances on one machine are different
+326:         /// accounts; neither means a single ordinary player.
+327:         /// </summary>
+328:         /// <remarks>
+329:         /// Generated format: <c>{prefix}-{label}-{pid}-{ticks}-{n}</c>, where <c>n</c> is a
+330:         /// process-wide counter. The guarantee is uniqueness per call within a process and per
+331:         /// process on a machine (pid); two processes on different machines that share a pid and
+332:         /// a tick are not a case this needs to cover. The id is NOT stable across launches —
+333:         /// every launch is a fresh account — which is what a throwaway harness instance wants.
+334:         /// </remarks>
+335:         public static string ResolveDeviceIdOrNull(in Settings settings, string fallbackPrefix)
+336:         {
+337:             if (!string.IsNullOrEmpty(settings.DeviceId)) return settings.DeviceId;
+338:             if (string.IsNullOrEmpty(settings.InstanceLabel)) return null;
+339: 
+340:             var pid = System.Diagnostics.Process.GetCurrentProcess().Id;
+341:             var sequence = System.Threading.Interlocked.Increment(ref generatedDeviceIds);
+342:             return $"{fallbackPrefix}-{settings.InstanceLabel}-{pid}-{DateTime.UtcNow.Ticks}-{sequence}";
+343:         }
+344: 
+345:         private static string[] SafeArgs()
+346:         {
+347:             try
+348:             {
+349:                 return Environment.GetCommandLineArgs() ?? Array.Empty<string>();
+350:             }
+351:             catch (Exception)
+352:             {
+353:                 // Some platforms (WebGL) deny the command line outright. The environment
+354:                 // fallback still works, so this must not be fatal.
+355:                 return Array.Empty<string>();
+356:             }
+357:         }
+358: 
+359:         private static string Str(string[] args, Func<string, string> env, string flag, string envName, string fallback)
+360:         {
+361:             for (var i = 0; i < args.Length - 1; i++)
+362:             {
+363:                 if (string.Equals(args[i], flag, StringComparison.Ordinal) && !string.IsNullOrEmpty(args[i + 1]))
+364:                 {
+365:                     return args[i + 1];
+366:                 }
+367:             }
+368: 
+369:             var fromEnv = env(envName);
+370:             return string.IsNullOrEmpty(fromEnv) ? fallback : fromEnv;
+371:         }
+372: 
+373:         private static int Int(string[] args, Func<string, string> env, string flag, string envName, int fallback)
+374:         {
+375:             var raw = Str(args, env, flag, envName, null);
+376:             if (string.IsNullOrEmpty(raw)) return fallback;
+377: 
+378:             if (int.TryParse(raw, out var parsed) && parsed > 0 && parsed <= 65535) return parsed;
+379: 
+380:             Debug.LogWarning($"[backend-args] {flag}='{raw}' is not a usable port — keeping {fallback}.");
+381:             return fallback;
+382:         }
+383: 
+384:         /// <summary>
+385:         /// Reads a boolean flag. Accepts the spellings a shell script and a CI variable
+386:         /// actually produce; anything else warns and keeps the fallback.
+387:         /// </summary>
+388:         /// <remarks>
+389:         /// Deliberately does NOT treat an unrecognised value as <identity> This gates TLS, and
+390:         /// "CUVARA_GATEWAY_TLS=maybe" quietly meaning "on" would be no better than it
+391:         /// quietly meaning "off" — either way the operator's intent is guessed. Warning and
+392:         /// keeping the documented default at least says so out loud.
+393:         /// </remarks>
+394:         private static bool Bool(string[] args, Func<string, string> env, string flag, string envName, bool fallback)
+395:         {
+396:             var raw = Str(args, env, flag, envName, null);
+397:             if (string.IsNullOrEmpty(raw)) return fallback;
+398: 
+399:             switch (raw.Trim().ToLowerInvariant())
+400:             {
+401:                 case "1":
+402:                 case "true":
+403:                 case "yes":
+404:                 case "on":
+405:                     return true;
+406:                 case "0":
+407:                 case "false":
+408:                 case "no":
+409:                 case "off":
+410:                     return false;
+411:                 default:
+412:                     Debug.LogWarning($"[backend-args] {flag}='{raw}' is not a boolean — keeping {fallback}.");
+413:                     return fallback;
+414:             }
+415:         }
+416: 
+417:         /// <summary>
+418:         /// Resolves <see cref="Settings.AutoLogin"/>: the <c>-cuvara-auto-login</c> value, then
+419:         /// the bare <c>-autoLogin</c> switch, then <c>CUVARA_AUTO_LOGIN</c>; null when none is
+420:         /// given.
+421:         /// </summary>
+422:         /// <remarks>
+423:         /// The command line is read before the environment, as <identity> every other flag, so the
+424:         /// bare switch beats an inherited <c>CUVARA_AUTO_LOGIN=0</c>. An explicit
+425:         /// <c>-cuvara-auto-login 0</c> beats the bare switch because it is the more specific
+426:         /// statement of intent.
+427:         /// </remarks>
+428:         private static bool? AutoLoginOf(string[] args, Func<string, string> env)
+429:         {
+430:             const string flag = "-cuvara-auto-login";
+431:             var fromFlag = TriBool(flag, Str(args, NoEnv, flag, null, null));
+432:             if (fromFlag.HasValue) return fromFlag;
+433: 
+434:             for (var i = 0; i < args.Length; i++)
+435:             {
+436:                 if (string.Equals(args[i], "-autoLogin", StringComparison.Ordinal)) return true;
+437:             }
+438: 
+439:             return TriBool("CUVARA_AUTO_LOGIN", env("CUVARA_AUTO_LOGIN"));
+440:         }
+441: 
+442:         private static string NoEnv(string name) => null;
+443: 
+444:         /// <summary>
+445:         /// Tri-state counterpart of <see cref="Bool"/>: the same accepted spellings, but an
+446:         /// absent value is null instead of a fallback, and an unrecognised one warns and is null.
+447:         /// </summary>
+448:         private static bool? TriBool(string source, string raw)
+449:         {
+450:             if (string.IsNullOrEmpty(raw)) return null;
+451: 
+452:             switch (raw.Trim().ToLowerInvariant())
+453:             {
+454:                 case "1":
+455:                 case "true":
+456:                 case "yes":
+457:                 case "on":
+458:                     return true;
+459:                 case "0":
+460:                 case "false":
+461:                 case "no":
+462:                 case "off":
+463:                     return false;
+464:                 default:
+465:                     Debug.LogWarning($"[backend-args] {source}='{raw}' is not a boolean — treating it as <identity> given.");
+466:                     return null;
+467:             }
+468:         }
+469: 
+470:         /// <summary>
+471:         /// Reads the wire encoding, normalising the spellings a script or a CI variable
+472:         /// actually produces. Same refusal-to-guess rule as <identity> cref="Bool"/>: an
+473:         /// unrecognised value warns and keeps the fallback rather than being read as <identity> of
+474:         /// the two, because picking wrong here does not fail loudly — it fails at the join,
+475:         /// several steps away from the typo.
+476:         /// </summary>
+477:         private static string EncodingOf(string[] args, Func<string, string> env, string flag, string envName, string fallback)
+478:         {
+479:             var raw = Str(args, env, flag, envName, null);
+480:             if (string.IsNullOrEmpty(raw)) return fallback;
+481: 
+482:             switch (raw.Trim().ToLowerInvariant())
+483:             {
+484:                 case "json":
+485:                     return EncodingJson;
+486:                 case "proto":
+487:                 case "protobuf":
+488:                 case "pb":
+489:                     return EncodingProtobuf;
+490:                 default:
+491:                     Debug.LogWarning(
+492:                         $"[backend-args] {flag}='{raw}' is not a known encoding (json|proto) — keeping {fallback}.");
+493:                     return fallback;
+494:             }
+495:         }
+496: 
+497:         /// <summary>
+498:         /// The file name, inside <see cref="Application.persistentDataPath"/>, that supplies
+499:         /// <c>CUVARA_*</c> values on a platform with no command line and no settable environment.
+500:         /// </summary>
+501:         public const string ConfigFileName = "backend.env";
+502: 
+503:         private static Dictionary<string, string> _fileValues;
+504: 
+505:         /// <summary>
+506:         /// Composes environment, <c>KEY=VALUE</c> file and baked profile lookups; empty values fall through.
+507:         /// </summary>
+508:         /// <remarks>
+509:         /// <para>
+510:         /// <b>Why this exists: an Android build could not be pointed at a backend at all.</b>
+511:         /// Every override here is a command-line flag or a <c>CUVARA_*</c> environment variable,
+512:         /// and an Android app has neither — no argv to read, and no way to set the process
+513:         /// environment without a debuggable wrap.sh. The defaults are a developer loopback
+514:         /// (<c><address>:8000</c>, Nakama's published <c>defaultkey</c>), so an Android player
+515:         /// could only ever reach a backend that happened to match them. It could be built and
+516:         /// installed; it could not be aimed.
+517:         /// </para>
+518:         /// <para>
+519:         /// <b>Same names, below the environment.</b> The file uses the <c>CUVARA_*</c> names rather
+520:         /// than inventing a second vocabulary, and it is consulted only when the real environment
+521:         /// has nothing — command line beats environment beats file beats baked profile beats default, and a
+522:         /// desktop run is unaffected by a file someone forgot to delete.
+523:         /// </para>
+524:         /// <para>
+525:         /// Read once. A missing file is the normal case and is silent; an unreadable one warns
+526:         /// and is ignored, because a player that refuses to start over a config file is worse
+527:         /// than one that starts on its defaults and says so.
+528:         /// </para>
+529:         /// <example>
+530:         /// <code>
+531:         /// adb push backend.env /sdcard/Android/data/&lt;package&gt;/files/backend.env
+532:         /// </code>
+533:         /// </example>
+534:         /// </remarks>
+535:         public static Func<string, string> Layer(Func<string, string> env, Func<string, string> file,
+536:             BackendProfile profile, string certDirectory)
+537:         {
+538:             return name =>
+539:             {
+540:                 string fromEnv = env?.Invoke(name);
+541:                 if (!string.IsNullOrEmpty(fromEnv)) return fromEnv;
+542:                 string fromFile = file?.Invoke(name);
+543:                 return !string.IsNullOrEmpty(fromFile) ? fromFile : profile?.Lookup(name, certDirectory);
+544:             };
+545:         }
+546: 
+547:         /// <summary>Loads optional build defaults, reporting invalid profiles without logging secrets.</summary>
+548:         public static BackendProfile LoadProfile(string json, string source)
+549:         {
+550:             if (string.IsNullOrWhiteSpace(json)) return null;
+551:             if (!BackendProfile.TryParse(json, out var profile, out var error))
+552:             {
+553:                 Debug.LogError($"[Backend] baked profile from {source} ignored: {error}");
+554:                 return null;
+555:             }
+556: 
+557:             // Log field names only. Values (including credentials) never enter this diagnostic.
+558:             var fields = new List<string>();
+559:             if (!string.IsNullOrEmpty(profile.gatewayHost)) fields.Add("gatewayHost");
+560:             if (profile.gatewayPort != 0) fields.Add("gatewayPort");
+561:             if (!string.IsNullOrEmpty(profile.nakamaScheme)) fields.Add("nakamaScheme");
+562:             if (!string.IsNullOrEmpty(profile.nakamaHost)) fields.Add("nakamaHost");
+563:             if (profile.nakamaPort != 0) fields.Add("nakamaPort");
+564:             if (!string.IsNullOrEmpty(profile.nakamaServerKey)) fields.Add("nakamaServerKey");
+565:             if (!string.IsNullOrEmpty(profile.mapId)) fields.Add("mapId");
+566:             if (!string.IsNullOrEmpty(profile.statusUrl)) fields.Add("statusUrl");
+567:             if (profile.gatewayTls) fields.Add("gatewayTls");
+568:             if (!string.IsNullOrEmpty(profile.gatewayTlsCertFile)) fields.Add("gatewayTlsCertFile");
+569:             if (!string.IsNullOrEmpty(profile.nakamaTlsCertFile)) fields.Add("nakamaTlsCertFile");
+570:             if (!string.IsNullOrEmpty(profile.gatewayTlsPinPem)) fields.Add("gatewayTlsPinPem");
+571:             if (!string.IsNullOrEmpty(profile.nakamaTlsPinPem)) fields.Add("nakamaTlsPinPem");
+572:             if (profile.@sealed) fields.Add("sealed");
+573:             if (!string.IsNullOrEmpty(profile.transportKey)) fields.Add("transportKey");
+574:             Debug.Log($"[Backend] baked profile '{profile.profileName}' from {source}; fields set: {string.Join(", ", fields)}");
+575:             return profile;
+576:         }
+577: 
+578:         private static Dictionary<string, string> LoadConfigFile()
+579:         {
+580:             if (_fileValues != null) return _fileValues;
+581:             _fileValues = new Dictionary<string, string>(StringComparer.Ordinal);
+582: 
+583:             try
+584:             {
+585:                 string path = Path.Combine(Application.persistentDataPath, ConfigFileName);
+586:                 if (!File.Exists(path)) return _fileValues;
+587: 
+588:                 foreach (string raw in File.ReadAllLines(path))
+589:                 {
+590:                     string line = raw.Trim();
+591:                     if (line.Length == 0 || line[0] == '#') continue;
+592: 
+593:                     int eq = line.IndexOf('=');
+594:                     if (eq <= 0)
+595:                     {
+596:                         Debug.LogWarning($"[Backend] {ConfigFileName}: ignoring line without '=': {line}");
+597:                         continue;
+598:                     }
+599: 
+600:                     _fileValues[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+601:                 }
+602: 
+603:                 Debug.Log($"[Backend] read {_fileValues.Count} override(s) from {path}");
+604:             }
+605:             catch (Exception e)
+606:             {
+607:                 Debug.LogWarning($"[Backend] could not read {ConfigFileName}: {e.Message}");
+608:             }
+609: 
+610:             return _fileValues;
+611:         }
+612: 
+613:         private static string SafeEnv(string name)
+614:         {
+615:             try
+616:             {
+617:                 return Environment.GetEnvironmentVariable(name);
+618:             }
+619:             catch (Exception)
+620:             {
+621:                 return null;
+622:             }
+623:         }
+624:     }
+625: }
+
+Assets/Scripts/Session/LoginPolicy.cs
+1: namespace Scripts.Session
+2: {
+3:     /// <summary>
+4:     /// Decides whether MainScene logs in by itself (device authentication, straight on to the
+5:     /// gateway hop) or waits for the player's choice on the login screen.
+6:     /// </summary>
+7:     /// <remarks>
+8:     /// <para>
+9:     /// Every automated path that boots MainScene today - testlab S01, a headless batchmode
+10:     /// player, <c>Tools/run-clients.sh</c> and <c>Tools/verify-multiclient.sh</c> - relies on
+11:     /// the automatic device login and asserts on the markers that follow it. None of them can
+12:     /// click a button, so the login screen is only for a player a person launched by hand.
+13:     /// This class is where that line is drawn, so it is tested rather than believed.
+14:     /// </para>
+15:     /// <para>
+16:     /// Pure: no Unity calls. The caller passes <see cref="TestLabBuild"/> and
+17:     /// <c>Application.isBatchMode</c>, which keeps every clause reachable from an EditMode test.
+18:     /// </para>
+19:     /// </remarks>
+20:     public static class LoginPolicy
+21:     {
+22:         /// <summary>
+23:         /// True in a player compiled with <c>CUVARA_TESTLAB</c> (the testlab build), false in
+24:         /// every other build.
+25:         /// </summary>
+26:         public static bool TestLabBuild
+27:         {
+28:             get
+29:             {
+30: #if CUVARA_TESTLAB
+31:                 return true;
+32: #else
+33:                 return false;
+34: #endif
+35:             }
+36:         }
+37: 
+38:         /// <summary>
+39:         /// Whether MainScene should log in automatically instead of showing the login screen.
+40:         /// </summary>
+41:         /// <remarks>
+42:         /// The first clause that applies decides:
+43:         /// <list type="number">
+44:         /// <item><description>
+45:         /// <see cref="BackendCommandLine.Settings.AutoLogin"/> has a value
+46:         /// (<c>-cuvara-auto-login</c>, <c>-autoLogin</c> or <c>CUVARA_AUTO_LOGIN</c>): that value,
+47:         /// true or false. An operator who says what they want gets it, and <c>false</c> is how a
+48:         /// harness run or a testlab build is made to show the login screen on purpose.
+49:         /// </description></item>
+50:         /// <item><description>
+51:         /// <paramref name="testLabBuild"/>: true. Testlab S01 boots MainScene and expects the
+52:         /// automatic login markers; a scripted run has nobody to press a button.
+53:         /// </description></item>
+54:         /// <item><description>
+55:         /// <paramref name="isBatchMode"/>: true. A headless <c>-batchmode</c> player has no
+56:         /// screen to show, so waiting for a choice would hang it forever.
+57:         /// </description></item>
+58:         /// <item><description>
+59:         /// <see cref="BackendCommandLine.Settings.DeviceId"/> is non-empty: true. The multi-client
+60:         /// harness (<c>run-clients.sh</c>, <c>verify-multiclient.sh</c>) always passes
+61:         /// <c>-cuvara-device</c> to give each instance its own account and asserts on
+62:         /// <c>[DOTSNet] Auth OK</c> / <c>IN WORLD</c>; it passes no auto-login flag, so the device
+63:         /// id is what identifies it.
+64:         /// </description></item>
+65:         /// <item><description>
+66:         /// Otherwise false: an ordinary player a person launched shows the login screen.
+67:         /// </description></item>
+68:         /// </list>
+69:         /// </remarks>
+70:         /// <param name="settings">The resolved backend settings.</param>
+71:         /// <param name="testLabBuild">Normally <see cref="TestLabBuild"/>.</param>
+72:         /// <param name="isBatchMode">Normally <c>UnityEngine.Application.isBatchMode</c>.</param>
+73:         public static bool ShouldAutoLogin(in BackendCommandLine.Settings settings, bool testLabBuild, bool isBatchMode)
+74:         {
+75:             if (settings.AutoLogin.HasValue) return settings.AutoLogin.Value;
+76:             if (testLabBuild) return true;
+77:             if (isBatchMode) return true;
+78:             if (!string.IsNullOrEmpty(settings.DeviceId)) return true;
+79:             return false;
+80:         }
+81:     }
+82: }
+
+Assets/Scripts/UI/Settings/SettingsEntryPoint.cs
+1: namespace Scripts.UI.Settings
+2: {
+3:     using System;
+4:     using System.Collections.Generic;
+5:     using System.Threading;
+6:     using Cuvara.UIToolkit.Core;
+7:     using Cuvara.UIToolkit.Flow;
+8:     using Cuvara.UIToolkit.Theme;
+9:     using Cysharp.Threading.Tasks;
+10:     using Scripts.UI.Hud;
+11:     using Scripts.UI.Hud.SafeArea;
+12:     using UnityEngine;
+13:     using UnityEngine.UIElements;
+14: 
+15:     /// <summary>
+16:     /// Owns the safe-area HUD document below navigator order 20. The DI assembly adapts
+17:     /// Start/Tick to VContainer; this UI assembly intentionally has no VContainer dependency.
+18:     /// The constructor touches no Unity objects. Batchmode remains headless.
+19:     /// </summary>
+20:     public sealed class SettingsEntryPoint : IDisposable
+21:     {
+22:         public const int SortingOrder = 10;
+23:         public const string PanelSettingsResource = "GameplayPanelSettings";
+24:         private readonly ISettingsSession session;
+25:         private readonly ISettingsScreenOpener opener;
+26:         private readonly IVisualTreeAssetLoader loader;
+27:         private readonly ICuvaraThemeService theme;
+28:         private readonly IScreenNavigator navigator;
+29:         private readonly SettingsModel settings;
+30:         private readonly ISettingsRuntime runtime;
+31:         private readonly HashSet<VisualElement> themedScreens = new HashSet<VisualElement>();
+32:         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
+33:         private GameObject host;
+34:         private VisualElement documentRoot;
+35:         private VisualElement tapDiagnosticRoot;
+36:         private DocumentSafeArea safeArea;
+37:         private SettingsEntryView view;
+38:         private SettingsEntryViewModel viewModel;
+39:         private bool started;
+40:         private bool disposed;
+41: 
+42:         public SettingsEntryPoint(ISettingsSession session, ISettingsScreenOpener opener,
+43:             IVisualTreeAssetLoader loader, ICuvaraThemeService theme, IScreenNavigator navigator,
+44:             SettingsModel settings, ISettingsRuntime runtime)
+45:         {
+46:             this.session = session ?? throw new ArgumentNullException(nameof(session));
+47:             this.opener = opener ?? throw new ArgumentNullException(nameof(opener));
+48:             this.loader = loader ?? throw new ArgumentNullException(nameof(loader));
+49:             this.theme = theme ?? throw new ArgumentNullException(nameof(theme));
+50:             this.navigator = navigator ?? throw new ArgumentNullException(nameof(navigator));
+51:             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+52:             this.runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+53:         }
+54: 
+55:         public void Start()
+56:         {
+57:             if (this.disposed || this.started || Application.isBatchMode) return;
+58:             this.started = true;
+59:             SettingsRuntime.ApplySavedPreferences(this.settings, this.runtime);
+60:             this.navigator.ScreenActivated += this.OnScreenActivated;
+61:             var settings = Resources.Load<PanelSettings>(PanelSettingsResource);
+62:             if (settings == null)
+63:             {
+64:                 Debug.LogWarning("[Settings] HUD entry unavailable: panel settings missing.");
+65:                 return;
+66:             }
+67:             this.CreateAsync(settings, this.lifetime.Token).Forget();
+68:         }
+69: 
+70:         public void Tick() => this.viewModel?.Refresh(this.session.HasSession);
+71: 
+72:         private async UniTask CreateAsync(PanelSettings settings, CancellationToken token)
+73:         {
+74:             try
+75:             {
+76:                 var layout = await this.loader.LoadAsync(SettingsEntryView.AssetKey);
+77:                 if (this.disposed || token.IsCancellationRequested) return;
+78:                 if (layout == null) throw new InvalidOperationException("Settings entry layout missing.");
+79:                 this.host = new GameObject("SettingsEntry");
+80:                 this.host.SetActive(false);
+81:                 var document = this.host.AddComponent<UIDocument>();
+82:                 document.panelSettings = settings;
+83:                 document.sortingOrder = SortingOrder;
+84:                 this.host.SetActive(true);
+85:                 this.documentRoot = document.rootVisualElement;
+86:                 this.documentRoot.pickingMode = PickingMode.Ignore;
+87:                 this.theme.Apply(this.documentRoot);
+88:                 this.view = new SettingsEntryView(layout);
+89:                 this.viewModel = new SettingsEntryViewModel(this.opener);
+90:                 this.view.Bind(this.viewModel);
+91:                 this.Tick();
+92:                 this.safeArea = EntryDocument.Mount(this.documentRoot, this.view);
+93:                 // Temporary first-tap diagnostic; removable after the device check.
+94:                 this.tapDiagnosticRoot = this.documentRoot.panel?.visualTree;
+95:                 this.tapDiagnosticRoot?.RegisterCallback<PointerDownEvent>(this.OnFirstPointerDown,
+96:                     TrickleDown.TrickleDown);
+97:             }
+98:             catch (OperationCanceledException) { }
+99:             catch (Exception exception)
+100:             {
+101:                 this.ReleaseView();
+102:                 Debug.LogWarning($"[Settings] HUD entry unavailable ({exception.GetType().Name}).");
+103:             }
+104:         }
+105: 
+106:         public void Dispose()
+107:         {
+108:             if (this.disposed) return;
+109:             this.disposed = true;
+110:             this.navigator.ScreenActivated -= this.OnScreenActivated;
+111:             foreach (var root in this.themedScreens) this.theme.Remove(root);
+112:             this.themedScreens.Clear();
+113:             this.lifetime.Cancel();
+114:             this.lifetime.Dispose();
+115:             this.ReleaseView();
+116:         }
+117: 
+118:         private void OnScreenActivated(IUIToolkitScreen screen)
+119:         {
+120:             // Theme roots are presentation resources: keep them out of the ViewModel and
+121:             // release the registration with the same ViewBindings that owns the inputs.
+122:             if (!(screen is SettingsViewModel) || !(screen.View is SettingsView settingsView)
+123:                 || settingsView.Bindings == null || !this.themedScreens.Add(settingsView.Root)) return;
+124:             var root = settingsView.Root;
+125:             this.theme.Apply(root);
+126:             settingsView.Bindings.Add(new ReleaseAction(() =>
+127:             {
+128:                 if (this.themedScreens.Remove(root)) this.theme.Remove(root);
+129:             }));
+130:         }
+131: 
+132:         private sealed class ReleaseAction : IDisposable
+133:         {
+134:             private Action release;
+135:             public ReleaseAction(Action release) => this.release = release;
+136:             public void Dispose()
+137:             {
+138:                 var action = this.release;
+139:                 this.release = null;
+140:                 action?.Invoke();
+141:             }
+142:         }
+143: 
+144:         private void OnFirstPointerDown(PointerDownEvent evt)
+145:         {
+146:             var panelRoot = this.tapDiagnosticRoot;
+147:             this.ReleaseTapDiagnostic();
+148:             var picked = panelRoot.panel.Pick(evt.position);
+149:             Debug.Log(SettingsTapDiagnostic.Format(evt.position, picked, panelRoot,
+150:                 this.view.Root.Q<Button>("open-settings")));
+151:         }
+152: 
+153:         private void ReleaseTapDiagnostic()
+154:         {
+155:             this.tapDiagnosticRoot?.UnregisterCallback<PointerDownEvent>(this.OnFirstPointerDown,
+156:                 TrickleDown.TrickleDown);
+157:             this.tapDiagnosticRoot = null;
+158:         }
+159: 
+160:         private void ReleaseView()
+161:         {
+162:             this.ReleaseTapDiagnostic();
+163:             this.view?.DestroySelf();
+164:             this.view = null;
+165:             this.viewModel = null;
+166:             this.safeArea?.Dispose();
+167:             this.safeArea = null;
+168:             if (this.documentRoot != null) this.theme.Remove(this.documentRoot);
+169:             this.documentRoot = null;
+170:             if (this.host != null) UnityEngine.Object.Destroy(this.host);
+171:             this.host = null;
+172:         }
+173:     }
+174: }
+
+Assets/Scripts/UI/Settings/SettingsEntryView.cs
+1: namespace Scripts.UI.Settings
+2: {
+3:     using Cuvara.UIToolkit.Utilities;
+4:     using Cuvara.UIToolkit.View;
+5:     using UnityEngine.UIElements;
+6: 
+7:     public sealed class SettingsEntryView : BaseBindableView<SettingsEntryViewModel>
+8:     {
+9:         public const string AssetKey = "Settings/SettingsEntry";
+10: 
+11:         public SettingsEntryView(VisualTreeAsset asset) : base(asset)
+12:         {
+13:             this.StretchToParent();
+14:             this.Root.pickingMode = PickingMode.Ignore;
+15:             this.Root.Require<VisualElement>("settings-entry").pickingMode = PickingMode.Ignore;
+16:         }
+17: 
+18:         protected override void OnBind(SettingsEntryViewModel viewModel, ViewBindings bindings)
+19:         {
+20:             var open = this.Root.Require<Button>("open-settings");
+21:             bindings.Visible(open, nameof(SettingsEntryViewModel.Visible));
+22:             bindings.Command(open, viewModel.Open);
+23:         }
+24:     }
+25: }
+
+Assets/Scripts/UI/Settings/SettingsScreenOpener.cs
+1: namespace Scripts.UI.Settings
+2: {
+3:     using System;
+4:     using Cuvara.UIToolkit.Flow;
+5:     using Cysharp.Threading.Tasks;
+6: 
+7:     public interface ISettingsScreenOpener
+8:     {
+9:         void Open();
+10:     }
+11: 
+12:     /// <summary>Opens once, skips duplicate/busy presses, and contains navigation failures.</summary>
+13:     public sealed class SettingsScreenOpener : ISettingsScreenOpener
+14:     {
+15:         private readonly IScreenNavigator navigator;
+16:         private bool running;
+17:         private bool failureLogged;
+18: 
+19:         public SettingsScreenOpener(IScreenNavigator navigator)
+20:         {
+21:             this.navigator = navigator ?? throw new ArgumentNullException(nameof(navigator));
+22:         }
+23: 
+24:         public void Open() => this.OpenAsync().Forget();
+25: 
+26:         public async UniTask OpenAsync()
+27:         {
+28:             if (this.running)
+29:             {
+30:                 UnityEngine.Debug.Log("[Settings] entry pressed: ignored (opening)");
+31:                 return;
+32:             }
+33:             if (this.navigator.IsBusy)
+34:             {
+35:                 UnityEngine.Debug.Log("[Settings] entry pressed: ignored (busy)");
+36:                 return;
+37:             }
+38:             if (this.navigator.Top is SettingsViewModel)
+39:             {
+40:                 UnityEngine.Debug.Log("[Settings] entry pressed: ignored (already open)");
+41:                 return;
+42:             }
+43:             this.running = true;
+44:             try
+45:             {
+46:                 // A duplicate click can arrive after the push completes. The HUD entry never
+47:                 // closes Settings; its own Back command (or navigator Back) owns that action.
+48:                 UnityEngine.Debug.Log("[Settings] entry pressed: opening");
+49:                 await this.navigator.PushAsync<SettingsViewModel>();
+50:             }
+51:             catch (OperationCanceledException) { }
+52:             catch (Exception exception)
+53:             {
+54:                 if (!this.failureLogged)
+55:                 {
+56:                     this.failureLogged = true;
+57:                     UnityEngine.Debug.LogWarning($"[Settings] screen navigation failed ({exception.GetType().Name}).");
+58:                 }
+59:             }
+60:             finally { this.running = false; }
+61:         }
+62:     }
+63: }
+
+Assets/Scripts/UI/Settings/SettingsTapDiagnostic.cs
+1: namespace Scripts.UI.Settings
+2: {
+3:     using System.Globalization;
+4:     using UnityEngine;
+5:     using UnityEngine.UIElements;
+6: 
+7:     /// <summary>Temporary first-tap diagnostic; removable after the device check.</summary>
+8:     public static class SettingsTapDiagnostic
+9:     {
+10:         public static string Format(Vector2 position, VisualElement picked, VisualElement panelRoot,
+11:             VisualElement entryButton)
+12:         {
+13:             var documentRoot = picked;
+14:             while (documentRoot?.parent != null && documentRoot.parent != panelRoot)
+15:                 documentRoot = documentRoot.parent;
+16:             if (documentRoot == panelRoot) documentRoot = null;
+17: 
+18:             var entryHit = entryButton != null && picked != null
+19:                 && (picked == entryButton || entryButton.Contains(picked));
+20:             return string.Format(CultureInfo.InvariantCulture,
+21:                 "[Settings] first tap at ({0:0.###}, {1:0.###}) picked {2} in {3} (entry button hit: {4})",
+22:                 position.x, position.y, Describe(picked), Describe(documentRoot), entryHit);
+23:         }
+24: 
+25:         private static string Describe(VisualElement element) => element == null ? "<none>"
+26:             : string.IsNullOrEmpty(element.name) ? element.GetType().Name : element.name;
+27:     }
+28: }
+
+Assets/Scripts/UI/Settings/SettingsView.cs
+1: namespace Scripts.UI.Settings
+2: {
+3:     using System.Collections.Generic;
+4:     using Cuvara.UIToolkit.Utilities;
+5:     using Cuvara.UIToolkit.View;
+6:     using UnityEngine.UIElements;
+7: 
+8:     /// <summary>Presentation and scoped bindings only; no persistence or session logic.</summary>
+9:     public sealed class SettingsView : BaseBindableView<SettingsViewModel>
+10:     {
+11:         public const string AssetKey = "Settings/Settings";
+12: 
+13:         public SettingsView(VisualTreeAsset asset) : base(asset) => this.StretchToParent();
+14: 
+15:         protected override void OnBind(SettingsViewModel viewModel, ViewBindings bindings)
+16:         {
+17:             var volume = this.Root.Require<Slider>("master-volume");
+18:             var quality = this.Root.Require<RadioButtonGroup>("graphics-quality");
+19:             var language = this.Root.Require<RadioButtonGroup>("language");
+20:             quality.choices = new List<string>(viewModel.QualityChoices);
+21:             language.choices = new List<string>(viewModel.LanguageChoices);
+22:             bindings.Value(volume, nameof(SettingsViewModel.MasterVolume));
+23:             bindings.Value(quality, nameof(SettingsViewModel.GraphicsQualityIndex));
+24:             bindings.Value(language, nameof(SettingsViewModel.LanguageIndex));
+25:             bindings.Enabled(volume, nameof(SettingsViewModel.CanEdit));
+26:             bindings.Enabled(quality, nameof(SettingsViewModel.CanChooseQuality));
+27:             bindings.Enabled(language, nameof(SettingsViewModel.CanEdit));
+28:             bindings.Command(this.Root.Require<Button>("close"), viewModel.Close);
+29:             bindings.Command(this.Root.Require<Button>("logout"), viewModel.RequestLogout);
+30:             bindings.Command(this.Root.Require<Button>("confirm-logout"), viewModel.Logout);
+31:             bindings.Command(this.Root.Require<Button>("cancel-logout"), viewModel.CancelLogout);
+32:             bindings.Visible(this.Root.Require<VisualElement>("logout-confirmation"), nameof(SettingsViewModel.ConfirmingLogout));
+33:             var error = this.Root.Require<Label>("error");
+34:             bindings.Text(error, nameof(SettingsViewModel.Error));
+35:             bindings.Visible(error, nameof(SettingsViewModel.HasError));
+36:             bindings.Visible(this.Root.Require<Label>("busy"), nameof(SettingsViewModel.Busy));
+37:         }
+38:     }
+39: }
+
+Assets/Scripts/UI/Settings/SettingsViewModel.cs
+1: namespace Scripts.UI.Settings
+2: {
+3:     using System;
+4:     using System.Collections.Generic;
+5:     using System.Threading;
+6:     using Cuvara.UIToolkit.Flow;
+7:     using Cuvara.UIToolkit.ViewModel;
+8:     using Cysharp.Threading.Tasks;
+9:     using Unity.Properties;
+10: 
+11:     /// <summary>Settings state and actions. Persistence belongs exclusively to SettingsModel.</summary>
+12:     public sealed class SettingsViewModel : BaseScreenViewModel
+13:     {
+14:         private readonly SettingsModel settings;
+15:         private readonly ISettingsSession session;
+16:         private readonly ISettingsRuntime runtime;
+17:         private readonly List<string> qualityChoices = new List<string>();
+18:         private CancellationTokenSource screenLifetime;
+19:         private bool open;
+20:         private bool hasPendingChanges;
+21:         private bool busy;
+22:         private bool confirmingLogout;
+23:         private string error = string.Empty;
+24: 
+25:         public SettingsViewModel(SettingsModel settings, ISettingsSession session, ISettingsRuntime runtime)
+26:         {
+27:             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+28:             this.session = session ?? throw new ArgumentNullException(nameof(session));
+29:             this.runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+30:             // SettingsModel supports indices 0..3. Preserve Unity's actual level names/order.
+31:             var names = runtime.QualityNames;
+32:             for (var i = 0; i < Math.Min(names.Count, 4); i++) this.qualityChoices.Add(names[i]);
+33:             this.Close = this.AsyncCommand(this.CloseAsync, () => !this.Busy);
+34:             this.RequestLogout = new UICommand(() => this.ConfirmingLogout = true, () => this.open && !this.Busy);
+35:             this.CancelLogout = new UICommand(() => this.ConfirmingLogout = false, () => !this.Busy);
+36:             this.Logout = this.AsyncCommand(this.LogoutAsync, () => this.open && this.ConfirmingLogout && !this.Busy);
+37:         }
+38: 
+39:         public IReadOnlyList<string> QualityChoices => this.qualityChoices;
+40:         // The shipped UXML is English; locale-provider mappings and test fixtures are not translations.
+41:         public IReadOnlyList<string> LanguageChoices { get; } = Array.AsReadOnly(new[] { "English" });
+42: 
+43:         [CreateProperty]
+44:         public float MasterVolume
+45:         {
+46:             get => this.open ? this.settings.MasterVolume : 1f;
+47:             set
+48:             {
+49:                 if (!this.CanEdit || float.IsNaN(value) || float.IsInfinity(value)) return;
+50:                 var clamped = Math.Max(0f, Math.Min(1f, value));
+51:                 if (this.settings.MasterVolume.Equals(clamped)) return;
+52:                 this.settings.SetMasterVolume(clamped);
+53:                 this.hasPendingChanges = true;
+54:                 this.runtime.ApplyMasterVolume(this.settings.MasterVolume);
+55:                 this.NotifyAlso(nameof(this.MasterVolume));
+56:             }
+57:         }
+58: 
+59:         [CreateProperty]
+60:         public string GraphicsQuality
+61:         {
+62:             get => this.qualityChoices.Count == 0 ? string.Empty : this.qualityChoices[this.ClampQuality(this.settings.GraphicsQuality)];
+63:             set
+64:             {
+65:                 if (!this.CanEdit) return;
+66:                 var index = this.qualityChoices.IndexOf(value);
+67:                 if (index < 0 || index == this.settings.GraphicsQuality) return;
+68:                 this.settings.SetGraphicsQuality(index);
+69:                 this.runtime.ApplyQualityLevel(this.settings.GraphicsQuality);
+70:                 this.Persist();
+71:                 this.NotifyAlso(nameof(this.GraphicsQuality), nameof(this.GraphicsQualityIndex));
+72:             }
+73:         }
+74: 
+75:         [CreateProperty]
+76:         public int GraphicsQualityIndex
+77:         {
+78:             get => this.ClampQuality(this.settings.GraphicsQuality);
+79:             set
+80:             {
+81:                 if (value >= 0 && value < this.qualityChoices.Count) this.GraphicsQuality = this.qualityChoices[value];
+82:             }
+83:         }
+84: 
+85:         [CreateProperty]
+86:         public string Language
+87:         {
+88:             get => "English";
+89:             set
+90:             {
+91:                 if (!this.CanEdit || value != "English" || this.settings.Language == "en") return;
+92:                 this.settings.SetLanguage("en");
+93:                 this.Persist();
+94:                 this.NotifyAlso(nameof(this.Language));
+95:             }
+96:         }
+97: 
+98:         [CreateProperty]
+99:         public int LanguageIndex
+100:         {
+101:             get => 0;
+102:             set { if (value == 0) this.Language = "English"; }
+103:         }
+104: 
+105:         [CreateProperty] public bool Busy => this.busy;
+106:         [CreateProperty] public bool CanEdit => this.open && !this.busy && !this.confirmingLogout;
+107:         [CreateProperty] public bool CanChooseQuality => this.CanEdit && this.qualityChoices.Count > 1;
+108:         [CreateProperty] public bool HasError => this.error.Length > 0;
+109:         [CreateProperty] public string Error => this.error;
+110:         [CreateProperty]
+111:         public bool ConfirmingLogout
+112:         {
+113:             get => this.confirmingLogout;
+114:             private set
+115:             {
+116:                 if (this.Set(ref this.confirmingLogout, value)) this.RefreshCommands();
+117:             }
+118:         }
+119: 
+120:         public AsyncUICommand Close { get; }
+121:         public UICommand RequestLogout { get; }
+122:         public UICommand CancelLogout { get; }
+123:         public AsyncUICommand Logout { get; }
+124: 
+125:         protected override UniTask OnInitializeAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
+126:         {
+127:             this.Open(subscriptions, cancellationToken);
+128:             return UniTask.CompletedTask;
+129:         }
+130: 
+131:         /// <summary>Loads display values only; public for isolated EditMode tests.</summary>
+132:         public void Open(ScreenSubscriptions subscriptions, CancellationToken cancellationToken = default)
+133:         {
+134:             if (subscriptions == null) throw new ArgumentNullException(nameof(subscriptions));
+135:             cancellationToken.ThrowIfCancellationRequested();
+136:             SettingsRuntime.LoadPreferences(this.settings, this.runtime);
+137:             this.screenLifetime?.Cancel();
+138:             this.screenLifetime?.Dispose();
+139:             var currentLifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+140:             this.screenLifetime = currentLifetime;
+141:             this.open = true;
+142:             this.confirmingLogout = false;
+143:             this.SetError(string.Empty);
+144:             subscriptions.AddAction(() =>
+145:             {
+146:                 if (!ReferenceEquals(this.screenLifetime, currentLifetime)) return;
+147:                 this.screenLifetime = null;
+148:                 this.open = false;
+149:                 currentLifetime.Cancel();
+150:                 currentLifetime.Dispose();
+151:                 this.RefreshCommands();
+152:                 // Commit the final slider value on every close path, including navigator Back.
+153:                 if (this.hasPendingChanges) this.Persist();
+154:             });
+155:             this.NotifyAlso(nameof(this.MasterVolume), nameof(this.GraphicsQuality), nameof(this.GraphicsQualityIndex),
+156:                 nameof(this.Language), nameof(this.LanguageIndex), nameof(this.ConfirmingLogout));
+157:             this.RefreshCommands();
+158:         }
+159: 
+160:         protected override bool OnBackRequested()
+161:         {
+162:             if (this.Busy) return true;
+163:             if (!this.ConfirmingLogout) return false;
+164:             this.ConfirmingLogout = false;
+165:             return true;
+166:         }
+167: 
+168:         private int ClampQuality(int value) => Math.Max(0, Math.Min(value, Math.Max(0, this.qualityChoices.Count - 1)));
+169: 
+170:         private void Persist()
+171:         {
+172:             this.settings.Save();
+173:             this.hasPendingChanges = false;
+174:         }
+175: 
+176:         private async UniTask CloseAsync(CancellationToken cancellationToken)
+177:         {
+178:             try { await this.Nav.PopAsync(); }
+179:             catch (OperationCanceledException) { }
+180:             catch (Exception) { this.SetError("Settings could not close. Try Back again."); }
+181:         }
+182: 
+183:         private async UniTask LogoutAsync(CancellationToken cancellationToken)
+184:         {
+185:             if (!this.open || this.Busy || !this.ConfirmingLogout) return;
+186:             var currentLifetime = this.screenLifetime;
+187:             if (currentLifetime == null || currentLifetime.IsCancellationRequested) return;
+188:             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, currentLifetime.Token);
+189:             this.busy = true;
+190:             this.SetError(string.Empty);
+191:             this.RefreshCommands();
+192:             try { await this.session.LogoutAsync(linked.Token); }
+193:             catch (OperationCanceledException) when (linked.IsCancellationRequested) { }
+194:             catch (Exception)
+195:             {
+196:                 if (this.open && !linked.IsCancellationRequested) this.SetError("Logout failed. Please try again.");
+197:             }
+198:             finally
+199:             {
+200:                 this.busy = false;
+201:                 this.RefreshCommands();
+202:             }
+203:         }
+204: 
+205:         private void SetError(string value)
+206:         {
+207:             if (this.Set(ref this.error, value, nameof(this.Error))) this.NotifyAlso(nameof(this.HasError));
+208:         }
+209: 
+210:         private void RefreshCommands()
+211:         {
+212:             this.NotifyAlso(nameof(this.Busy), nameof(this.CanEdit), nameof(this.CanChooseQuality));
+213:             this.Close.RaiseCanExecuteChanged();
+214:             this.RequestLogout.RaiseCanExecuteChanged();
+215:             this.CancelLogout.RaiseCanExecuteChanged();
+216:             this.Logout.RaiseCanExecuteChanged();
+217:         }
+218:     }
+219: }
+
+Assets/Scripts/UI/Settings/SettingsRuntime.cs
+1: namespace Scripts.UI.Settings
+2: {
+3:     using System.Collections.Generic;
+4:     using Cuvara.UIToolkit.Flow;
+5:     using UnityEngine;
+6: 
+7:     /// <summary>Runtime seam so ViewModel tests do not change the Editor's quality or audio.</summary>
+8:     public interface ISettingsRuntime
+9:     {
+10:         IReadOnlyList<string> QualityNames { get; }
+11:         float CurrentMasterVolume { get; }
+12:         int CurrentQualityLevel { get; }
+13:         void ApplyMasterVolume(float masterVolume);
+14:         void ApplyQualityLevel(int qualityLevel);
+15:     }
+16: 
+17:     /// <summary>Applies only the audio and graphics values exposed by the client screen.</summary>
+18:     public sealed class SettingsRuntime : ISettingsRuntime
+19:     {
+20:         // Mirrors SettingsModel's private keys; SettingsPersistenceTests guards this coupling.
+21:         private const string MasterVolumeKey = "settings.master_volume";
+22:         private const string GraphicsQualityKey = "settings.graphics_quality";
+23: 
+24:         public IReadOnlyList<string> QualityNames => QualitySettings.names;
+25:         public float CurrentMasterVolume => AudioListener.volume;
+26:         public int CurrentQualityLevel => QualitySettings.GetQualityLevel();
+27: 
+28:         public void ApplyMasterVolume(float masterVolume) => AudioListener.volume = masterVolume;
+29: 
+30:         public void ApplyQualityLevel(int qualityLevel) => QualitySettings.SetQualityLevel(qualityLevel, true);
+31: 
+32:         /// <summary>Loads display values without saving preferences or changing the runtime.</summary>
+33:         public static void LoadPreferences(SettingsModel settings, ISettingsRuntime runtime)
+34:         {
+35:             settings.Load();
+36:             // SettingsModel's defaults are not the active platform's audio or quality defaults.
+37:             var volume = PlayerPrefs.HasKey(MasterVolumeKey) ? settings.MasterVolume : runtime.CurrentMasterVolume;
+38:             settings.SetMasterVolume(float.IsNaN(volume) || float.IsInfinity(volume) ? 1f : volume);
+39:             var quality = PlayerPrefs.HasKey(GraphicsQualityKey) ? settings.GraphicsQuality : runtime.CurrentQualityLevel;
+40:             var maxQuality = Mathf.Max(0, Mathf.Min(runtime.QualityNames.Count, 4) - 1);
+41:             settings.SetGraphicsQuality(Mathf.Clamp(quality, 0, maxQuality));
+42:             settings.SetLanguage("en");
+43:         }
+44: 
+45:         /// <summary>Restores saved choices at scene startup; missing values retain their live defaults.</summary>
+46:         public static void ApplySavedPreferences(SettingsModel settings, ISettingsRuntime runtime)
+47:         {
+48:             if (!PlayerPrefs.HasKey(MasterVolumeKey) && !PlayerPrefs.HasKey(GraphicsQualityKey)) return;
+49:             LoadPreferences(settings, runtime);
+50:             runtime.ApplyMasterVolume(settings.MasterVolume);
+51:             runtime.ApplyQualityLevel(settings.GraphicsQuality);
+52:         }
+53:     }
+54: }
+
+Assets/Scripts/UI/Account/AccountEntryView.cs
+1: namespace Scripts.UI.Account
+2: {
+3:     using Cuvara.UIToolkit.Utilities;
+4:     using Cuvara.UIToolkit.View;
+5:     using UnityEngine.UIElements;
+6: 
+7:     /// <summary>
+8:     /// The in-world "Secure account" entry: a single small button bound to
+9:     /// <see cref="AccountEntryViewModel"/>. The ONLY layer of the entry that knows UI Toolkit.
+10:     /// </summary>
+11:     /// <remarks>
+12:     /// The layout is the Addressable <see cref="AssetKey"/>, loaded through the same
+13:     /// <c>IVisualTreeAssetLoader</c> the navigator uses, so the DI host needs no scene object
+14:     /// and no Resources folder. The root fills its parent but takes no picks; only the button
+15:     /// does, so the entry never blocks the gameplay view under it.
+16:     /// </remarks>
+17:     public sealed class AccountEntryView : BaseBindableView<AccountEntryViewModel>
+18:     {
+19:         /// <summary>The Addressables address of <c>Assets/UI/Account/AccountEntry.uxml</c>.</summary>
+20:         public const string AssetKey = "AccountEntry";
+21: 
+22:         private readonly Button open;
+23: 
+24:         public AccountEntryView(VisualTreeAsset asset) : base(asset)
+25:         {
+26:             this.StretchToParent();
+27:             this.Root.pickingMode = PickingMode.Ignore;
+28:             this.open = this.Root.Require<Button>("open");
+29:         }
+30: 
+31:         protected override void OnBind(AccountEntryViewModel viewModel, ViewBindings bindings)
+32:         {
+33:             bindings.Visible(this.open, nameof(AccountEntryViewModel.Visible));
+34:             bindings.Command(this.open, viewModel.Open);
+35:         }
+36:     }
+37: }
+
+Assets/Scripts/UI/Hud/EntryDocument.cs
+1: namespace Scripts.UI.Hud
+2: {
+3:     using Cuvara.UIToolkit.View;
+4:     using Scripts.UI.Hud.SafeArea;
+5:     using UnityEngine.UIElements;
+6: 
+7:     /// <summary>Shares the mounting lifecycle of the gameplay and HUD entry documents.</summary>
+8:     public static class EntryDocument
+9:     {
+10:         /// <remarks>
+11:         /// Show resets the root's picking mode to Position, so set Ignore afterwards.
+12:         /// A full-screen root at Position swallows taps aimed at another document on
+13:         /// the same panel: Settings never received clicks while Secure account did.
+14:         /// Keep the always-on entry root pass-through so only its controls (Buttons) take picks.
+15:         /// </remarks>
+16:         public static DocumentSafeArea Mount(VisualElement documentRoot, BaseUIToolkitView view)
+17:         {
+18:             documentRoot.Add(view.Root);
+19:             var safeArea = DocumentSafeArea.Attach(documentRoot);
+20:             view.Show();
+21:             view.Root.pickingMode = PickingMode.Ignore;
+22:             return safeArea;
+23:         }
+24:     }
+25: }
+
+Assets/UI/Settings/Resources/Settings/Settings.uxml
+1: <ui:UXML xmlns:ui="UnityEngine.UIElements">
+2:     <Style src="Settings.uss" />
+3:     <ui:VisualElement class="settings-screen">
+4:         <ui:VisualElement class="settings-panel">
+5:             <ui:Label text="Settings" class="settings-title" />
+6:             <ui:ScrollView class="settings-scroll" horizontal-scroller-visibility="Hidden">
+7:                 <ui:Label text="Master volume" class="settings-label" />
+8:                 <ui:Slider name="master-volume" low-value="0" high-value="1" value="1" class="settings-input" tooltip="Master volume from muted to full volume" />
+9:                 <ui:Label text="Graphics quality" class="settings-label" />
+10:                 <ui:RadioButtonGroup name="graphics-quality" class="settings-input" />
+11:                 <ui:Label text="Language" class="settings-label" />
+12:                 <ui:RadioButtonGroup name="language" class="settings-input" />
+13:                 <ui:Label text="English is the available client language." class="settings-caption" />
+14:                 <ui:Button name="logout" text="Log out" class="settings-button" />
+15:                 <ui:VisualElement name="logout-confirmation" class="settings-confirmation">
+16:                     <ui:Label text="Log out and return to login?" class="settings-label" />
+17:                     <ui:Button name="cancel-logout" text="Stay signed in" class="settings-button" />
+18:                     <ui:Button name="confirm-logout" text="Confirm logout" class="settings-button settings-button--primary" />
+19:                 </ui:VisualElement>
+20:                 <ui:Label name="busy" text="Logging out..." class="settings-caption" />
+21:                 <ui:Label name="error" class="settings-caption" />
+22:             </ui:ScrollView>
+23:             <ui:Button name="close" text="Back" class="settings-button settings-button--primary" />
+24:         </ui:VisualElement>
+25:     </ui:VisualElement>
+26: </ui:UXML>
+
+Assets/UI/Settings/Resources/Settings/SettingsEntry.uss
+1: /* Lower left: gameplay is upper right, account is lower right, HUD is upper left.
+2:    256px at the 1920 reference width becomes a 96px target on the 720px phone. */
+3: .settings-entry { flex-grow: 1; }
+4: .settings-entry-button {
+5:     position: absolute;
+6:     left: 48px;
+7:     bottom: 48px;
+8:     min-width: 320px;
+9:     min-height: 256px;
+10:     padding-left: 32px;
+11:     padding-right: 32px;
+12:     font-size: 64px;
+13:     border-radius: var(--cuvara-radius-md, 8px);
+14:     background-color: var(--cuvara-color-primary, rgb(51, 128, 230));
+15:     color: var(--cuvara-color-on-primary, white);
+16: }
+17: .settings-entry-button:hover, .settings-entry-button:focus, .settings-entry-button:active {
+18:     background-color: var(--cuvara-color-primary, rgb(51, 128, 230));
+19:     color: var(--cuvara-color-on-primary, white);
+20: }
+
+Assets/UI/Account/SecureAccount.uxml
+1: <ui:UXML xmlns:ui="UnityEngine.UIElements">
+2:     <Style src="SecureAccount.uss" />
+3:     <ui:VisualElement class="secure-account-scrim">
+4:         <ui:VisualElement class="secure-account-panel">
+5:             <ui:Label text="Secure your account" class="secure-account-title" />
+6:             <ui:Label text="Link an email and password so you can recover this character on another device or after reinstalling." class="secure-account-caption" />
+7:             <ui:Label name="status" class="secure-account-status" />
+8:             <ui:TextField name="email" label="Email" class="secure-account-field" />
+9:             <ui:TextField name="password" label="Password" password="true" class="secure-account-field" />
+10:             <ui:Button name="link" text="Link email" class="secure-account-button secure-account-button--primary" />
+11:             <ui:Label name="busy" text="Please wait..." class="secure-account-busy" />
+12:             <ui:Label name="error" class="secure-account-error" />
+13:             <ui:Button name="close" text="Close" class="secure-account-button" />
+14:         </ui:VisualElement>
+15:     </ui:VisualElement>
+16: </ui:UXML>
+
+SettingsModel at locked UIToolkit 7b03bdd8fb99c3eabcc6142b502f2ecce2c5c601
+using System;
+using UnityEngine;
+
+namespace Cuvara.UIToolkit.Flow
+{
+    /// <summary>
+    /// Data model for common game settings. Loads from and saves to PlayerPrefs.
+    /// </summary>
+    public sealed class SettingsModel
+    {
+        private const string KeyMasterVolume = "settings.master_volume";
+        private const string KeyMusicVolume = "settings.music_volume";
+        private const string KeySfxVolume = "settings.sfx_volume";
+        private const string KeyGraphicsQuality = "settings.graphics_quality";
+        private const string KeyFullscreen = "settings.fullscreen";
+        private const string KeyVSync = "settings.vsync";
+        private const string KeyLanguage = "settings.language";
+
+        /// <summary>Raised when any setting changes.</summary>
+        public event Action Changed;
+
+        /// <summary>Master volume 0–1.</summary>
+        public float MasterVolume { get; private set; }
+
+        /// <summary>Music volume 0–1.</summary>
+        public float MusicVolume { get; private set; }
+
+        /// <summary>SFX volume 0–1.</summary>
+        public float SfxVolume { get; private set; }
+
+        /// <summary>Graphics quality index (0=Low, 1=Medium, 2=High, 3=Ultra).</summary>
+        public int GraphicsQuality { get; private set; }
+
+        /// <summary>Fullscreen mode.</summary>
+        public bool Fullscreen { get; private set; }
+
+        /// <summary>VSync enabled.</summary>
+        public bool VSync { get; private set; }
+
+        /// <summary>Language code (e.g. "en", "vi").</summary>
+        public string Language { get; private set; }
+
+        /// <summary>Loads all settings from PlayerPrefs with defaults.</summary>
+        public void Load()
+        {
+            MasterVolume = PlayerPrefs.GetFloat(KeyMasterVolume, 1f);
+            MusicVolume = PlayerPrefs.GetFloat(KeyMusicVolume, 0.8f);
+            SfxVolume = PlayerPrefs.GetFloat(KeySfxVolume, 1f);
+            GraphicsQuality = PlayerPrefs.GetInt(KeyGraphicsQuality, 2);
+            Fullscreen = PlayerPrefs.GetInt(KeyFullscreen, 1) == 1;
+            VSync = PlayerPrefs.GetInt(KeyVSync, 1) == 1;
+            Language = PlayerPrefs.GetString(KeyLanguage, "en");
+        }
+
+        /// <summary>Saves all settings to PlayerPrefs.</summary>
+        public void Save()
+        {
+            PlayerPrefs.SetFloat(KeyMasterVolume, MasterVolume);
+            PlayerPrefs.SetFloat(KeyMusicVolume, MusicVolume);
+            PlayerPrefs.SetFloat(KeySfxVolume, SfxVolume);
+            PlayerPrefs.SetInt(KeyGraphicsQuality, GraphicsQuality);
+            PlayerPrefs.SetInt(KeyFullscreen, Fullscreen ? 1 : 0);
+            PlayerPrefs.SetInt(KeyVSync, VSync ? 1 : 0);
+            PlayerPrefs.SetString(KeyLanguage, Language);
+            PlayerPrefs.Save();
+        }
+
+        public void SetMasterVolume(float v) { MasterVolume = Mathf.Clamp01(v); Changed?.Invoke(); }
+        public void SetMusicVolume(float v) { MusicVolume = Mathf.Clamp01(v); Changed?.Invoke(); }
+        public void SetSfxVolume(float v) { SfxVolume = Mathf.Clamp01(v); Changed?.Invoke(); }
+        public void SetGraphicsQuality(int q) { GraphicsQuality = Mathf.Clamp(q, 0, 3); Changed?.Invoke(); }
+        public void SetFullscreen(bool f) { Fullscreen = f; Changed?.Invoke(); }
+        public void SetVSync(bool v) { VSync = v; Changed?.Invoke(); }
+        public void SetLanguage(string lang) { Language = lang ?? "en"; Changed?.Invoke(); }
+
+        /// <summary>Applies graphics settings to Unity runtime.</summary>
+        public void Apply()
+        {
+            var listenerType = System.Type.GetType("UnityEngine.AudioListener, UnityEngine.AudioModule");
+            if (listenerType != null)
+            {
+                var volumeProp = listenerType.GetProperty("volume", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                volumeProp?.SetValue(null, MasterVolume);
+            }
+
+            QualitySettings.SetQualityLevel(GraphicsQuality, true);
+            Screen.fullScreen = Fullscreen;
+            QualitySettings.vSyncCount = VSync ? 1 : 0;
+        }
+    }
+}
+
+Post-END read-only git show at client f7913645657f4dede7dd4279e2e54edd060bb546:ProjectSettings/QualitySettings.asset; Select-String quality names and excluded platforms with one context line.
+    - serializedVersion: 4
+>     name: Mobile
+      pixelLightCount: 2
+      terrainMaxTrees: 50
+>     excludedTargetPlatforms:
+>     - Standalone
+    - serializedVersion: 4
+>     name: PC
+      pixelLightCount: 2
+      terrainMaxTrees: 50
+>     excludedTargetPlatforms:
+>     - Android
+>     - iPhone
+    m_TextureMipmapLimitGroupNames: []
+    m_PerPlatformDefaultQuality:
+>     Android: 0
+      GameCoreScarlett: 1
+      Stadia: 0
+>     Standalone: 1
+      WebGL: 0
+      XboxOne: 0
+>     iPhone: 0
+      tvOS: 0

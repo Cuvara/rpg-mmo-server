@@ -1,6 +1,6 @@
 # Android device UI check: SM-A025F
 
-**Result: Attempt 1 FAIL (0 PASS, 3 FAIL, 3 FAIL-blocked); Attempt 2 FAIL (1 PASS, 3 FAIL, 2 FAIL-blocked); Attempt 3 FAIL (6 PASS, 1 FAIL across 7 screen/arm rows).** Attempt 1: Login reaches the picker, but fails the registered clean-log criterion; HUD overlaps revealed system bars; matchmaking cannot load its layout. Friends/chat reporting and settings could not be opened. Expectations below were written before phone input or cloud requests and are retained unchanged.
+**Result: Attempt 1 FAIL (0 PASS, 3 FAIL, 3 FAIL-blocked); Attempt 2 FAIL (1 PASS, 3 FAIL, 2 FAIL-blocked); Attempt 3 FAIL (6 PASS, 1 FAIL across 7 screen/arm rows); Attempt 4 PARTIAL (Settings only: 6 PASS, 0 FAIL, 1 FAIL-blocked; quality change unavailable).** Attempt 1: Login reaches the picker, but fails the registered clean-log criterion; HUD overlaps revealed system bars; matchmaking cannot load its layout. Friends/chat reporting and settings could not be opened. Expectations below were written before phone input or cloud requests and are retained unchanged.
 
 ## Objects and pre-use checks
 
@@ -285,3 +285,100 @@ The adapted `check-evidence.py` compiles Python in memory and parses JSON/JSONL,
 Worker pattern scan: **33 text files**, **0 IPv4, endpoint-host, account/character UUID or private-key markers**, and **0 matches each** for targeted serial, local username, phone character name, phone id and final peer id. The 5 reviewed package-namespace matches are **4 Unity activity namespace references** and **1 optional Android class package in the redaction rule**; **0 unrelated installed-app package ids**. No `CLOUD_TEST_*` values are available for worker-side literal matching (0 targets). All **23/23 screenshots inspected**, **10 masked**. Command: `python -B backend/docs/measurements/2026-12-26-android-device-ui-check/attempt-3/scan-evidence.py`; initial scanner flagged the public WebSocket handshake GUID as an identity-shaped literal, so its source constant was split without changing its value and the pattern scan passed. No account UUID was the cause of that tooling-only false positive.
 
 Pattern scans are run by this worker. Literal-value server-key and Nakama-host scans are run by the parent in its credential-bearing environment with `scan-evidence.py`, using `CUVARA_PEER_SERVER_KEY` and `CUVARA_NAKAMA_HOST`. That run writes the committed `privacy-scan.json`; its `targeted_values` records counts keyed by environment-variable name only, never credential or host values. This text claims no literal key/host count. The worker never re-reads cloud credentials after END.
+
+## Attempt 4 (2026-12-27, Settings only)
+
+### Objects and pre-use checks
+
+Build / Development run **52054878500**, attempt 1, success on develop **f7913645657f4dede7dd4279e2e54edd060bb546** (PR #208), cloud-test; artifact `IndieRPGMMOAdventure_0.5.0_20_development_android_apk` downloaded into a new empty directory outside the repository. APK SHA-256 **11fb1c70a126c834d510e7f9dc8d718f12ed2727d7510ced1b553cc3fbc85c07**. Aapt: package `com.cuvara.indierpgmmo`, version 0.5.0 / **20**, native `armeabi-v7a` and `arm64-v8a`; **6 .so libraries per ABI**; **0 FOREGROUND_SERVICE permissions**. Allowlisted build excerpts confirm status URL check passed, server key True, TLS pin True, transport key False and SGL identity match. No credential values retained.
+
+Client Netcode v0.57.1 resolves through exact-SHA GitHub manifest/lock to **54a076d2e2c365add895b7e0be7286235eedb542**, protocol Current **3**. The sole pre-GO public `/status` GET at **2026-12-27 05:07:24.650Z** returned HTTP 200, ok true, zero players/connections, six entities/enemies. It does not expose a protocol range or deployed SHA; latest successful develop CD and exact-SHA server source establish the compatible **2..3** range. Host free RAM **18,568,616 KiB (17.71 GiB)** exceeds 4 GiB. No phone step occurs before explicit GO.
+
+Exact-SHA source review covers Settings entry/panel/diagnostics, Secure account, Unity command-line handling, and SettingsModel/PlayerPrefs persistence. The entry document roots must remain pickingMode Ignore after Show(). Volume applies live and saves on close; quality saves on selection; reopening reloads saved preferences. Only **English** ships; the language row uses the render-only rule below. Source review establishes the planned inputs, never an observed UI PASS.
+
+### Registered procedure and PASS criteria (written before phone use)
+
+Phone only, same SM-A025F / Android 12 / 32-bit userland. Maximum window **25 minutes**, within the authorized 30-minute limit. Start only after lead GO with START UTC. Perform one START public `/status` GET. Save exact stay-awake, accelerometer_rotation and user_rotation; wake with KEYCODE_WAKEUP, enable USB stay-awake and lock portrait. Install verified APK with `adb install -r`; uninstall only the tested package if its signature mismatches. Launch declared `com.unity3d.player.UnityPlayerGameActivity` with Unity extra `-cuvara-auto-login 0`; relock portrait after every launch and verify both rotation values before every capture. Guest login -> character -> Play reaches the world. Zero owner clicks: all input uses `adb shell input tap/swipe/keyevent/text`.
+
+| Control | Registered operation | PASS criterion |
+|---|---|---|
+| Settings entry | ONE tap on unobstructed lower-left HUD entry | Settings opens; quote `[Settings] first tap at ...` picked-element line and `[Settings] entry pressed: ...`; capture panel |
+| Volume | Record original slider position/value; change; close; reopen with one tap | Visible before/after change remains after reopen; capture changed and reopened state |
+| Quality | Record original level; choose a different level; close/reopen | New selection remains selected; capture changed and reopened state |
+| Language | If multiple locales ship, change and restore; otherwise tap English | Single-locale rule: English renders, tap causes no error, English remains selected; no translation-switch claim |
+| Close/reopen persistence | Back closes to world; one entry tap reopens; restore original volume and quality, close/reopen again | Changed values persist; restored originals are visibly confirmed; capture restoration |
+| Secure account re-check | Close Settings; ONE lower-right entry tap; close modal | Modal opens and closes by adb; capture; no account-link data entered |
+| Logout -> Login | Reopen Settings; Log out; capture confirmation; Confirm logout LAST | Login screen appears; capture confirmation and Login; no subsequent login |
+
+Each row additionally requires responsive visible controls, panel fit in the display/safe regions, and **0 Unity error lines or exception diagnostics during its step**. Observed defects grade FAIL; a prerequisite or undeliverable adb input grades FAIL-blocked with cause. Each row has screenshot evidence and before/after/persistence/logcat fields. Volume has no numeric label: if unavailable, report normalized track position as an estimate and use visible before/after thumb position for persistence. Never infer sound output or a preference-file value from the slider alone.
+
+Force-stop only the tested package at end, restore all three exact saved settings and read them back, verify no app PID, and immediately send `SETTINGS END <UTC>` to the lead. No local Unity player, peer harness, Nakama call, Docker, SSH, secrets, report submission or matchmaking operation is part of this attempt. Evidence goes only to [`attempt-4/`](2026-12-26-android-device-ui-check/attempt-4/); originals remain outside the repository. Retain only filtered geometry and Unity diagnostics; mask visible identities/endpoints and notification icons before export. Static privacy scan and in-memory Python syntax / JSON / JSONL checks follow teardown; no test suites.
+
+### Results and window
+
+GO/freeze: **START 2026-12-27 05:10Z**, freeze on 05:09Z, hard stop **05:39Z**. Actual END **05:14:25.190Z**, **4 min 25.190 s** after START. Force-stop at 05:14:24.892Z; exact original stay-awake **7**, accelerometer_rotation **1** and user_rotation **0** restored and read back; app PID absent. END sent immediately, then relayed in the GO thread so the lead received active mail. No phone/cloud service call followed teardown; subsequent work was offline evidence export and local source inspection. Zero owner clicks, zero peer harness, zero worker Nakama calls.
+
+START public status GET: HTTP 200, ok true, zero players/connections, six entities/enemies (`status-start.json`). Saved device geometry: **720x1600**, **280 dpi**, Android 12, `armeabi-v7a,armeabi`; top cutout **45 px**, bounds **(272,0)-(448,45)**, status frame **(0,0)-(720,45)** and navigation frame **(0,1516)-(720,1600)**. Settings panel bounds approximately **(60,354)-(660,1208)**, confirmation panel **(60,205)-(660,1357)**; both fit clear of cutout and bar regions. Bars were not deliberately revealed in this Settings-only attempt. Preflight found **0 prohibited Unity/Docker/SSH processes and 0 unity-test.lock files**.
+
+`adb install -r` reported signature mismatch; only `com.cuvara.indierpgmmo` was uninstalled, then the verified APK installed successfully. Declared GameActivity launch with the Unity auto-login override showed Login. Guest -> new character -> Play reached world; only this fresh test guest was used and left intact. Portrait lock was applied after launch and both rotation values were verified as **0/0 before all 18 raw captures**, including the 16 retained screenshots.
+
+All paths below are relative to [`attempt-4/`](2026-12-26-android-device-ui-check/attempt-4/). No row claims quality-change persistence. Log windows use device UTC+7; each listed step has **0 Unity E lines and 0 exception mentions**. Empty diagnostic excerpts mean no selected headlines in that interval, with counters still covering all Unity-filtered lines.
+
+| Control | How operated / screenshots | Before -> after | Persistence | Unity logcat | Verdict and cause |
+|---|---|---|---|---|---|
+| Settings entry | Bare world in `screen-settings-unobstructed.png`; ONE tap **(80,1450)** at **05:12:14.073Z** -> `screen-settings-first.png` | World -> fitting Settings panel | All five entry taps across run opened the panel | `logcat-settings-entry.txt`, 12:12:12-12:12:25: 0 E, 0 exceptions; entry-pressed marker | **PASS**: one unobstructed tap opens Settings |
+| Volume | Swipe **(615,547)->(300,547), 600 ms**; Back **(360,1135)**; entry **(80,1450)**; `screen-volume-changed.png`, `screen-volume-closed.png`, `screen-volume-reopened.png` | Maximum **1.00** -> estimated **0.39**; thumb x=615 -> x=300 at y=547 | Reopened thumb remains x=300; later original maximum restored | `logcat-volume.txt`, 12:12:25-12:12:53: 0 E, 0 exceptions | **PASS**: visible change survives close/reopen; numeric after-value is a position estimate, not a preference read |
+| Quality | Tap sole radio **(102,705)**; Back, entry; `screen-quality-tapped.png`, `screen-quality-reopened.png` | **Mobile -> Mobile**; sole choice visibly disabled | Original remains; alternate level/persistence cannot be tested | `logcat-quality.txt`, 12:12:53-12:13:12: 0 E, 0 exceptions | **FAIL-blocked**: Android build has only one quality choice; no different level exists to select; adb input delivered |
+| Language | Tap English radio **(101,868)**; `screen-language-tapped.png` | **English -> English** | Same selected English remains through later reopen; no locale switch claimed | `logcat-language.txt`, 12:13:12-12:13:18: 0 E, 0 exceptions | **PASS (render-only)**: English and availability caption render, tap leaves English selected without error |
+| Close/reopen persistence | Back -> world -> one-tap reopen; restore volume via swipe **(300,547)->(633,547), 600 ms**; Back/reopen again; `screen-volume-closed.png`, `screen-volume-reopened.png`, `screen-values-restored.png`, `screen-restored-reopened.png` | Changed thumb x=300 survives first reopen; restored thumb x=615 / maximum **1.00** survives final reopen; quality stays Mobile | **Volume PASS**, original volume restored; quality unchanged and change-persistence blocked as above | `logcat-volume.txt` and `logcat-persistence-restoration.txt`, latter 12:13:18-12:13:40: 0 E, 0 exceptions | **PASS for observed close/reopen and volume restoration**; does not include unavailable quality-change persistence |
+| Secure account re-check | Close Settings; ONE tap **(690,1503)** at **05:13:41.014Z**; modal Close **(360,850)**; `screen-secure-open.png`, `screen-secure-closed.png` | World -> fitting Secure your account modal -> world | Not applicable; no linking data entered | `logcat-secure-account.txt`, 12:13:40-12:13:59: 0 E, 0 exceptions | **PASS**: entry opens on one tap and Close dismisses |
+| Logout -> Login | Reopen Settings once; Log out **(360,1025)**; Confirm logout **(360,1162)** at **05:14:11.535Z**; `screen-logout-confirmation.png`, `screen-logout-login.png` | Settings -> `Log out and return to login?` with Stay signed in / Confirm logout -> **Login** | Final state; no subsequent login | `logcat-logout.txt`, 12:13:59-12:14:15: 0 E, 0 exceptions; `[Settings] logout`, state Ended, waiting for login screen | **PASS**: confirmation rendered and final Login visibly confirmed |
+
+### Exact diagnostics and comparison with Attempt 3
+
+Both requested diagnostic lines were observed; the one-shot diagnostic fired on the earlier guest-login tap, so it does **not** identify the picked element for the Settings HUD tap:
+
+```text
+12-27 12:11:20.157 I Unity: [Settings] first tap at (960, 1978.667) picked guest in EconomyUI-container (entry button hit: False)
+12-27 12:12:13.466 I Unity: [Settings] entry pressed: opening
+```
+
+The first diagnostic is in `logcat-prerequisites.txt`; the second in `logcat-settings-entry.txt`; `run-audit.json` retains the timestamped diagnostic lines. Its panel coordinates differ from physical pixels; they are quoted without treating them as adb coordinates. First Settings input host time **05:12:14.073Z** corresponds approximately to device **12:12:13.466**. Device clock is about 0.6 seconds behind host; no latency measurement is claimed. The cumulative final capture contains **1 first-tap marker, 5 entry-pressed markers and 1 logout marker; 0 Unity E lines, 0 exception mentions, 0 ClassNotFoundException and 0 AssetPackManager markers**.
+
+Attempt 3 Settings was **FAIL**: the same unobstructed center tap never opened the panel and zero entry-pressed lines appeared. Attempt 4 entry is **PASS**, with a visible panel and entry diagnostic on the first tap. Volume, English render-only, close/reopen, Secure account and confirmed logout are now observed PASS. Quality change remains **FAIL-blocked** by this build's sole Android level, so the overall Settings-only result is **PARTIAL: 6 PASS, 0 FAIL, 1 FAIL-blocked**. Login/HUD/social/report/matchmaking verdicts from Attempt 3 are retained unchanged and are not regraded here.
+
+Read-only post-END `git show f7913645:ProjectSettings/QualitySettings.asset` confirms Mobile excludes Standalone, PC excludes Android/iPhone, and Android default is 0. `SettingsViewModel.CanChooseQuality` disables selection with fewer than two runtime choices. This corroborates the observed disabled Mobile row; it is not an observed alternative-level persistence pass. The relevant filtered source excerpt is appended to `source-review.txt`.
+
+### UTC timeline (2026-12-27)
+
+| UTC | Action / evidence |
+|---|---|
+| 05:07:24.650 | Sole pre-GO status GET; verified artifact/profile/protocol and free RAM; phone untouched |
+| Before 05:10 | Registered procedure written; READY sent; GO received with START and freeze |
+| 05:10:30-35 | START status; save geometry/stay-awake/rotation; wake, USB stay-awake, portrait lock |
+| 05:10:44-54 | Tested-package uninstall after signature mismatch; install succeeds; declared GameActivity launch; portrait relocked |
+| 05:11:12-54 | Login capture, Guest, adb character entry/Create, picker/Play; first-tap diagnostic selects Guest |
+| 05:12:05 | Bare world/unobstructed entry captured |
+| 05:12:14-17 | One Settings tap and opened panel capture |
+| 05:12:27-46 | Volume changed, closed to world, reopened; changed value retained |
+| 05:12:54-05:13:04 | Sole disabled Mobile tapped, close/reopen; no alternative level |
+| 05:13:13-16 | English tapped and retained |
+| 05:13:19-38 | Volume restored to maximum, close/reopen confirms; quality remains original Mobile |
+| 05:13:41-58 | Secure account opens with one tap; Close returns world |
+| 05:14:00-15 | Settings reopened, logout confirmation, one Confirm logout; final Login captured |
+| 05:14:24.892-25.190 | Tested app force-stopped; exact stay-awake/rotation restored and read back; app PID absent; END sent |
+| After END | Offline screenshot/log export, local quality-source excerpt, privacy and syntax/JSON checks |
+
+### Evidence, privacy, verification and limitations
+
+Retained objects: `preflight.json`, `build-log-excerpts.txt`, `source-review.txt`, `status-preflight.json`, `status-start.json`, `device-start.json`, `device-in-world.json`, `operations.jsonl`, `run-audit.json`, `end.json`, `redaction.json`, `privacy-scan.json`, `checks.json` and `evidence-files.txt`, plus the screenshot/log files named above and seven Python scripts. `redaction.json` records **16 screenshot exports, 1 identity mask**, and **8 continuous, non-overlapping log windows** through final Login. All 16 source and 16 exported screenshots were visually inspected, with full-size review of the masked picker and the Settings/logout views. Raw originals, two intermediate captures and review sheets remain outside the repository. No visible notification icons/endpoints were present; bars were not revealed. Only filtered display/window geometry is retained; no installed-package list or raw package dump was requested or stored.
+
+One phone/resolution and fresh guest after signature reinstall. Volume after-value is estimated from track/thumb geometry; audible output and exact PlayerPrefs bytes were not measured. Persistence is established across panel close/reopen, not process restart. English-only mode cannot demonstrate translation switching. Quality change and its persistence cannot be completed without another Android quality level, and no client/build setting was altered to invent one. The one-shot picked-element diagnostic was consumed by Guest before world entry; the independent entry-pressed marker plus screenshot/input pair establishes the Settings opening. Secure account was only opened/closed, with no credentials entered. No social/queue/report/staff operation occurred.
+
+Out-of-scope findings: startup warns about additional-light cookie format falling back to RGBA8; character input warns that hiding an input field is unsupported with Game Activity. Neither produced an exception/error or prevented adb entry. The first-tap diagnostic's lifetime limits its usefulness for a later HUD tap; no code change was attempted. Quality packaging is a test prerequisite limitation, not evidence that an enabled multi-level control fails.
+
+Commands use Python **-B** and `RPG_FACTORY_WORKSPACE` set. `check-evidence.py` compiles in memory and parses JSON/JSONL; no bytecode/cache is created. Test suites **NOT_RUN**, command `test suites`, because the implementation spec reserves them for verify. Final counts and the full inventory are recorded below after the static scan. Attempts 1-3 and their evidence remain unchanged except for the authorized top result line.
+
+Final `checks.json`: **7/7 Python syntax checks, 10/10 JSON documents, 70/70 JSONL records across 1 stream; 0 failures**. Command: `python -B backend/docs/measurements/2026-12-26-android-device-ui-check/attempt-4/check-evidence.py`. Inventory [`evidence-files.txt`](2026-12-26-android-device-ui-check/attempt-4/evidence-files.txt): **45 files** — 7 PY, 16 PNG, 10 JSON, 1 JSONL, 11 TXT (8 step logs, build/source excerpts, inventory). `git diff --check`: **0 whitespace errors**. Read-only baseline comparison: **286/286 original lines outside the single authorized result line unchanged**, from 287 original lines; **0 previous-attempt evidence paths modified**. No staging, stash, commit, merge, branch switch or push occurred.
+
+Final `privacy-scan.json`: **28 text files scanned** (edited report included; inventory and scan output excluded), **0 IPv4, endpoint-host, account/character UUID or private-key markers**, **0 matches each** for targeted serial, local username and character name, and **0 unrelated installed-app package ids**. Four reviewed public package-namespace matches consist of **3 Unity activity references and 1 optional-class name in the redaction rule**. **16/16 exported screenshots inspected, 1 masked**. Command: `python -B backend/docs/measurements/2026-12-26-android-device-ui-check/attempt-4/scan-evidence.py`. No credential or `CLOUD_TEST_*` values were available or needed; **0 cloud-variable literal targets**. This is a pattern/available-target scan, with no claim of unavailable literal key/host matching. An initial static scan flagged an unrelated Unity module name in a source comment; that unnecessary comment was omitted from the source excerpt and final scans passed without weakening the scan patterns.

@@ -1,0 +1,145 @@
+{
+  "screenshot_masks": {
+    "screen-login.png": [],
+    "screen-picker-created.png": [
+      [
+        298,
+        735,
+        400,
+        755
+      ]
+    ],
+    "screen-settings-unobstructed.png": [],
+    "screen-settings-first.png": [],
+    "screen-volume-changed.png": [],
+    "screen-volume-closed.png": [],
+    "screen-volume-reopened.png": [],
+    "screen-quality-tapped.png": [],
+    "screen-quality-reopened.png": [],
+    "screen-language-tapped.png": [],
+    "screen-values-restored.png": [],
+    "screen-restored-reopened.png": [],
+    "screen-secure-open.png": [],
+    "screen-secure-closed.png": [],
+    "screen-logout-confirmation.png": [],
+    "screen-logout-login.png": []
+  },
+  "windows": {
+    "prerequisites": [
+      "12-27 12:10:53",
+      "12-27 12:12:12"
+    ],
+    "settings-entry": [
+      "12-27 12:12:12",
+      "12-27 12:12:25"
+    ],
+    "volume": [
+      "12-27 12:12:25",
+      "12-27 12:12:53"
+    ],
+    "quality": [
+      "12-27 12:12:53",
+      "12-27 12:13:12"
+    ],
+    "language": [
+      "12-27 12:13:12",
+      "12-27 12:13:18"
+    ],
+    "persistence-restoration": [
+      "12-27 12:13:18",
+      "12-27 12:13:40"
+    ],
+    "secure-account": [
+      "12-27 12:13:40",
+      "12-27 12:13:59"
+    ],
+    "logout": [
+      "12-27 12:13:59",
+      "12-27 12:14:15"
+    ]
+  },
+  "log_sources": {
+    "prerequisites": "logout-login",
+    "settings-entry": "logout-login",
+    "volume": "logout-login",
+    "quality": "logout-login",
+    "language": "logout-login",
+    "persistence-restoration": "logout-login",
+    "secure-account": "logout-login",
+    "logout": "logout-login"
+  },
+  "screenshot_sources": {
+    "screen-login.png": "login.png",
+    "screen-picker-created.png": "picker-created.png",
+    "screen-settings-unobstructed.png": "settings-unobstructed.png",
+    "screen-settings-first.png": "settings-first.png",
+    "screen-volume-changed.png": "volume-changed.png",
+    "screen-volume-closed.png": "volume-closed.png",
+    "screen-volume-reopened.png": "volume-reopened.png",
+    "screen-quality-tapped.png": "quality-tapped.png",
+    "screen-quality-reopened.png": "quality-reopened.png",
+    "screen-language-tapped.png": "language-tapped.png",
+    "screen-values-restored.png": "values-restored.png",
+    "screen-restored-reopened.png": "restored-reopened.png",
+    "screen-secure-open.png": "secure-open.png",
+    "screen-secure-closed.png": "secure-closed.png",
+    "screen-logout-confirmation.png": "logout-confirmation.png",
+    "screen-logout-login.png": "logout-login.png"
+  },
+  "inspection": "Selected source and exported screenshots inspected; picker name black-box masked. No notification icons or endpoints visible; system bars were not revealed. Originals and review sheet outside repository only.",
+  "log_coverage": "One process, continuous non-overlapping step windows through final Login capture. Device UTC+7, about 0.6 second behind host; ranges include each input with margin. No later UI step before teardown.",
+  "utc": "2026-12-27T05:16:21.586+00:00",
+  "screenshot_count": 16,
+  "logs": {
+    "prerequisites": {
+      "headlines": 32,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:10:53",
+      "device_end_exclusive": "12-27 12:12:12"
+    },
+    "settings-entry": {
+      "headlines": 1,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:12:12",
+      "device_end_exclusive": "12-27 12:12:25"
+    },
+    "volume": {
+      "headlines": 1,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:12:25",
+      "device_end_exclusive": "12-27 12:12:53"
+    },
+    "quality": {
+      "headlines": 1,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:12:53",
+      "device_end_exclusive": "12-27 12:13:12"
+    },
+    "language": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:13:12",
+      "device_end_exclusive": "12-27 12:13:18"
+    },
+    "persistence-restoration": {
+      "headlines": 1,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:13:18",
+      "device_end_exclusive": "12-27 12:13:40"
+    },
+    "secure-account": {
+      "headlines": 0,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:13:40",
+      "device_end_exclusive": "12-27 12:13:59"
+    },
+    "logout": {
+      "headlines": 7,
+      "error_lines_including_stack": 0,
+      "device_start": "12-27 12:13:59",
+      "device_end_exclusive": "12-27 12:14:15"
+    }
+  },
+  "raw_originals": "Outside repository only",
+  "redaction_regex": "Word boundaries anchor identity prefixes; diagnostic phrase 'was thrown' is preserved"
+}
