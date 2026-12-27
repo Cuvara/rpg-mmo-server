@@ -1,0 +1,31 @@
+Device clock UTC+7; 12-27 09:43:58 <= timestamp < 12-27 09:44:52.
+Unity diagnostic headlines only; stack frames omitted.
+12-27 09:43:58.866 17577 17609 I Unity   : [FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+12-27 09:43:58.880 17577 17609 I Unity   : [Backend] baked profile 'cloud-test' from Resources/cuvara-backend-profile; fields set: gatewayHost, gatewayPort, nakamaScheme, nakamaHost, nakamaPort, nakamaServerKey, mapId, statusUrl, gatewayTls, gatewayTlsPinPem, nakamaTlsPinPem, sealed
+12-27 09:43:58.889 17577 17609 I Unity   : [transport-security] Nakama (auth, meta) → <address>: https, pinned to the baked certificate
+12-27 09:43:58.889 17577 17609 I Unity   : [transport-security] gateway → <address>: TLS, pinned to the baked certificate
+12-27 09:43:58.890 17577 17609 I Unity   : [transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+12-27 09:43:58.895 17577 17609 I Unity   : [transport-security] game server (address assigned at join): will REQUEST a sealed session (ADR-22) over protobuf. Whether it is sealed is decided at the join by the server's GAMESERVER_SEALED; there is no negotiation and no cleartext fallback, so against a server with sealing off the join will time out rather than downgrade.
+12-27 09:43:58.908 17577 17609 I Unity   : [Economy] Using game server catalog source because a content origin is configured.
+12-27 09:43:59.877 17577 17609 I Unity   : [DOTSNet] backend gateway=<address>:8000 nakama=https://<address>:7350 map=map_01 device=<identity>
+12-27 09:43:59.878 17577 17609 I Unity   : [DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+12-27 09:43:59.939 17577 17609 I Unity   : [DOTSNet] login: waiting for the login screen
+12-27 09:44:02.001 17577 17609 W Unity   : Additional Lights Cookie Format (GrayscaleHigh) is not supported by the platform. Falling back to 32-bit format (RGBA8 UNorm)
+12-27 09:44:10.999 17577 17609 I Unity   : [Nakama] Authenticated as <identity> (username=<identity>)
+12-27 09:44:11.063 17577 17609 I Unity   : [DOTSNet] login: Guest chosen
+12-27 09:44:11.067 17577 17609 I Unity   : [DOTSNet] Authenticating device=<identity>
+12-27 09:44:11.069 17577 17609 I Unity   : [DOTSNet] Auth OK, user_id=<identity>
+12-27 09:44:11.072 17577 17609 I Unity   : [DOTSNet] character picker: waiting for the player
+12-27 09:44:41.027 17577 17609 I Unity   : [DOTSNet] character picker: picked <character identity>
+12-27 09:44:41.029 17577 17609 I Unity   : [DOTSNet] character: <character identity>
+12-27 09:44:41.033 17577 17609 I Unity   : [DOTSNet] State -> Authenticating
+12-27 09:44:42.599 17577 17609 I Unity   : [Net] authenticated with the gateway as <identity>
+12-27 09:44:42.603 17577 17609 I Unity   : [DOTSNet] State -> Assigning
+12-27 09:44:42.798 17577 17609 I Unity   : [Net] map 'map_01' assigned to <address>:9000 over KCP/UDP
+12-27 09:44:42.815 17577 17609 I Unity   : [DOTSNet] State -> Joining
+12-27 09:44:43.313 17577 17609 I Unity   : [Net] sealed session established and the server's identity VERIFIED: its Ed25519 signature checked out and its key arrived over an authenticated gateway hop (ADR-25)
+12-27 09:44:43.382 17577 17609 I Unity   : [Net] joined <address>:9000 as <identity>
+12-27 09:44:43.384 17577 17609 I Unity   : [DOTSNet] State -> InWorld
+12-27 09:44:43.386 17577 17609 I Unity   : [DOTSNet] IN WORLD as <identity>
+12-27 09:44:43.425 17577 17609 I Unity   : [DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+12-27 09:44:43.425 17577 17609 I Unity   : [DotsWorldBridge] Session began: view generation 2, binder and predictor reset.
