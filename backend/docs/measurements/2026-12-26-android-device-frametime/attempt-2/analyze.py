@@ -132,11 +132,11 @@ def main():
     checks["artifact_parse"] = dict(json_files=len(jp), jsonl_files=len(counts), jsonl_records=sum(counts.values()), records_by_file=counts, errors=0)
     checks["test_suites"] = "NOT_RUN: implementation spec reserves suites for verification"
     relative_doc = "backend/docs/measurements/2026-12-26-android-device-frametime.md"
-    baseline = subprocess.run(["git", "show", "HEAD:"+relative_doc], capture_output=True, check=True).stdout.decode("utf-8")
+    baseline = subprocess.run(["git", "show", "71551169df77d9adbab67ad6780a22c1902a764e:"+relative_doc], capture_output=True, check=True).stdout.decode("utf-8")
     current = (OUT.parents[1]/"2026-12-26-android-device-frametime.md").read_text(encoding="utf-8")
     old_lines = baseline.split("## Attempt 2 (2026-12-27)", 1)[0].splitlines()
     new_lines = current.split("## Attempt 2 (2026-12-27)", 1)[0].splitlines()
-    checks["attempt_1_preservation"] = dict(content_after_result_line_unchanged="\n".join(old_lines[3:]).rstrip() == "\n".join(new_lines[3:]).rstrip(), baseline_table_rows=sum(x.startswith("|") for x in old_lines), baseline_ref=subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, check=True, text=True).stdout.strip())
+    checks["attempt_1_preservation"] = dict(content_after_result_line_unchanged="\n".join(old_lines[3:]).rstrip() == "\n".join(new_lines[3:]).rstrip(), baseline_table_rows=sum(x.startswith("|") for x in old_lines), baseline_ref="71551169df77d9adbab67ad6780a22c1902a764e")
     assert checks["attempt_1_preservation"]["content_after_result_line_unchanged"]
     (OUT/"measurement-checks.json").write_text(json.dumps(checks, indent=2)+"\n")
     print(json.dumps(dict(aggregates={a: d["aggregate"] for a, d in arms.items()}, checks=checks), indent=2))

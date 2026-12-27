@@ -242,6 +242,7 @@ All numbers below belong to `aft2-20261227-52020626189`; frame quantiles pool in
 | p90 interval, ms | 33.3-66.7 | 50.08 | 50.13 | Within |
 | p99 interval, ms | 33.3-133.3 | 50.36 | 50.34 | Within |
 | Maximum retained interval, ms | No maximum budget registered | 50.46 | 50.59 | No budget |
+| Intervals >=45 ms, % | Not registered | 23.57 | 32.09 | Observed |
 | Intervals >50 ms, % | 0-10 | 13.85 | 19.38 | OUTSIDE |
 | TOTAL PSS, MiB | 150-900 | 347.80 (347.75-347.83) | 363.41 (362.17-364.68) | Within |
 | Java Heap PSS, MiB | 5-80 | 2.17 (2.16-2.24) | 2.13 (2.12-2.26) | OUTSIDE |
@@ -249,7 +250,7 @@ All numbers below belong to `aft2-20261227-52020626189`; frame quantiles pool in
 | Graphics PSS, MiB | 10-300 | 27.25 (27.25-27.25) | 31.47 (31.24-31.47) | Within |
 | Retained presentations / included samples | Nonempty frame source; 6 control / 20 world | 757 / 6 | 2522 / 20 | Counts met |
 
-The world >50 ms share exceeds the registered 0-10% range; the picker also exceeds it. This strict threshold is sensitive to timestamp noise around the approximately 50 ms presentation cluster: a higher share can coexist with a much smaller maximum interval. Java Heap PSS is below the registered 5 MiB lower bound, so that forecast is contradicted; it is not revised after sampling. Android Java PSS is not Unity's managed heap. World median PSS exceeds picker as expected; cadence quantiles are shown without a formal significance claim.
+The world >50 ms share exceeds the registered 0-10% range; the picker also exceeds it. Intervals >=45 ms account for 23.57% of control and 32.09% of world intervals; the strict >50 ms shares are 13.85% and 19.38%, respectively. Java Heap PSS is below the registered 5 MiB lower bound, so that forecast is contradicted; it is not revised after sampling. Android Java PSS is not Unity's managed heap. World median PSS exceeds picker as expected; cadence quantiles are shown without a formal significance claim.
 
 World-minus-picker median PSS is **+15.61 MiB**. The directional hypotheses are observational, without repeat variance or a release threshold. HWUI returns **0 control / 0 world** numeric framestats rows and no reported total, while the same rows contain positive SurfaceView presentations. Thus SurfaceFlinger actual-present timestamps remain the frame source; gfxinfo was retained to repeat the method and prove its missing Unity timing. Unity FPS measurement lines: **0**; the targetFrameRate cap line is configuration, not measured FPS.
 
@@ -259,7 +260,7 @@ Absolute checks: display **60.000004 Hz**, layer refresh 16,666,666 ns; minimum 
 
 **26/26 samples pass; 0 overlap failures excluded** from the main aggregates. Recomputed quiet gaps are **27.419-29.156 s**, retained spans **4.152-5.435 s**; each gap exceeds that sample's span plus **1 s**. `sample-table.md` and the per-sample table below show both values. `operations.jsonl` independently matches the last non-SurfaceFlinger command for **26/26** samples. Each row records every adb command's start/end monotonic times. SurfaceFlinger latency then clear are first; all gfxinfo/reset/meminfo/pid, rotation, screencap and logcat operations follow clear. Nothing else on the host was run that touches the phone during those quiet gaps; the sampler was the sole phone client. Server HTTPS reads were integrated after clear as well.
 
-Analysed-arm orientation checks: all six start/mid/end checks have both settings **0**, display **ROTATION_0**, and all five required picker/world screenshots are **720x1600 portrait**. The pre-install lock and post-launch/post-join relock evidence are also retained. Settings were sampled at those checkpoints, not continuously traced; no rotation command or additional input was issued during an arm. The initial unlocked diagnostic is explicitly outside this claim. Both analysed arms use the same PID **7060**, process, guest and APK.
+Analysed-arm orientation checks: all six start/mid/end checks have both settings **0**, display **ROTATION_0**, and all five required picker/world screenshots are **720x1600 portrait**. The pre-install lock and post-launch/post-join relock evidence are also retained. The only spontaneous setting change observed was accelerometer_rotation **0 -> 1** after launch; `operations.jsonl` records no settings write inside either analysed arm. Therefore a **0** reading at each arm end, together with **ROTATION_0** at every checkpoint, bounds the whole arm under the observed change direction. The initial unlocked diagnostic is explicitly outside this claim. Both analysed arms use the same PID **7060**, process, guest and APK.
 
 Four public status reads returned HTTP 200: START plus world start/mid/end. World players are **1, 1, 1**; server uptime increases **33156, 33650, 33951, 34251 s**, rates **60/15/5 Hz**. World enemies are **75, 75, 75**; respawns rise **110 -> 143**. This is stationary input in a populated combat world, not static entities. GitHub CD-after review at **2026-12-27T00:46:56.0248581Z** still shows successful **51964962519 / f5b05e60** as latest, with no newer CD; this agrees with the parent freeze and increasing uptime. The endpoint exposes no SHA/protocol range.
 
@@ -270,12 +271,13 @@ Four public status reads returned HTTP 200: START plus world start/mid/end. Worl
 | Median ms | 33.36 | 33.37 | 33.36 | 33.44 |
 | p90 ms | 50.04 | 50.08 | 33.68 | 50.13 |
 | p99 ms | 133.40 | 50.36 | 100.04 | 50.34 |
+| >=45 ms % | Not calculated | 23.57 | Not calculated | 32.09 |
 | >50 ms % | 11.87 | 13.85 | 5.96 | 19.38 |
 | Maximum ms | 233.39 | 50.46 | 716.93 | 50.59 |
 | Median TOTAL PSS MiB | 351.23 | 347.80 | 367.25 | 363.41 |
 | Validity | DEGRADED: orientation changed | VALID; startup diagnostic excluded | DEGRADED: orientation changed | VALID; fixed portrait and overlap proof |
 
-The fixes directly establish two methodological differences: fixed portrait geometry throughout the analysed arms, and exclusion of sampler dumpsys work from their retained presentation windows. They make this run's intended picker/world comparison interpretable within the stated scope. No numerical frame-time or memory change versus Attempt 1 can be assigned solely to either fix: the client build changed, this guest was created during the signature-mismatch UI reinstall, server population/combat and warm-up differ, and there is one ordered pair per attempt. Attempt 1's samples were not retroactively cleaned or reinterpreted. Lower quantiles/jank, if observed, do not establish an optimisation effect.
+The fixes directly establish two methodological differences: fixed portrait geometry throughout the analysed arms, and exclusion of sampler dumpsys work from their retained presentation windows. The world p90 moved from **33.68 ms** in Attempt 1 to **50.13 ms** in Attempt 2 as more presentations fell on the roughly **50 ms (3-vsync) cluster**, a real presentation-cadence observation. In Attempt 2, intervals >=45 ms were **23.57%** for control and **32.09%** for world, while intervals >50 ms were **13.85%** and **19.38%**, respectively. No numerical frame-time or memory change versus Attempt 1 can be assigned solely to either fix: the client build changed, this guest was created during the signature-mismatch UI reinstall, server population/combat and warm-up differ, and there is one ordered pair per attempt. Attempt 1's samples were not retroactively cleaned or reinterpreted. Lower quantiles/jank, if observed, do not establish an optimisation effect.
 
 ### Validity, attribution and limitations
 
