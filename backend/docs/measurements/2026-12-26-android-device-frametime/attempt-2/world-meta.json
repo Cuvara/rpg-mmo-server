@@ -1,0 +1,94 @@
+{
+  "arm": "world",
+  "start_utc": "2026-12-27T00:36:23.311+00:00",
+  "start_monotonic": 67234.7937829,
+  "cadence_seconds": 30,
+  "samples_requested": 20,
+  "initial_clear_end_monotonic": 67234.7932025,
+  "initial_commands": [
+    {
+      "command": "shell dumpsys SurfaceFlinger --latency-clear 'SurfaceView - com.cuvara.indierpgmmo/com.unity3d.player.UnityPlayerGameActivity@7b53030@0(BLAST)#0'",
+      "start_utc": "2026-12-27T00:36:23.232+00:00",
+      "end_utc": "2026-12-27T00:36:23.310+00:00",
+      "start_monotonic": 67234.7144019,
+      "end_monotonic": 67234.7932025,
+      "duration_seconds": 0.07880060000752565,
+      "surfaceflinger": true,
+      "returncode": 0
+    },
+    {
+      "command": "shell dumpsys gfxinfo com.cuvara.indierpgmmo reset",
+      "start_utc": "2026-12-27T00:36:23.311+00:00",
+      "end_utc": "2026-12-27T00:36:23.391+00:00",
+      "start_monotonic": 67234.7940001,
+      "end_monotonic": 67234.8735784,
+      "duration_seconds": 0.07957830000668764,
+      "surfaceflinger": false,
+      "returncode": 0
+    },
+    {
+      "command": "shell settings get system accelerometer_rotation",
+      "start_utc": "2026-12-27T00:36:23.392+00:00",
+      "end_utc": "2026-12-27T00:36:23.522+00:00",
+      "start_monotonic": 67234.8745722,
+      "end_monotonic": 67235.0044418,
+      "duration_seconds": 0.1298696000012569,
+      "surfaceflinger": false,
+      "returncode": 0
+    },
+    {
+      "command": "shell settings get system user_rotation",
+      "start_utc": "2026-12-27T00:36:23.522+00:00",
+      "end_utc": "2026-12-27T00:36:23.626+00:00",
+      "start_monotonic": 67235.0051587,
+      "end_monotonic": 67235.1086992,
+      "duration_seconds": 0.10354050000023562,
+      "surfaceflinger": false,
+      "returncode": 0
+    },
+    {
+      "command": "filtered dumpsys window rotation/geometry",
+      "start_utc": "2026-12-27T00:36:23.627+00:00",
+      "end_utc": "2026-12-27T00:36:23.736+00:00",
+      "start_monotonic": 67235.1093886,
+      "end_monotonic": 67235.2189576,
+      "duration_seconds": 0.10956899999291636,
+      "surfaceflinger": false,
+      "returncode": 0
+    },
+    {
+      "command": "exec-out screencap -p",
+      "start_utc": "2026-12-27T00:36:23.738+00:00",
+      "end_utc": "2026-12-27T00:36:24.947+00:00",
+      "start_monotonic": 67235.220474,
+      "end_monotonic": 67236.4298143,
+      "duration_seconds": 1.2093403000035323,
+      "surfaceflinger": false,
+      "returncode": 0
+    },
+    {
+      "command": "shell pidof com.cuvara.indierpgmmo",
+      "start_utc": "2026-12-27T00:36:24.949+00:00",
+      "end_utc": "2026-12-27T00:36:25.044+00:00",
+      "start_monotonic": 67236.4314862,
+      "end_monotonic": 67236.5268298,
+      "duration_seconds": 0.09534359999815933,
+      "surfaceflinger": false,
+      "returncode": 0
+    },
+    {
+      "command": "logcat --pid=7060 -d -v threadtime Unity:V *:S",
+      "start_utc": "2026-12-27T00:36:25.045+00:00",
+      "end_utc": "2026-12-27T00:36:25.209+00:00",
+      "start_monotonic": 67236.5276705,
+      "end_monotonic": 67236.6792896,
+      "duration_seconds": 0.15161909999733325,
+      "surfaceflinger": false,
+      "returncode": 0
+    }
+  ],
+  "frames_source": "SurfaceFlinger actual-present timestamps, second column; retained ring point samples",
+  "end_utc": "2026-12-27T00:46:26.508+00:00",
+  "elapsed_seconds": 603.1968973000039,
+  "samples_completed": 20
+}
